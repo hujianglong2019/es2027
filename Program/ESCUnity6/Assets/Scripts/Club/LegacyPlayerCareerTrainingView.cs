@@ -13,11 +13,13 @@ namespace ESportsClub.Club
     internal sealed class LegacyPlayerCareerTrainingView
     {
         private readonly LegacyPlayerCareer.TrainingDefinition rules = LegacyPlayerCareer.Training;
-        private readonly RectTransform plan, result, research;
+        private readonly RectTransform plan, result;
+        private readonly Action<Func<bool>> progress;
+        private LegacyPlayerCareerResearchLesson lesson;
         private readonly LegacyPlayerCareerTrainingHeroes heroes;
-        private readonly Text stamina, researchLine, practice, researchStep, resultMoney, resultDate;
+        private readonly Text stamina, resultMoney, resultDate;
         private readonly Button selectPlan, confirmResult;
-        private readonly Text researchHeading, advanceCaption, leaveCaption, resultCosts;
+        private readonly Text leaveCaption, resultCosts;
         private readonly Transform resultRows, resultTemplate;
         private readonly List<GameObject> shownRows = new();
         private readonly RectTransform planList;
@@ -74,18 +76,7 @@ namespace ESportsClub.Club
             confirmResult.name = "Confirm Player Career Training Result";
             confirmResult.onClick.AddListener(() => act(() => career.SettleTraining()));
 
-            research = Rect("Player Career Research Tutorial", parent, Vector2.zero, Vector2.one);
-            AddSurface(research);
-            researchHeading = Label("Player Career Research Heading", research, font, "", 37, new Vector2(.10f, .79f), new Vector2(.90f, .91f),
-                TextAnchor.MiddleLeft);
-            practice = Label("Player Career Research Preview", research, font, "", 25,
-                new Vector2(.10f, .44f), new Vector2(.90f, .73f), TextAnchor.UpperLeft);
-            researchLine = Label("Player Career Research Line", research, font, "", 27,
-                new Vector2(.10f, .23f), new Vector2(.90f, .41f), TextAnchor.MiddleLeft);
-            researchStep = Label("Player Career Research Step", research, font, "", 21,
-                new Vector2(.10f, .097f), new Vector2(.30f, .16f), TextAnchor.MiddleLeft);
-            advanceCaption = AddButton("Advance Player Career Research Tutorial", research, font, "继续", new Vector2(.72f, .09f), new Vector2(.90f, .17f),
-                () => act(() => career.AdvanceResearchTutorial())).GetComponentInChildren<Text>(true);
+            progress = act;
             Hide();
         }
 
@@ -94,7 +85,7 @@ namespace ESportsClub.Club
             plan.gameObject.SetActive(false);
             heroes.Hide();
             result.gameObject.SetActive(false);
-            research.gameObject.SetActive(false);
+            lesson?.Hide();
         }
 
         internal void Show(LegacyPlayerCareer state)
@@ -142,8 +133,8 @@ namespace ESportsClub.Club
                     BindResult();
                     break;
                 case "ResearchTutorial":
-                    research.gameObject.SetActive(true);
-                    BindResearch();
+                    lesson ??= new LegacyPlayerCareerResearchLesson(plan.parent, stamina.font, progress);
+                    lesson.Show(state);
                     break;
             }
         }
@@ -270,7 +261,7 @@ namespace ESportsClub.Club
                 Input.GetKeyDown(KeyCode.Return) && (Time.frameCount == planShownFrame ||
                     LegacyPlayerCareerTrainingHeroes.HasButtonFocus(plan))))
                 return true;
-            if (heroes.TryConfirm())
+            if (lesson?.TryConfirm() == true || heroes.TryConfirm())
                 return true;
             var open = result.gameObject.activeInHierarchy ? confirmResult : plan.gameObject.activeInHierarchy ? selectPlan : null;
             if (open == null || !open.IsInteractable())
@@ -297,7 +288,11 @@ namespace ESportsClub.Club
             return true;
         }
 
-        internal void UpdateShortcuts() => heroes.UpdateShortcuts();
+        internal void UpdateShortcuts()
+        {
+            heroes.UpdateShortcuts();
+            lesson?.Tick();
+        }
 
         internal bool TryShowClaimError()
         {
@@ -363,49 +358,6 @@ namespace ESportsClub.Club
             }
             LayoutRebuilder.ForceRebuildLayoutImmediate((RectTransform)resultRows);
         }
-
-        // Keep the original step indices so a language change can resume any saved lesson.
-        private static readonly string[] ResearchEnglish =
-        {
-            "Today we'll learn how to develop hero skills.",
-            "Mastering hero skills is one of the things that sets a pro apart.",
-            "In the training room at night, select my portrait.",
-            "Choose Develop hero skills.",
-            "Let's use this hero to see how much hero knowledge you need.",
-            "Skills come in tiers. Higher tiers give you stronger abilities.",
-            "They also cost more hero knowledge to develop.",
-            "You can unlock advanced skills by challenging other teams and through other activities.",
-            "For now, select the first tier.",
-            "The main skill types are burst, melee, ranged and support.",
-            "Each type can counter other types.",
-            "A hero can develop only the types they support.",
-            "The hero's attack type determines whether a skill deals physical or magic damage.",
-            "Select the first skill type.",
-            "You can add a special effect to each hero skill.",
-            "You'll earn these effects through other activities.",
-            "Let's choose this effect.",
-            "You can now preview the finished skill.",
-            "Select Confirm to develop the skill.",
-            "That's it! Try different combinations as you grow as a player."
-        };
-
-        private void BindResearch()
-        {
-            researchHeading.text = Localize("开发英雄技巧", "Develop hero skills");
-            advanceCaption.text = Localize("继续", "Continue");
-            int step = career.ResearchStep;
-            var example = rules.heroes[0];
-            int actual = career.HeroUnderstanding(example.id);
-            practice.text = step >= 4 ? Localize($"演示英雄　{example.name}\n现有英雄理解　{actual}\n演示理解　{actual + rules.tutorialUnderstanding}",
-                $"Example hero  {example.DisplayName}\nCurrent knowledge  {actual}\nDemo knowledge  {actual + rules.tutorialUnderstanding}") : "";
-            if (step >= 5)
-                practice.text += Localize("\n各等级所需理解　", "\nKnowledge per tier  ") + string.Join(" / ", rules.skillCosts);
-            researchLine.text = English && step < ResearchEnglish.Length ? ResearchEnglish[step] : rules.tutorial[step];
-            researchStep.text = $"{step + 1} / {rules.tutorial.Length}";
-        }
-
-        private static void AddSurface(RectTransform panel) =>
-            panel.gameObject.AddComponent<Image>().color = new Color(.07f, .13f, .20f);
 
         private static Text TextAt(Transform parent, string path) => parent.Find(path).GetComponent<Text>();
 

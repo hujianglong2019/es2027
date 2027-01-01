@@ -882,10 +882,10 @@ namespace ESportsClub.Editor
                 for (int i = 0; i < 7; i++)
                 {
                     CheckResearch(i);
-                    Click("Advance Player Career Research Tutorial");
+                    AdvanceLesson(i);
                 }
                 ReopenStory();
-                Require(Control<Text>("Player Career Research Preview").text.Contains("Demo knowledge  500") &&
+                Require(Control<Text>("UnderstandAmount").text == "500" &&
                     Control<Text>("Player Career Research Step").text == "8 / 20" && Understanding(1) == 0,
                     "The original temporary research demonstration must resume without minting 500 understanding.");
                 for (int i = 7; i < 20; i++)
@@ -893,14 +893,28 @@ namespace ESportsClub.Editor
                     CheckResearch(i);
                     if (i == 19)
                         PlayerPrefs.SetInt(languageKey, 0);
-                    Click("Advance Player Career Research Tutorial");
+                    AdvanceLesson(i);
                 }
+                void AdvanceLesson(int step)
+                {
+                    const string command = "Advance Player Career Research Tutorial";
+                    if (step is 4 or 8 or 13 or 16)
+                    {
+                        Click(command);
+                        Require(Control<Text>("Player Career Research Line").text == "Select Next." &&
+                            Understanding(1) == 0, "A lesson choice must preview the item without spending knowledge.");
+                    }
+                    else if (step is not (2 or 3))
+                        Click(command); // finish the typewriter
+                    Click(command);
+                }
+
                 void CheckResearch(int step)
                 {
                     string line = Control<Text>("Player Career Research Line").text;
                     Require(!string.IsNullOrWhiteSpace(line) && !Regex.IsMatch(line, @"[\u4e00-\u9fff]") &&
                         Control<Text>("Player Career Research Step").text == $"{step + 1} / 20" &&
-                        Control<Text>("Player Career Research Heading").text == "Develop hero skills" &&
+                        (step >= 4 || Control<Text>("location").text == "Training room") &&
                         Understanding(1) == 0, "The English research lesson must retain its step and temporary knowledge.");
                 }
                 for (int i = 0; i < 3; i++) Click("Advance Player Career Story");

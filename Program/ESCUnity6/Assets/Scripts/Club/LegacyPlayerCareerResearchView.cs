@@ -162,19 +162,55 @@ namespace ESportsClub.Club
             BeginResearch(state);
         }
 
-        private void BeginResearch(LegacyPlayerCareer state)
+        // Lessons use the same target cards and selectors as evening research. The original
+        // adds and removes 500 knowledge temporarily. Keep it outside the player's ledger.
+        private bool teaching;
+        internal Button LessonNext => next;
+
+        internal Button ShowLesson(LegacyPlayerCareer state, int line)
         {
+            BeginResearch(state, line);
+            openSkills.gameObject.SetActive(false);
+            string part = line switch
+            {
+                4 => "Hero " + Training.heroes[0].id,
+                8 => "Level 1",
+                13 => "Attack " + career.ResearchAttacks(hero, 0).First().id,
+                16 => "Effect " + FirstLessonEffect(),
+                _ => null
+            };
+            return part == null ? null : research.GetComponentsInChildren<Button>()
+                .First(item => item.name == "Select Player Career Research " + part);
+        }
+
+        private int FirstLessonEffect()
+        {
+            int type = ResearchRules.attacks.First(item => item.id == attack).type;
+            return OrderedEffects(type, 0).First(item => EffectOrder(item, type) < 2).id;
+        }
+
+        private IEnumerable<ResearchEffect> OrderedEffects(int type, int preferred) =>
+            ResearchRules.effects.Where(option => career.ResearchEffectUnlocked(option.id))
+                .OrderBy(option => option.id == preferred && EffectOrder(option, type) < 2 ? -1 : EffectOrder(option, type))
+                .ThenBy(option => option.id);
+
+        private int ShownKnowledge(int id, int role) => career.ResearchUnderstanding(id, role) +
+            (teaching && id == Training.heroes[0].id ? Training.tutorialUnderstanding : 0);
+
+        private void BeginResearch(LegacyPlayerCareer state, int lesson = -1)
+        {
+            teaching = lesson >= 4;
             career = state;
             manageFromResearch = false;
             hero = character = level = attack = effect = category = 0;
-            if (career.PendingResearch.HasValue)
+            if (!teaching && career.PendingResearch.HasValue)
             {
                 ShowReceipt();
                 return;
             }
-            if (!career.CanOpenResearch)
+            if (!teaching && !career.CanOpenResearch)
                 return;
-            if (career.ResearchDraftSkills.Count >= career.ResearchCapacity)
+            if (!teaching && career.ResearchDraftSkills.Count >= career.ResearchCapacity)
             {
                 OpenManageFromResearch();
                 return;
@@ -194,7 +230,25 @@ namespace ESportsClub.Club
             heroes.Parent.anchoredPosition = Vector2.zero;
             if (ladderReward is { kind: ThirdEveningRewardKind.HeroUnderstanding })
                 character = category = ladderReward.character;
-            ShowStage(character == 0 ? Stage.Hero : Stage.Level);
+            if (!teaching)
+            {
+                ShowStage(character == 0 ? Stage.Hero : Stage.Level);
+                return;
+            }
+
+            // Reconstruct the example from the original twenty saved dialogue indices.
+            if (lesson >= 5) hero = Training.heroes[0].id;
+            if (lesson >= 9) level = 1;
+            if (lesson >= 14) attack = career.ResearchAttacks(hero, 0).First().id;
+            if (lesson >= 17) effect = FirstLessonEffect();
+            ShowStage(lesson switch
+            {
+                4 => Stage.Hero,
+                <= 8 => Stage.Level,
+                <= 13 => Stage.Type,
+                <= 16 => Stage.Effect,
+                _ => Stage.Preview
+            });
         }
 
         internal void ShowManage(LegacyPlayerCareer state)
@@ -365,6 +419,13 @@ namespace ESportsClub.Club
             next.gameObject.SetActive(stage != Stage.Preview);
             next.interactable = StageAvailable(stage + 1);
             start.gameObject.SetActive(stage == Stage.Preview);
+            if (teaching)
+            {
+                start.interactable = false;
+                start.GetComponentInChildren<Text>(true).text = Localize("确定", "Confirm");
+                notice.text = "";
+                return;
+            }
             string block = stage == Stage.Preview ? career.ResearchBlock(hero, character, level, attack, effect) : null;
             start.interactable = stage == Stage.Preview && block == null;
             notice.text = block ?? (stage == Stage.Preview ? LegacyTitleGameSettings.Localize(
@@ -447,7 +508,7 @@ namespace ESportsClub.Club
                 if (heroId > 0)
                     visibleHeroes.Add(heroId);
                 row.gameObject.AddComponent<LegacyCareerHeroPointer>().Bind(() => FocusHero(heroId), () => InspectHero(heroId));
-                BindTarget(row, heroId, role, null, career.ResearchUnderstanding(heroId, role));
+                BindTarget(row, heroId, role, null, ShownKnowledge(heroId, role));
                 Set(row, "Select", hero == heroId && character == role);
             }
         }
@@ -484,7 +545,7 @@ namespace ESportsClub.Club
         private void RefreshLevels()
         {
             levels.Clear();
-            int available = career.ResearchUnderstanding(hero, character);
+            int available = ShownKnowledge(hero, character);
             Label(panels[1], "TextUnderstand", hero == 0 ? Localize("职业理解", "Class knowledge") :
                 Localize("英雄理解", "Hero knowledge"));
             Label(panels[1], "UnderstandAmount", available.ToString());
@@ -596,9 +657,7 @@ namespace ESportsClub.Club
             }
             int preferred = ladderReward is { kind: ThirdEveningRewardKind.SkillEffect } ? ladderReward.itemId : 0;
             RectTransform selectedRow = null;
-            foreach (var available in ResearchRules.effects.Where(option => career.ResearchEffectUnlocked(option.id))
-                .OrderBy(option => option.id == preferred && EffectOrder(option, type) < 2 ? -1 : EffectOrder(option, type))
-                .ThenBy(option => option.id))
+            foreach (var available in OrderedEffects(type, preferred))
             {
                 var row = effects.Add();
                 bool allowed = EffectOrder(available, type) < 2;
@@ -655,6 +714,8 @@ namespace ESportsClub.Club
 
         private void StartResearch()
         {
+            if (teaching)
+                return;
             bool saved;
             try
             {
