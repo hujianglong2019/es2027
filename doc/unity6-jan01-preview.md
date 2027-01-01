@@ -1,5 +1,11 @@
 # 1 月 1 日 Win64 阶段试玩
 
+## 18:48 版
+
+[程序](../Program/ESCUnity6/Builds/Preview-20270101-1848/Win64/ESportsClub.exe) · [普通包](../Program/ESCUnity6/Builds/Preview-20270101-1848/ESportsClub-Preview-20270101-1848-Win64.zip) · [244 项校验](unity6-jan01-preview-1848.sha256)
+
+代码 `7140aaae`，输入 `0ca38469c386a145`。ZIP 152,963,588 字节，SHA-256 `148a8ae5415e31287de363ef4c8bee8cfb19eccb60cff2dba994f3fe8bb51aab`。干净解压 150 项一致。同源测试包 27 段、843 次指针、208 图。已含[玩家截图涉及的财务流水、六类回单及其他二级页](unity6-ui-secondary-pages.md)、合同到期和退役信查人。签入选手到队信、采购五人栏与天赋装备格悬停不在此版。普通版 B6/F2 尚未复验。
+
 ## 16:26 版
 
 [程序](../Program/ESCUnity6/Builds/Preview-20270101-1626/Win64/ESportsClub.exe) · [普通包](../Program/ESCUnity6/Builds/Preview-20270101-1626/ESportsClub-Preview-20270101-1626-Win64.zip) · [242 条摘要](unity6-jan01-preview-1626.sha256)
