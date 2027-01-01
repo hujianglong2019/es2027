@@ -423,6 +423,7 @@ namespace ESportsClub.Club
             for (int i = 0; i < reports.Length; i++)
             {
                 string key = "Finance Transaction " + i + " 2";
+                CheckTransactionLink(button(key), i, require);
                 var entry = button(key).GetComponent<Text>();
                 string amount = GameObject.Find("Finance Transaction " + i + " 3").GetComponent<Text>().text;
                 var receipt = reports.Single(r => amount == LegacyTitleGameSettings.FormatMoney(business.Total(r), true) &&

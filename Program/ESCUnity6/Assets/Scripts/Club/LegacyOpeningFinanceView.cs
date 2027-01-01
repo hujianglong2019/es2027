@@ -315,6 +315,10 @@ namespace ESportsClub.Club
             }
         }
 
-        internal void Close() => root.SetActive(false);
+        internal void Close()
+        {
+            season.ClosePrizeClub();
+            root.SetActive(false);
+        }
     }
 }

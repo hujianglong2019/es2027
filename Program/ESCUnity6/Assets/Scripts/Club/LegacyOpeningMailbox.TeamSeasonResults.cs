@@ -46,7 +46,8 @@ namespace ESportsClub.Club
             ShowLeagueResultPaper(season.Id, changed);
         }
 
-        internal void BindTeamSeasonPodium(Transform body, LegacyOpeningLeague state, TeamSeason season, Font font)
+        internal void BindTeamSeasonPodium(Transform body, LegacyOpeningLeague state, TeamSeason season, Font font,
+            Action<Graphic, int> bindExternalClub = null)
         {
             var division = state.LeagueOptions.Single(option => option.Id == season.CompetitionId);
             var places = new[] { "first", "second", "third" };
@@ -71,6 +72,7 @@ namespace ESportsClub.Club
                 var badge = LegacyClubBadgeView.BindOriginal(place.Find($"clubicon{i + 1}"));
                 badge.ShowNamedBadge(club.Name, club.BadgeFigure, state.IdentityEditConfig.Colors);
                 if (place.IsChildOf(transform)) BindMailClub(badge, club.Id);
+                else bindExternalClub?.Invoke(badge.ClubNameLabel, club.Id);
                 place.Find($"prize{i + 1}").GetComponent<Text>().text = FormatMoney(division.RankPrize(i + 1));
             }
         }

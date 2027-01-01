@@ -50,6 +50,17 @@ namespace ESportsClub.Club
                 "Return to the ledger or the season overview.");
         }
 
+        private static void CheckTransactionLink(Button link, int row, Action<bool, string> require)
+        {
+            Canvas.ForceUpdateCanvases();
+            for (int col = 0; col < 4; col++)
+            {
+                var cell = link.transform.parent.Find($"Finance Transaction {row} {col}");
+                require(DraftPointerAt(cell).pointerCurrentRaycast.gameObject == link.gameObject,
+                    "Every column in a linked transaction must hit its own receipt.");
+            }
+        }
+
         private IEnumerable InspectArchivedPrize(Action<string> press, Func<string, Button> button,
             Func<string, IEnumerable> capture, Action<bool, string> require)
         {
@@ -71,11 +82,15 @@ namespace ESportsClub.Club
             }
             press("Finance Income TournamentPrize");
             yield return null;
+            CheckTransactionLink(button("Finance Transaction 0 2"), 0, require);
+            require(button("Previous Finance Transactions") == null && button("Next Finance Transactions") == null,
+                "A single page has no inactive paging controls.");
             press("Finance Transaction 0 2");
             foreach (var frame in capture("ArchivedPrize")) yield return frame;
             CheckFinanceSurface(button, require, true);
             var podium = home.GetComponentsInChildren<RectTransform>().Single(t => t.name == "Archived Season Podium");
             var division = league.LeagueOptions.Single(option => option.Id == result.CompetitionId);
+            long balance = league.Balance, paid = result.Data.claimedTicks;
             int rank = 0;
             foreach (var key in new[] { "first", "second", "third" })
             {
@@ -85,6 +100,12 @@ namespace ESportsClub.Club
                     row.Find($"clubicon{rank}/name").GetComponent<Text>().text == club.Name &&
                     row.Find($"prize{rank}").GetComponent<Text>().text == LegacyTitleGameSettings.FormatMoney(division.RankPrize(rank)),
                     "Show the same three teams and rank prizes as the original results letter.");
+                var name = row.Find($"clubicon{rank}/name").GetComponent<Text>();
+                foreach (var frame in InspectClubLink(name, club.Id, press, button, capture, require, "PrizeTeam" + rank))
+                    yield return frame;
+                require(podium.gameObject.activeInHierarchy && row.Find($"prize{rank}").GetComponent<Text>().text ==
+                    LegacyTitleGameSettings.FormatMoney(division.RankPrize(rank)) && league.Balance == balance &&
+                    result.Data.claimedTicks == paid && !result.Pending, "Returning to a podium cannot claim the award again.");
             }
             require(button("Confirm Season Team Prize") == null && button("Close Mailbox") == null,
                 "Keep archived prizes read-only.");

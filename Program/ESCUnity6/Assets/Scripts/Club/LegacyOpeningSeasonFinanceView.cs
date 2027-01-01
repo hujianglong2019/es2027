@@ -26,6 +26,7 @@ namespace ESportsClub.Club
         private readonly Button actionTemplate;
         private readonly RectTransform card, ledger;
         private readonly RectTransform sponsorCard, prizePodium;
+        private Action closePrizeClub;
         private readonly Image[] transactionStripes = new Image[8];
         private readonly Font font;
         private readonly Text opening, income, expense, net, closing, cutover, empty, transactionPage;
@@ -516,8 +517,11 @@ namespace ESportsClub.Club
             Refresh();
         }
 
+        internal void ClosePrizeClub() => closePrizeClub?.Invoke();
+
         internal void Close()
         {
+            ClosePrizeClub();
             cupStatements?.Hide();
             shell.gameObject.SetActive(false);
             card.gameObject.SetActive(false);
@@ -664,6 +668,9 @@ namespace ESportsClub.Club
                 pageIndex = SourcePage(entries);
             int pages = Math.Max(1, (entries.Length + transactions.Length - 1) / transactions.Length);
             pageIndex = Mathf.Clamp(pageIndex, 0, pages - 1);
+            priorPage.gameObject.SetActive(pages > 1);
+            nextPage.gameObject.SetActive(pages > 1);
+            transactionPage.gameObject.SetActive(pages > 1);
             priorPage.interactable = pageIndex > 0;
             nextPage.interactable = pageIndex + 1 < pages;
             transactionPage.text = $"{pageIndex + 1}/{pages}";
@@ -704,6 +711,13 @@ namespace ESportsClub.Club
                     campaignRows[index] != null || cupRows[index].Award != null || prizeRows[index] != null;
                 row[2].GetComponent<Button>().enabled = linked;
                 row[2].raycastTarget = linked;
+                if (linked)
+                {
+                    // Keep a single selectable and make the date, category and amount open the same receipt.
+                    var cell = row[2].rectTransform;
+                    float width = transactionStripes[index].rectTransform.rect.width;
+                    row[2].raycastPadding = new Vector4(-width * cell.anchorMin.x, 0, -width * (1 - cell.anchorMax.x), 0);
+                }
                 row[2].color = !linked ? Color.white : cash.amount < 0 ? ExpenseColor : IncomeColor;
                 row[0].text = LegacyTitleGameSettings.FormatShortDate(cash.Day);
                 row[1].text = CategoryName(cash.kind, IsCredit(cash));
@@ -945,12 +959,26 @@ namespace ESportsClub.Club
 
         // Finished mail leaves the inbox after 30 days. Keep the posted prize auditable
         // without reviving the message or presenting a second claim button.
+        private void BindPrizeClub(Graphic name, int teamId)
+        {
+            // UIClubIcon links today's club by ID. The archived prizes and places stay unchanged.
+            var link = name.GetComponent<Button>() ?? name.gameObject.AddComponent<Button>();
+            link.targetGraphic = name;
+            BindAction(link, name.name, () =>
+            {
+                if (closePrizeClub != null || !prizePodium.gameObject.activeInHierarchy)
+                    return;
+                closePrizeClub = LegacyOpeningCupView.OpenClubLink(link, shell, "Finance Prize Club",
+                    league, day, teamId, null, () => closePrizeClub = null, font);
+            });
+        }
+
         private void ShowPrizeReceipt(TeamSeason season)
         {
             var data = season.Data;
             var division = league.LeagueOptions.Single(option => option.Id == season.CompetitionId);
             Resources.Load<GameObject>("UI/Club/mailbox").GetComponentInChildren<LegacyOpeningMailbox>(true)
-                .BindTeamSeasonPodium(prizePodium, league, season, font);
+                .BindTeamSeasonPodium(prizePodium, league, season, font, BindPrizeClub);
             prizePodium.gameObject.SetActive(true);
             Fit(receiptLines.rectTransform, .46f, .035f, .98f, .965f);
             string resultDate = FormatDate(season.Day);
