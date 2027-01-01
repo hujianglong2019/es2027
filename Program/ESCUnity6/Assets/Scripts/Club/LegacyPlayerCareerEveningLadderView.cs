@@ -189,20 +189,61 @@ namespace ESportsClub.Club
             automatic.rectTransform.anchorMin = new Vector2(.1f, .88f);
             automatic.rectTransform.anchorMax = new Vector2(.9f, .96f);
             automatic.rectTransform.offsetMin = automatic.rectTransform.offsetMax = Vector2.zero;
-            saveAutomatic = LegacyOpeningBusinessView.AddButton("Save Automatic Ladder Progress", modal, font, "保存并返回",
-                new Vector2(.39f, .31f), new Vector2(.61f, .39f), SaveAndReturn);
+            // The exit is specific to the resumable ladder. Use the career menu's
+            // quit-to-title control for both the in-progress and already saved states.
+            var exit = Resources.Load<RectTransform>("PlayerCareer/FreeTime/setting_panel").Find("Btns/BtnQuitToMain");
+            Button ExitButton(Transform parent, string name, string caption, Vector2 min, Vector2 max, Action action)
+            {
+                var rect = (RectTransform)Object.Instantiate(exit, parent, false);
+                rect.name = name;
+                rect.anchorMin = min;
+                rect.anchorMax = max;
+                rect.offsetMin = rect.offsetMax = Vector2.zero;
+                var button = rect.GetComponent<Button>();
+                button.onClick.RemoveAllListeners();
+                button.onClick.AddListener(() => action());
+                LegacyPlayerCareerInterfaceAudio.Bind(button);
+                var label = rect.Find("Text").GetComponent<Text>();
+                label.font = font;
+                label.resizeTextForBestFit = true;
+                label.resizeTextMinSize = 14;
+                label.resizeTextMaxSize = 25;
+                label.raycastTarget = false;
+                button.targetGraphic.raycastTarget = true;
+                label.text = caption;
+                rect.gameObject.SetActive(true);
+                return button;
+            }
+            saveAutomatic = ExitButton(modal, "Save Automatic Ladder Progress", "保存并返回",
+                new Vector2(.41f, .325f), new Vector2(.59f, .375f), SaveAndReturn);
             modal.gameObject.AddComponent<LegacyCareerChessViewDriver>().Bind(_ => UpdateBattle(), null, null, null);
-            returnSaved = LegacyOpeningBusinessView.AddButton("Return From Saved Ladder", host, font, "",
-                new Vector2(.79f, .91f), new Vector2(.98f, .975f), returnToCareerMenu.Invoke);
+            returnSaved = ExitButton(host, "Return From Saved Ladder", "",
+                new Vector2(.80f, .927f), new Vector2(.98f, .977f), returnToCareerMenu);
+
             var retry = Rect("Player Career Ladder Save Error", host, Vector2.zero, Vector2.one);
             saveRetry = retry.gameObject;
-            saveRetry.AddComponent<Image>().color = new Color(0, 0, 0, .8f);
-            saveMessage = Label("Player Career Ladder Save Message", retry, font, "",
-                28, new Vector2(.08f, .52f), new Vector2(.92f, .71f), TextAnchor.MiddleCenter);
-            retryButton = LegacyOpeningBusinessView.AddButton("Retry Player Career Ladder Save", retry, font, "重试",
-                new Vector2(.52f, .38f), new Vector2(.76f, .47f), () => ResolveSave(retrySave));
-            cancelRetry = LegacyOpeningBusinessView.AddButton("Cancel Player Career Ladder Save", retry, font, "",
-                new Vector2(.24f, .38f), new Vector2(.48f, .47f), () => ResolveSave(cancelSave));
+            saveRetry.AddComponent<Image>().color = Color.black;
+            var retryOffice = Object.Instantiate(office, retry, false).GetComponent<RawImage>();
+            retryOffice.color = new Color(.63f, .63f, .63f);
+            var prompt = LegacyOpeningCareerMenu.Instantiate("PlayerCareer/FreeTime/store_dialogue", retry,
+                "Career Ladder Save Dialogue", font).transform;
+            var textGroup = prompt.Find("SubtitlesGroup");
+            textGroup.Find("NameBG").gameObject.SetActive(false);
+            textGroup.Find("Portrait").gameObject.SetActive(false);
+            textGroup.Find("WaitInput").gameObject.SetActive(false);
+            saveMessage = textGroup.Find("Speech").GetComponent<Text>();
+            saveMessage.supportRichText = false;
+            saveMessage.resizeTextForBestFit = true;
+            saveMessage.resizeTextMinSize = 18;
+            saveMessage.resizeTextMaxSize = saveMessage.fontSize;
+            var answers = prompt.Find("DialogueOptionsGroup/Options");
+            answers.gameObject.SetActive(true);
+            var first = answers.Find("Option");
+            var second = Object.Instantiate(first, answers, false);
+            retryButton = LegacyPlayerCareerTrainingShopView.Choice(first, "Retry Player Career Ladder Save", () => ResolveSave(retrySave));
+            cancelRetry = LegacyPlayerCareerTrainingShopView.Choice(second, "Cancel Player Career Ladder Save", () => ResolveSave(cancelSave));
+            foreach (var graphic in prompt.GetComponentsInChildren<Graphic>(true))
+                graphic.raycastTarget = graphic == retryButton.targetGraphic || graphic == cancelRetry.targetGraphic;
             refreshCaptions = BindCaptions(host.gameObject);
             Hide();
         }
@@ -676,11 +717,12 @@ namespace ESportsClub.Club
             saveMessage.text = message;
             cancelRetry.gameObject.SetActive(cancel != null);
             cancelRetry.GetComponentInChildren<Text>(true).text = caption ?? "";
-            var rect = (RectTransform)retryButton.transform;
-            rect.anchorMin = new Vector2(cancel == null ? .38f : .52f, .38f);
-            rect.anchorMax = new Vector2(cancel == null ? .62f : .76f, .47f);
+            retryButton.GetComponentInChildren<Text>(true).text = Localize("重试", "Retry");
             saveRetry.transform.SetAsLastSibling();
             saveRetry.SetActive(true);
+            LegacyPlayerCareerTrainingShopView.Highlight(retryButton, cancel == null);
+            LegacyPlayerCareerTrainingShopView.Highlight(cancelRetry, cancel != null);
+            (cancel != null ? cancelRetry : retryButton).Select();
         }
 
         private void ResolveSave(Action action)

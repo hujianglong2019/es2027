@@ -870,8 +870,33 @@ namespace ESportsClub.Club
                 require(File.ReadAllText(save) == offer && button(advance) == null,
                     "The saved offer cannot change while presenting it.");
                 foreach (var step in capture("Controls")) yield return step;
+                var savedExit = button("Return From Saved Ladder");
+                var exitLabel = savedExit.transform.Find("Text").GetComponent<Text>();
+                require(exitLabel.text.Length > 0 && exitLabel.cachedTextGenerator.characterCountVisible >= exitLabel.text.Length,
+                    "The original menu control must show the complete saved exit caption.");
                 if (phase == "LadderAuto")
-                    press("Player Career Ladder Control Automatic");
+                {
+                    // Simulate another writer on this disposable slot, without changing a byte in the save.
+                    using (File.Open(save + ".lock", FileMode.Open, FileAccess.Write, FileShare.None))
+                    {
+                        press("Player Career Ladder Control Automatic");
+                        foreach (var step in capture("SaveBusy")) yield return step;
+                        var retry = button("Retry Player Career Ladder Save");
+                        var cancel = button("Cancel Player Career Ladder Save");
+                        var message = retry.transform.parent.parent.parent.Find("SubtitlesGroup/Speech").GetComponent<Text>();
+                        require(cancel != null && retry.transform.Find("select/Image") != null &&
+                            message.text.Length > 0 && message.cachedTextGenerator.characterCountVisible >= message.text.Length &&
+                            File.ReadAllText(save) == offer, "A blocked control save must open the two-choice dialogue and keep the offer.");
+                        press("Cancel Player Career Ladder Save");
+                        yield return null;
+                        require(button("Retry Player Career Ladder Save") == null && button("Player Career Ladder Control Team") != null &&
+                            File.ReadAllText(save) == offer, "Cancelling a failed save must restore the control choices.");
+                        press("Player Career Ladder Control Automatic");
+                        yield return null;
+                    }
+                    press("Retry Player Career Ladder Save");
+                    foreach (var step in capture("Retried")) yield return step;
+                }
                 else
                     foreach (var step in PlayManualLadder(career, phase == "LadderTeam", press, button, capture, require))
                         yield return step;
@@ -1131,7 +1156,27 @@ namespace ESportsClub.Club
                 receipt.points.ToString("+0;-0;0"), "The receipt must display the saved point change.");
             var growth = career.TeamMembers().ToDictionary(id => id, id =>
                 career.MemberProgress(id, career.LadderReceiptExperience(receipt, id)));
-            press("Confirm Player Career Ladder Result");
+            if (phase == "LadderResume")
+            {
+                string unclaimed = File.ReadAllText(save);
+                using (File.Open(save + ".lock", FileMode.Open, FileAccess.Write, FileShare.None))
+                {
+                    press("Confirm Player Career Ladder Result");
+                    foreach (var step in capture("AwardBusy")) yield return step;
+                    require(button("Cancel Player Career Ladder Save") != null && career.PendingLadderResult.HasValue &&
+                        File.ReadAllText(save) == unclaimed, "On a write conflict keep the entire unclaimed receipt.");
+                    press("Cancel Player Career Ladder Save");
+                    yield return null;
+                    require(button("Confirm Player Career Ladder Result") != null &&
+                        button("Retry Player Career Ladder Save") == null && File.ReadAllText(save) == unclaimed,
+                        "Back to results must restore this receipt without applying the award.");
+                    press("Confirm Player Career Ladder Result");
+                    yield return null;
+                }
+                press("Retry Player Career Ladder Save");
+            }
+            else
+                press("Confirm Player Career Ladder Result");
             foreach (var step in capture("Claimed")) yield return step;
             var settled = Reload();
             require(growth.All(pair => settled.LadderMemberProgress(pair.Key) == pair.Value),
