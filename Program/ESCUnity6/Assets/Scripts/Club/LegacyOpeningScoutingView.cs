@@ -12,7 +12,7 @@ namespace ESportsClub.Club
 {
     internal sealed partial class LegacyOpeningScoutingView
     {
-        private static readonly Color ButtonColor = new(0.16f, 0.23f, 0.34f);
+        private Action closeClub;
         private static readonly Color Muted = new(0.69f, 0.77f, 0.86f);
 
         private readonly RectTransform root, clubs, players, follows, tasks;
@@ -25,7 +25,7 @@ namespace ESportsClub.Club
         internal Action<LegacyOpeningRecruitment.Candidate> ProspectRequested { get; set; }
         internal Action<int, int> RivalReportRequested { get; set; }
         internal Action<LegacyOpeningContractMarket.Listing> ListingRequested { get; set; }
-        private readonly Text division, listingStatus, assignmentBlock;
+        private readonly Text division, clubHeader, listingStatus, assignmentBlock;
         private readonly Button checkListing, profileButton, nextFollowed;
         private RectTransform profile;
         private readonly Text observer, noAnalyst, candidate, knowledge, status, capacity, searchState;
@@ -60,7 +60,8 @@ namespace ESportsClub.Club
             MakeButton("Open Free Market", panel, "自由市场", onMarket, .77f, .925f, .905f, .981f);
             LegacyOpeningCareerMenu.Bind(panel, "Btn_Close", "Close Scouting", () => onClose());
 
-            Label("Club List Header", panel, "联赛俱乐部", 18, TextAnchor.MiddleLeft, .025f, .852f, .255f, .908f).color = Muted;
+            clubHeader = Label("Club List Header", panel, "", 18, TextAnchor.MiddleLeft, .025f, .852f, .255f, .908f);
+            clubHeader.color = Muted;
             nextFollowed = MakeButton("Next Followed Rival", panel, "", NextFollowed, .025f, .797f, .255f, .852f);
             Label("Player List Header", panel, "所属选手", 18, TextAnchor.MiddleLeft, 0.275f, 0.79f, 0.38f, 0.88f).color = Muted;
             profileButton = MakeButton("Open Scouting Profile", panel, "", OpenProfile, .385f, .803f, .55f, .868f);
@@ -102,6 +103,7 @@ namespace ESportsClub.Club
 
         internal void Show(LegacyOpeningLeague state, DateTime currentDate)
         {
+            closeClub?.Invoke();
             searchPicker?.Close();
             CloseProfile();
             analystProfile?.Close();
@@ -122,6 +124,7 @@ namespace ESportsClub.Club
 
         internal void ReloadRoster(int? focusId = null)
         {
+            closeClub?.Invoke();
             CloseStopDialog();
             CloseProfile();
             // A replacement can occupy the same slot. Follow the member ID, not the row index.
@@ -191,17 +194,24 @@ namespace ESportsClub.Club
             var progress = Label("Scouting Profile Progress", shell, "", 18, TextAnchor.MiddleCenter, .04f, .16f, .36f, .23f);
             var market = league.ContractMarket;
             Button follow = null;
+            Color idle = default, idleText = default;
+            void SetFollowed(bool followed)
+            {
+                follow.image.color = idle;
+                LegacyOpeningHomeView.StyleMarketFollow(follow, followed);
+                follow.GetComponentInChildren<Text>().color = followed ? Color.white : idleText;
+            }
             follow = MakeButton("Follow Scouting Profile", shell, "", () =>
             {
                 if (!Current())
                     return;
-                bool followed = market.ToggleFollow(member.Id);
-                follow.image.color = ButtonColor;
-                LegacyOpeningHomeView.StyleMarketFollow(follow, followed);
+                SetFollowed(market.ToggleFollow(member.Id));
                 RefreshPlayers();
                 onChanged();
             }, .05f, .055f, .29f, .15f);
-            LegacyOpeningHomeView.StyleMarketFollow(follow, market.IsFollowed(member.Id));
+            idle = follow.image.color;
+            idleText = follow.GetComponentInChildren<Text>().color;
+            SetFollowed(market.IsFollowed(member.Id));
             Button manage = null;
             manage = MakeButton("Assign From Scouting Profile", shell, "", () =>
             {
@@ -279,6 +289,7 @@ namespace ESportsClub.Club
 
         internal void Close()
         {
+            closeClub?.Invoke();
             CloseStopDialog();
             searchPicker?.Close();
             analystProfile?.Close();
@@ -419,6 +430,7 @@ namespace ESportsClub.Club
 
         private void Refresh()
         {
+            clubHeader.text = Localize("联赛俱乐部 · 点队徽查看", "Clubs · Click a badge");
             var scouting = league.Scouting;
             var observerSlots = league.ObserversOn(date).ToArray();
             if (selectedObserver >= observerSlots.Length)
@@ -669,8 +681,11 @@ namespace ESportsClub.Club
             bool selected, Action click)
         {
             float top = 1f - (float)index / count;
-            var button = MakeButton(name, parent, title, click, 0f, top - 1f / count, 1f, top);
-            var rect = (RectTransform)button.transform;
+            var rect = Rect(name, parent, new Vector2(0, top - 1f / count), new Vector2(1, top));
+            var button = rect.gameObject.AddComponent<Button>();
+            button.targetGraphic = rect.gameObject.AddComponent<Image>();
+            button.onClick.AddListener(click.Invoke);
+            Label("Label", rect, title, 17, TextAnchor.MiddleCenter, .025f, 0, .975f, 1);
             rect.offsetMin = new Vector2(0, 2);
             rect.offsetMax = new Vector2(0, -2);
             button.image.color = LegacyOpeningContractMarketView.ListingRowColor(index, selected);
@@ -680,13 +695,29 @@ namespace ESportsClub.Club
         private Button MakeButton(string name, Transform parent, string title, Action click,
             float left, float bottom, float right, float top)
         {
-            var rect = Rect(name, parent, new Vector2(left, bottom), new Vector2(right, top));
-            var image = rect.gameObject.AddComponent<Image>();
-            image.color = ButtonColor;
-            var button = rect.gameObject.AddComponent<Button>();
-            button.targetGraphic = image;
-            button.onClick.AddListener(() => click());
-            Label("Label", rect, title, 17, TextAnchor.MiddleCenter, 0.025f, 0, 0.975f, 1);
+            var source = name switch
+            {
+                "Start Investigation" or "Assign From Scouting Profile" =>
+                    Resources.Load<GameObject>("UI/Club/observer_search").transform.Find("Investigate/OKButton"),
+                "Cancel Investigation" =>
+                    Resources.Load<GameObject>("UI/Club/observer_search").transform.Find("Investigate/CancelBtn"),
+                "Find Free Agent Candidates" =>
+                    Resources.Load<GameObject>("UI/Club/free_market").transform.Find("Observer/SeekBtn"),
+                _ => Resources.Load<GameObject>("UI/Club/market_filter_conditions").transform.Find("btnReset")
+            };
+            var rect = (RectTransform)UnityEngine.Object.Instantiate(source, parent, false);
+            rect.name = name;
+            rect.anchorMin = new Vector2(left, bottom);
+            rect.anchorMax = new Vector2(right, top);
+            rect.offsetMin = rect.offsetMax = Vector2.zero;
+            var label = rect.Find("Text").GetComponent<Text>();
+            label.name = "Label";
+            label.font = font;
+            label.text = title;
+            label.raycastTarget = false;
+            LegacyOpeningFreeMarketView.FitLabels(rect);
+            var button = rect.GetComponent<Button>();
+            button.onClick.AddListener(click.Invoke);
             return button;
         }
 

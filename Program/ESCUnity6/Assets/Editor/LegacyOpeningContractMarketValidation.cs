@@ -673,11 +673,11 @@ namespace ESportsClub.Editor
                 "The running task opens its own player above the cancellation control.");
             Click(home, "Follow Scouting Profile");
             Check(!(bool)Invoke(market, "IsFollowed", target.Id) && profileEye.GetComponentInChildren<Text>().text == "关注" &&
-                !profileEye.GetComponentsInChildren<Image>().Any(image => image.sprite?.name == "eye2"),
+                !profileEye.GetComponentsInChildren<Image>().Any(image => image.sprite != null && image.sprite.name == "eye2"),
                 "Unfollow without closing the profile or leaving a selected eye.");
             Click(home, "Follow Scouting Profile");
             Check((bool)Invoke(market, "IsFollowed", target.Id) &&
-                profileEye.GetComponentsInChildren<Image>(true).Count(image => image.sprite?.name == "eye2") == 1 &&
+                profileEye.GetComponentsInChildren<Image>(true).Count(image => image.sprite != null && image.sprite.name == "eye2") == 1 &&
                 profileEye.GetComponentInChildren<Text>().text == "取消关注" &&
                 (int)Invoke(scouting, "ActiveCount", day) == 1 && league.Balance == beforeFollow && league.CupPoints == beforePoints,
                 "Following again reuses the icon and leaves the investigation and funds intact.");
@@ -940,7 +940,7 @@ namespace ESportsClub.Editor
             int targetIndex = SelectTarget();
             Rows("Follow Rival Player")[targetIndex].onClick.Invoke();
             Check(Rows("Follow Rival Player")[targetIndex].GetComponentInChildren<Text>().text == "取消关注" &&
-                Rows("Follow Rival Player")[targetIndex].GetComponentsInChildren<Image>().Any(image => image.sprite?.name == "eye2") &&
+                Rows("Follow Rival Player")[targetIndex].GetComponentsInChildren<Image>().Any(image => image.sprite != null && image.sprite.name == "eye2") &&
                 ButtonByName(home, "Next Followed Rival").GetComponentInChildren<Text>().text == "定位关注选手",
                 "Following a new rival updates the original eye and the current division count.");
             int otherTeam = Array.FindIndex(teams, team => team.Id != target.TeamId);

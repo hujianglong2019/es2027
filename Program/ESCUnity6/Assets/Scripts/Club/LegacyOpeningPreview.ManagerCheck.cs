@@ -2387,6 +2387,27 @@ namespace ESportsClub.Club
                 Mathf.Abs(ScoutRows("Rival Player").Last().transform.position.y -
                     ScoutRows("Follow Rival Player").Last().transform.position.y) < .5f,
                 "Watchlist control, player side and scrolled nickname must belong to the same player.");
+            float clubOffset = clubScroll.content.anchoredPosition.y;
+            float playerOffset = rosterScroll.content.anchoredPosition.y;
+            ClickStandalone(ScoutRows("Rival Club").Last().transform.Find("Open Scouting Club").GetComponent<Button>());
+            foreach (var step in Capture("RivalClub")) yield return step;
+            require(button("Close Scouting") == null && finalRoster.Select((player, index) =>
+                    button("Team Member " + index).transform.Find("person/nickname").GetComponent<Text>().text ==
+                    player.Draft.PlayerIdentity.Nickname).All(same => same),
+                "Opening the last badge must show the original team page for this rival.");
+            press("Team Member 0");
+            foreach (var step in Capture("RivalMember")) yield return step;
+            require(home.GetComponentsInChildren<Text>().Single(text => text.name == "Listed Name").text ==
+                finalRoster[0].Draft.PlayerIdentity.Nickname, "Inspect the rival in that team's roster.");
+            press("Close Rival Member");
+            yield return null;
+            press("Close Team Home");
+            foreach (var step in Capture("RivalClubBack")) yield return step;
+            require(RivalName() == endPlayer.Draft.PlayerIdentity.Nickname &&
+                Mathf.Abs(clubScroll.content.anchoredPosition.y - clubOffset) < .5f &&
+                Mathf.Abs(rosterScroll.content.anchoredPosition.y - playerOffset) < .5f &&
+                league.Balance == cash && league.CupPoints == points && home.CurrentDate == day,
+                "The team badge must return to both scroll offsets and the selected scouting target without payment.");
             RollScoutingList(clubScroll, 1);
             yield return null;
             ClickStandalone(ScoutRows("Rival Club")[0]);

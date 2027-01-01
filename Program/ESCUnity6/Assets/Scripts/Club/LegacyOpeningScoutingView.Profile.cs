@@ -109,9 +109,65 @@ namespace ESportsClub.Club
             badge.localScale = Vector3.one * Mathf.Max(10, size) / badge.sizeDelta.x;
             foreach (var image in badge.GetComponentsInChildren<Image>(true))
                 image.raycastTarget = false;
+            // UIClubIcon opens UITeam. Keep the rest of the row for choosing the scouting target.
+            var target = Rect("Open Scouting Club", button.transform, Vector2.zero, Vector2.up);
+            target.offsetMin = new Vector2(4, 0);
+            target.offsetMax = new Vector2(52, 0);
+            var hit = target.gameObject.AddComponent<Image>();
+            hit.color = Color.clear;
+            var open = target.gameObject.AddComponent<Button>();
+            open.targetGraphic = hit;
+            open.onClick.AddListener(() => ShowClub(team));
             var title = button.transform.Find("Label").GetComponent<Text>();
             title.rectTransform.offsetMin = new Vector2(54, 0);
             title.alignment = TextAnchor.MiddleLeft;
+        }
+
+        private void ShowClub(LegacyOpeningLeague.LeagueTeam team)
+        {
+            if (!IsOpen || !scoutingControls.interactable || closeClub != null || !opponents.Contains(team))
+                return;
+            var layer = Rect("Scouting Club", root, Vector2.zero, Vector2.one);
+            LegacyOpeningTeamHomeView page = null;
+            bool dirty = false;
+            bool Active() => layer != null && layer.gameObject.activeInHierarchy && closeClub != null;
+            void Return()
+            {
+                if (!Active()) return;
+                closeClub = null;
+                page.Close();
+                layer.gameObject.SetActive(false);
+                Object.Destroy(layer.gameObject);
+                scoutingControls.gameObject.SetActive(true);
+                if (dirty && opponents is { Length: > 0 }) RefreshPlayers(preservePosition: true);
+            }
+
+            void Review(LegacyOpeningContractMarket.Listing offer)
+            {
+                if (!Active() || !league.ContractMarket.CurrentOffer(offer, date)) return;
+                Return();
+                ListingRequested?.Invoke(offer);
+            }
+
+            page = new LegacyOpeningTeamHomeView(layer, font, member =>
+            {
+                if (!Active()) return;
+                page.ShowRival(member, ListingRequested == null ? null : Review, () =>
+                {
+                    dirty = true;
+                    onChanged();
+                });
+            }, null, null, null, Return, null);
+            if (!page.ShowSeller(league, date, league.GetEnrolledLeagueId(date), team.Id))
+            {
+                layer.gameObject.SetActive(false);
+                Object.Destroy(layer.gameObject);
+                return;
+            }
+            clubList.StopMovement();
+            rosterList.StopMovement();
+            closeClub = Return;
+            scoutingControls.gameObject.SetActive(false);
         }
 
         private static void DecoratePlayer(Button button, LegacyOpeningLeague.LeagueMember member)

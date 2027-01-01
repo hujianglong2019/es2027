@@ -1238,7 +1238,13 @@ namespace ESportsClub.Club
         internal void ShowMailReturn() => back.GetComponentInChildren<Text>(true).text = Localize("返回邮箱", "Back to mail");
         internal void ShowTeamReturn() => back.GetComponentInChildren<Text>(true).text = Localize("返回战队", "Back to team");
 
-        internal void ShowMarket(LegacyOpeningLeague state, DateTime day, Seek source, bool fromRivals = false)
+        internal void ShowMarket(LegacyOpeningLeague state, DateTime day, Seek source) =>
+            OpenMarket(state, day, source, false);
+
+        internal void ResumeAfterScouting(LegacyOpeningLeague state, DateTime day) =>
+            OpenMarket(state, day, null, true);
+
+        private void OpenMarket(LegacyOpeningLeague state, DateTime day, Seek source, bool fromRivals)
         {
             analystProfile?.Close();
             reactions.CloseRefusal();
@@ -2355,7 +2361,10 @@ namespace ESportsClub.Club
                 mailbox.gameObject.SetActive(false);
             bool fromRivals = marketBeforeRivals && scouting?.IsOpen == true;
             marketBeforeRivals = false;
-            recruitment.ShowMarket(league, currentDate, report, fromRivals);
+            if (fromRivals && report == null)
+                recruitment.ResumeAfterScouting(league, currentDate);
+            else
+                recruitment.ShowMarket(league, currentDate, report);
             scouting?.SetMarketOpen(true);
         }
 
