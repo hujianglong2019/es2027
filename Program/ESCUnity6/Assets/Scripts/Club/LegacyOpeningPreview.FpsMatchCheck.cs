@@ -232,8 +232,14 @@ namespace ESportsClub.Club
                 while (!button.IsInteractable() && Time.realtimeSinceStartupAsDouble < end) yield return null;
                 require(button.IsInteractable() && viewer.Find("FPS Round History") == null, "Failed replay seek: " + label);
                 if (landing)
+                {
                     require(viewer.Find("Battlefield/Utility landing")?.gameObject.activeInHierarchy == true,
                         "Stop on the frame with the grenade landing.");
+                    var effects = viewer.Find("Battlefield").GetComponentsInChildren<RawImage>()
+                        .Where(image => image.name.EndsWith(" landing", StringComparison.Ordinal)).ToArray();
+                    require(effects.Length == 1 && LegacyMirageValidation.VisibleParticlePixels(effects[0]) > 12,
+                        "The selected utility should be visible while paused, without other landings.");
+                }
                 if (actor != null)
                 {
                     // Seek can re-enable a previously dead player's gear in the same Update as
@@ -1343,6 +1349,11 @@ namespace ESportsClub.Club
                         Click(records + "Page/Pick round");
                         foreach (var item in Capture("Overtime")) yield return item;
                         require(hud.Find(records + "Round picker/Round " + round) != null, "Keep absolute overtime round numbers.");
+                        int secondHalf = 31 + (score.Overtime - 1) * LegacyFpsMatchSimulation.OvertimeRounds +
+                            LegacyFpsMatchSimulation.OvertimeRounds / 2;
+                        if (round == secondHalf)
+                            require(hud.Find(records + "Round picker/Half 2").GetComponent<Text>().text.EndsWith(
+                                LegacyTitleGameSettings.Localize($"第 {round} 回合", $"Round {round}")), "A single round must not be shown as a score.");
                         for (int stage = score.Overtime - 1; stage >= 0; stage--)
                         {
                             Click(records + "Round picker/Previous stage");

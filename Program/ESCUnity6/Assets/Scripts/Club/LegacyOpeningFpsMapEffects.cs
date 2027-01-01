@@ -97,7 +97,7 @@ namespace ESportsClub.Club
             c4?.Show(this, Position(new Vector2(entry.X, entry.Y)), ExplosionDuration);
         }
 
-        private void ShowUtility(LegacyFpsMatchEvent entry)
+        internal void ShowUtility(LegacyFpsMatchEvent entry, bool preview = false)
         {
             var settings = entry.Utility switch
             {
@@ -118,6 +118,10 @@ namespace ESportsClub.Club
                 utilityEffects.Add(effect);
             }
             effect.Show(this, Position(new Vector2(entry.TargetX, entry.TargetY)), settings.duration);
+            // A paused seek will never advance from the empty first emission. Preview just the selected
+            // effect, without advancing the match clock or playing other events that landed on this tick.
+            if (preview)
+                effect.Advance(this, .13f);
         }
 
         private ParticleEffect CreateEffect(string asset, string label)

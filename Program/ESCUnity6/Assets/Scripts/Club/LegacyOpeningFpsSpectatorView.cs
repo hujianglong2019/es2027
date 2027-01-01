@@ -1527,6 +1527,7 @@ namespace ESportsClub.Club
         {
             if (!displayedFrame.Events.Any(actual => SameThrow(actual, entry)))
                 return;
+            mapEffects.ShowUtility(entry, preview: true);
             if (landingMarker == null)
             {
                 landingMarker = Token("Utility landing", map, new Vector2(40, 40));
@@ -2232,7 +2233,8 @@ namespace ESportsClub.Club
                         break;
                     }
                     int end = Math.Min(last, start + half - 1);
-                    HistoryText(table, $"Half {part + 1}", $"{heading} · {start}–{end}", 0, y + 116, 1100, 42, 25);
+                    string range = start == end ? Localize($"第 {start} 回合", $"Round {start}") : $"{start}–{end}";
+                    HistoryText(table, $"Half {part + 1}", $"{heading} · {range}", 0, y + 116, 1100, 42, 25);
                     for (int team = 0; team < 2; team++)
                     {
                         bool defense = (team == 0) == history[start - 1].Result.FirstOnDefense;
