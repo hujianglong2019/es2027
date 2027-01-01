@@ -124,7 +124,7 @@ namespace ESportsClub.Editor
                 var input = host.GetComponentsInChildren<InputField>().Single(field => field.name == "Manager Save Name");
                 input.text = "PlayMode Branch";
                 Click("Save Manager Career As");
-                yield return null;
+                foreach (var step in WaitForManagerSave()) yield return step;
                 string branchPath = Directory.GetFiles(directory, "legacy-opening.*.json")
                     .Single(path => Path.GetFileName(path) != priorName && path != strangerPath && path != brokenPath);
                 string branchData = File.ReadAllText(branchPath);
@@ -148,7 +148,7 @@ namespace ESportsClub.Editor
                 yield return null;
                 Require(File.ReadAllText(priorPath) == priorData, "Selecting overwrite must not write before confirming.");
                 Click("Confirm Manager Save Operation");
-                yield return null;
+                foreach (var step in WaitForManagerSave()) yield return step;
                 Require(File.ReadAllText(priorPath).Contains("\"clubName\":\"" + originalClub + "\"", StringComparison.Ordinal) &&
                     File.ReadAllText(priorPath).Contains("\"saveName\":\"Prior Club\"", StringComparison.Ordinal),
                     "Overwrite must replace only the selected file with the current full checkpoint under the selected display name.");
@@ -237,7 +237,7 @@ namespace ESportsClub.Editor
                 Require(!Roam().IsInteractable(), "The manager save dialog locks the preparation editor.");
                 host.GetComponentsInChildren<InputField>().Single(field => field.name == "Manager Save Name").text = "Pregame";
                 Click("Save Manager Career As");
-                yield return null;
+                foreach (var step in WaitForManagerSave()) yield return step;
                 string preparationSlot = (string)ReadRegionalCup(ReadRegionalCup(host, "save"), "FileName");
                 string hint = PlayerPrefs.GetInt("ESC2027.Language", 0) == 1
                     ? "Game 1 · Tactics draft not applied" : "第1局 · 战术草稿尚未应用";
@@ -265,6 +265,20 @@ namespace ESportsClub.Editor
                 InvokeRegionalCup(host, "ReleaseHome");
                 Object.DestroyImmediate(host.gameObject);
                 Directory.Delete(directory, recursive: true);
+            }
+
+            IEnumerable WaitForManagerSave()
+            {
+                Require((bool)ReadRegionalCup(host, "savingProfile") &&
+                        host.GetComponentsInChildren<Transform>().Any(item => item.name == "Manager Save Progress"),
+                    "An explicit manager save must show the original progress strip before writing.");
+                double until = EditorApplication.timeSinceStartup + 15;
+                while ((bool)ReadRegionalCup(host, "savingProfile") && EditorApplication.timeSinceStartup < until)
+                    yield return null;
+                Require(!(bool)ReadRegionalCup(host, "savingProfile") &&
+                        !host.GetComponentsInChildren<Transform>().Any(item => item.name == "Manager Save Progress"),
+                    "Finish the write, refresh the slot list and dismiss the save progress strip.");
+                yield return null;
             }
 
             Button Button(string name) => host.GetComponentsInChildren<Button>().Single(item => item.name == name);
