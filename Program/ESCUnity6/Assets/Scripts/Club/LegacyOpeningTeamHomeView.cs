@@ -31,6 +31,7 @@ namespace ESportsClub.Club
         private RectTransform page;
         private LegacyOpeningStandings table;
         private LegacyOpeningLeague.TransferDivision sellerDivision;
+        private bool fromCup;
         private Team[] teams;
         private int index;
         private Team Club => teams[index];
@@ -60,6 +61,7 @@ namespace ESportsClub.Club
 
         internal void Show(LegacyOpeningLeague state, DateTime now, int selected)
         {
+            fromCup = false;
             sellerDivision = null;
             league = state;
             day = now.Date;
@@ -74,16 +76,28 @@ namespace ESportsClub.Club
             OpenPage();
         }
 
-        internal bool ShowSeller(LegacyOpeningLeague state, DateTime now, int leagueId, int teamId)
+        internal bool ShowSeller(LegacyOpeningLeague state, DateTime now, int leagueId, int teamId) =>
+            ShowRegisteredTeam(state, now, leagueId, teamId, false);
+
+        internal bool ShowCupEntrant(LegacyOpeningLeague state, DateTime now, int teamId)
+        {
+            // UIClubIcon links to UITeam by club, which resolves today's league even from an old cup.
+            int leagueId = teamId == state.PlayerTeam.Id ? state.GetEnrolledLeagueId(now) :
+                state.DirectTransferSellers(now).FirstOrDefault(entry => entry.Team.Id == teamId).Division?.LeagueId ?? 0;
+            return leagueId > 0 && ShowRegisteredTeam(state, now, leagueId, teamId, true);
+        }
+
+        private bool ShowRegisteredTeam(LegacyOpeningLeague state, DateTime now, int leagueId, int teamId, bool cup)
         {
             var division = state.GetTransferDivision(leagueId, now);
-            if (division == null || teamId == state.PlayerTeam.Id)
+            if (division == null || !cup && teamId == state.PlayerTeam.Id)
                 return false;
             int selected = Array.FindIndex(division.Teams, item => item.Id == teamId);
             if (selected < 0)
                 return false;
             league = state;
             day = now.Date;
+            fromCup = cup;
             sellerDivision = division;
             (teams, table, index) = (division.Teams, division.Table, selected);
             OpenPage();
@@ -218,14 +232,14 @@ namespace ESportsClub.Club
                 Object.Destroy(page.gameObject);
             }
             page = LoadPanel("team_home", frame, "Home", font);
-            heading.text = Localize("战队", "Team");
+            heading.text = fromCup ? Localize("当前战队", "Current team") + " · " + FormatDate(day) : Localize("战队", "Team");
             var profile = page.Find("Profile");
             var team = Club;
             Badge(profile.Find("clubicon"), team);
             int Adjacent(int direction)
             {
                 int target = index + direction;
-                if (sellerDivision != null && target >= 0 && target < teams.Length && teams[target].Id == league.PlayerTeam.Id)
+                if (!fromCup && sellerDivision != null && target >= 0 && target < teams.Length && teams[target].Id == league.PlayerTeam.Id)
                     target += direction;
                 return target;
             }
@@ -307,9 +321,9 @@ namespace ESportsClub.Club
             Copy(title, "number/number").text = $"{players.Length}/{LegacyOpeningRecruitment.RosterLimit}";
             var hiring = Wire(title.Find("btnRecruit"), "Team Open Transfers", recruit);
             hiring.GetComponentInChildren<Text>(true).text = Localize("招募", "Recruit");
-            hiring.gameObject.SetActive(Own);
+            hiring.gameObject.SetActive(Own && !fromCup);
             var scroll = (RectTransform)page.Find("TeamMembers/Scroll View");
-            if (!Own)
+            if (!Own || fromCup)
             {
                 ((RectTransform)title).anchoredPosition += Vector2.up * 110;
                 SetHeight(scroll, 562.84f);
@@ -317,7 +331,7 @@ namespace ESportsClub.Club
             Rows("TeamMembers/Scroll View", players.Length, 76, (row, i) =>
             {
                 var member = players[i];
-                var draft = sellerDivision == null ? member.Draft : league.ContractMarket.PlayerAfterAgingOn(member, day).Draft;
+                var draft = Own || sellerDivision == null ? member.Draft : league.ContractMarket.PlayerAfterAgingOn(member, day).Draft;
                 var person = draft.PlayerIdentity;
                 var card = row.Find("person");
                 LegacyOpeningTeamBuildingView.ShowPortrait(card.Find("HeadBg/Head"), member);
@@ -350,13 +364,28 @@ namespace ESportsClub.Club
                 var source = page;
                 Wire(row, "Team Member " + i, () =>
                 {
-                    if (source == page && IsOpen)
-                        inspect(member);
+                    if (source != page || !IsOpen) return;
+                    if (!fromCup) inspect(member);
+                    else if (Own) ShowCupMember(member, i);
+                    else ShowRival(member, null, clubChanged);
                 });
                 LegacyOpeningPlayerStatus.BindEndurance(card.Find("Endurance"), root, font,
                     Own || report.CanViewEndurance ? member.Draft : null);
-                if (Own) BindConditionHints(card, member);
+                if (Own && !fromCup) BindConditionHints(card, member);
             });
+        }
+
+        private void ShowCupMember(Member member, int slot)
+        {
+            CloseMemberSide();
+            memberLayer = Rect("Cup Team Member", root, Vector2.zero, Vector2.one);
+            var profile = LegacyOpeningPlayerContractSheet.OwnedProfile(memberLayer, league, member, day, null,
+                out var side, out var scroll);
+            profile.ShowOverview();
+            scroll.verticalNormalizedPosition = 1;
+            LegacyOpeningCareerMenu.Bind(side, "Btn_Close", "Close Cup Member", CloseMemberSide);
+            FitMemberSide((RectTransform)side);
+            HighlightMember(slot);
         }
 
         private void ShowCondition(Transform card, Member member, bool showEndurance)
@@ -399,8 +428,8 @@ namespace ESportsClub.Club
         private void ShowCoaches()
         {
             var panel = page.Find("Coach");
-            panel.gameObject.SetActive(Own);
-            if (!Own)
+            panel.gameObject.SetActive(Own && !fromCup);
+            if (!Own || fromCup)
                 return;
             var appointed = league.CoachesOn(day).ToArray();
             Copy(panel, "title").text = Localize("教练", "Coaches");
@@ -504,7 +533,7 @@ namespace ESportsClub.Club
                 if (team.Id == Club.Id)
                     row.GetComponent<Image>().color = new Color32(57, 97, 135, 255);
                 Wire(row, "Team Standing " + team.Id, () => Select(Array.IndexOf(teams, team))).interactable =
-                    sellerDivision == null || team.Id != league.PlayerTeam.Id;
+                    fromCup || sellerDivision == null || team.Id != league.PlayerTeam.Id;
             });
             var list = page.Find("League/Scroll View").GetComponent<ScrollRect>();
             if (list != null && table.Rows.Count > 3)
@@ -522,7 +551,7 @@ namespace ESportsClub.Club
             Copy(page, "bg (1)/title").text = Localize("历史战绩", "Match history");
             var schedule = Wire(next.Find("BtnSchdule"), "Team Open Calendar", calendar);
             schedule.GetComponentInChildren<Text>(true).text = Localize("赛程", "Schedule");
-            schedule.gameObject.SetActive(Own);
+            schedule.gameObject.SetActive(Own && !fromCup);
             var record = new List<(DateTime Date, Team First, Team Second, string Score, string Name, string Stage)>();
             var division = DisplayLeague();
             string title = division.Name ?? Localize("联赛", "League");

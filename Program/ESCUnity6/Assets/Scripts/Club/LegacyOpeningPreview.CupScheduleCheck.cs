@@ -495,6 +495,35 @@ namespace ESportsClub.Club
             require(shanghai.Register(shanghai.FirstDay.AddDays(-1)), "Draw the Shanghai cup.");
             home.ShowCheckEdition(shanghai);
             foreach (var step in Capture("Clubs")) yield return step;
+            var drawn = shanghai.Draw.Select(row => row.Team).ToArray();
+            foreach (bool own in new[] { false, true })
+            {
+                int slot = Array.FindIndex(drawn, team => (team.Id == league.PlayerTeam.Id) == own);
+                var entrant = button("Cup Entrant " + (slot + 1));
+                var link = entrant.transform.Find("RankItem/ClubIcon/name").GetComponent<Button>();
+                var list = entrant.GetComponentInParent<ScrollRect>();
+                ScrollTo((RectTransform)link.transform);
+                yield return null;
+                float position = list.verticalNormalizedPosition;
+                ClickStandalone(link);
+                foreach (var step in Capture(own ? "OwnClub" : "RivalClub")) yield return step;
+                var first = own ? league.AllPlayerMembers.First() : league.GetAiRosterOn(drawn[slot], home.CurrentDate).Members[0];
+                string nickname = first.Draft.PlayerIdentity.Nickname;
+                require(!entrant.gameObject.activeInHierarchy && button("Close Club Cup") == null &&
+                    button("Team Member 0").transform.Find("person/nickname").GetComponent<Text>().text == nickname,
+                    "The club link opens its live squad and hides the draw.");
+                press("Team Member 0");
+                foreach (var step in Capture(own ? "OwnMember" : "RivalMember")) yield return step;
+                var title = own ? Rows("Player Contract Profile").Single().Find("Title/Text").GetComponent<Text>()
+                    : home.GetComponentsInChildren<Text>().Single(text => text.name == "Listed Name");
+                require(title.text == nickname && button("Review Rival Offer") == null, "Inspect the selected player from a cup.");
+                press(own ? "Close Cup Member" : "Close Rival Member");
+                yield return null;
+                press("Close Team Home");
+                yield return null;
+                require(button("Cup Entrant " + (slot + 1)) == entrant && Mathf.Abs(list.verticalNormalizedPosition - position) < .01f,
+                    "Return to the same entry and scroll position in the draw.");
+            }
             press("Cup Schedule Tab");
             foreach (var step in Capture("ClubPool")) yield return step;
             var standings = Rows("Cup Standing ");
@@ -566,7 +595,8 @@ namespace ESportsClub.Club
             yield return null;
             press("World Cup Details");
             foreach (var step in Capture("WorldFinals")) yield return step;
-            require(Rows("Cup Entrant ").Length == 16 && button("Cup Entrant 1")?.IsInteractable() == false,
+            require(Rows("Cup Entrant ").Length == 16 && button("Cup Entrant 1")?.IsInteractable() == false &&
+                !button("Cup Entrant 1").transform.Find("RankItem/ClubIcon/name").gameObject.activeInHierarchy,
                 "Do not generate the finals draw before the qualification date.");
             press("Cup Schedule Tab");
             foreach (var step in Capture("WorldPools")) yield return step;

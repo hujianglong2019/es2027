@@ -9,6 +9,37 @@ namespace ESportsClub.Club
     internal sealed partial class LegacyOpeningCupView
     {
         private readonly Transform ratings;
+        private System.Action closeEntrant;
+
+        private void OpenEntrant(Button source, int teamId)
+        {
+            if (closeEntrant != null || !source.isActiveAndEnabled || !source.IsInteractable()) return;
+            // The draw keeps its recorded edition. The original ai_club link opens the live club.
+            var home = root.GetComponentInParent<LegacyOpeningHomeView>();
+            var day = home != null && home.CurrentDate >= league.OpeningDate ? home.CurrentDate : today;
+            var layer = LegacyOpeningScheduleView.Rect("Cup Team", root.transform, Vector2.zero, Vector2.one);
+            LegacyOpeningTeamHomeView team = null;
+            void Back()
+            {
+                if (layer == null || !layer.gameObject.activeSelf) return;
+                closeEntrant = null;
+                team.Close();
+                layer.gameObject.SetActive(false);
+                Object.Destroy(layer.gameObject);
+                shell.gameObject.SetActive(true);
+            }
+            team = new LegacyOpeningTeamHomeView(layer, title.font, null, null, null, null, Back, onRegistered);
+            if (!team.ShowCupEntrant(league, day, teamId))
+            {
+                layer.gameObject.SetActive(false);
+                Object.Destroy(layer.gameObject);
+                overviewStatus.text = Localize("该战队当前未注册。", "This team is not currently registered.");
+                return;
+            }
+            source.GetComponentInParent<ScrollRect>()?.StopMovement();
+            closeEntrant = Back;
+            shell.gameObject.SetActive(false);
+        }
 
         private void PrepareRatings()
         {

@@ -105,7 +105,7 @@ namespace ESportsClub.Editor
                 ValidateFpsCupSponsors(canvas);
                 ValidateMatchSponsorReport(canvas, LegacyOpeningConfig.Game.MOBA, false);
                 ValidateMatchSponsorReport(canvas, LegacyOpeningConfig.Game.FPS, true);
-                ValidateFpsCupCalendar();
+                ValidateFpsCupCalendar(canvas);
                 ValidateFpsWorldCups(canvas);
                 PlayerPrefs.SetInt(language, 0);
                 var shanghai = LegacyOpeningShanghaiCareerValidation.Run(CreateHome(canvas));
@@ -1563,7 +1563,7 @@ namespace ESportsClub.Editor
             Debug.Log("FPS BO3 cup validated: veto, preparation, map reports, replay, saved lineup and tactics, decider, sweep and mail.");
         }
 
-        private static void ValidateFpsCupCalendar()
+        private static void ValidateFpsCupCalendar(Canvas canvas)
         {
             var league = CreateClub(LegacyOpeningConfig.Load("CHN", LegacyOpeningConfig.Game.FPS, 2, LegacyOpeningConfig.Finance.Normal));
             var cups = ((IEnumerable)Invoke(league, "GetOpeningCups", 2017)).Cast<object>().ToArray();
@@ -1585,6 +1585,10 @@ namespace ESportsClub.Editor
             var masters = entries.Single(entry => entry.Id == 1033);
             var london = entries.Single(entry => entry.Id == 1007);
             var last = entries.Max(entry => entry.Last).AddDays(1);
+            var original = ((LegacyOpeningLeague.LeagueTeam)Read(league, "PlayerTeam")).Members;
+            var expiry = original[0].Contract.EndDate.Date;
+            Check(original.Count == 5 && original.All(player => player.Contract.EndDate.Date == expiry),
+                "The opening FPS lineup shares its two-season expiry.");
             for (var day = league.OpeningDate; day <= last; day = day.AddDays(1))
             {
                 league.AdvanceAiMatchesThrough(day);
@@ -1608,6 +1612,35 @@ namespace ESportsClub.Editor
                 }
                 if (entries.Any(entry => entry.Id == 1020 && entry.Open == day))
                     ValidateDatedFpsInvitations(league, day);
+                PlayDay(day);
+                // The home calendar stops on a short lineup. Sign real reserves before the five
+                // simultaneous departures so December payroll and January matches use a full squad.
+                if (day >= expiry.AddDays(-5) && day < expiry)
+                {
+                    int vacancies = original.Count - ((IEnumerable)Read(league, "Reserves")).Cast<object>().Count();
+                    if (vacancies > 0)
+                    {
+                        var market = Read(league, "Recruitment");
+                        var offer = Activator.CreateInstance(market.GetType().GetNestedType("Choice", BindingFlags.NonPublic),
+                            Members, null, new object[] { 3, 3, 0, 0 }, null);
+                        foreach (var player in ((IEnumerable)Invoke(market, "Market", day)).Cast<object>().Take(vacancies).ToArray())
+                            Check((bool)Invoke(market, "TrySign", player, day, offer), "Recruit an FPS reserve for next year's cups.");
+                    }
+                }
+                if (day == expiry)
+                {
+                    var notices = ((IEnumerable)Read(league, "ContractDepartures")).Cast<object>().ToArray();
+                    Check(notices.Length == original.Count && !(bool)Read(league, "NeedsStartingPlayers"),
+                        "All five promoted reserves must be registered before the calendar can resume.");
+                    foreach (var notice in notices)
+                        notice.GetType().GetField("Read", Members).SetValue(notice, true);
+                }
+                if (day == masters.Last.AddDays(-1))
+                    league = Restore(league, day);
+            }
+
+            void PlayDay(DateTime day)
+            {
                 while (league.GetDuePlayerFixture(day, _ => false) is { } match)
                 {
                     if (match.BestOf == 3 && Invoke(league, "NextFpsSeriesMap", match) == null)
@@ -1618,8 +1651,6 @@ namespace ESportsClub.Editor
                         league = Restore(league, day);
                 }
                 Invoke(league, "AdvanceManagementDay", day);
-                if (day == masters.Last.AddDays(-1))
-                    league = Restore(league, day);
             }
             var castleCounts = Enumerable.Range(0, 3).Select(offset => ClubFixtures(league, castle.First.AddDays(offset), 1011).Length);
             Check(castleCounts.SequenceEqual(new[] { 3, 2, 2 }),
@@ -1656,8 +1687,75 @@ namespace ESportsClub.Editor
             Check((bool)Invoke(rewards, "TryClaim", award) && !(bool)Invoke(rewards, "TryClaim", award) &&
                 league.CupPoints == points + 40 && league.Balance == balance + 60000,
                 "The restored London championship pays its original prize and IC points once.");
+
+            // The opening year's Cruise Challenge is still browsable when the same event reopens.
+            const int cruise = 1004;
+            object Edition(int year) => Invoke(league, "GetOpeningCupEdition", cruise, year);
+            var previousDraw = EntrantsOn(Edition(2017), last);
+            var lineup = ((LegacyOpeningLeague.LeagueTeam)Read(league, "PlayerTeam")).Members.Select(player => player.Id).ToArray();
+            league = Restore(league, last);
+            Check(lineup.Length == 5 && !original.Any(player => lineup.Contains(player.Id)) &&
+                !(bool)Read(league, "HasPendingContractDeparture") &&
+                ((LegacyOpeningLeague.LeagueTeam)Read(league, "PlayerTeam")).Members.Select(player => player.Id).SequenceEqual(lineup),
+                "The replacement lineup and departure acknowledgements survive the year-end reload.");
+            var current = Edition(2018);
+            ValidateReturningCup(canvas, league, last, Edition(2017), current);
+            var newDraw = EntrantsOn(current, last);
+            var settled = ((DateTime)Read(current, "LastDay")).AddDays(1);
+            league = Restore(league, last);
+            for (var day = last.AddDays(1); day <= settled; day = day.AddDays(1))
+            {
+                league.AdvanceAiMatchesThrough(day);
+                Invoke(league, "AdvancePromotionThrough", day);
+                PlayDay(day);
+            }
+            league = Restore(league, settled);
+            Check(EntrantsOn(Edition(2017), settled).SequenceEqual(previousDraw) &&
+                EntrantsOn(Edition(2018), settled).SequenceEqual(newDraw) &&
+                (int?)Invoke(Edition(2017), "FinalRank") == 1 && (int?)Invoke(Edition(2018), "FinalRank") == 1,
+                "Both FPS Cruise Challenge draws and results survive registration, play and reload.");
+            Debug.Log("FPS repeat cup validated: live teams from last year's draw, registration, reload and second final.");
             Debug.Log("FPS cup calendar validated for 37 tournaments: 20 city cups, 13 area cups and four invitational championships.");
             Debug.Log("FPS invitationals validated: both group sizes, BO1 and BO3 brackets, London cross-seeding, mid-series reload and IC prize.");
+        }
+
+        private static void ValidateReturningCup(Canvas canvas, LegacyOpeningLeague league, DateTime day,
+            object previous, object current)
+        {
+            var host = new GameObject("Returning FPS Cup", typeof(RectTransform));
+            host.transform.SetParent(canvas.transform, false);
+            try
+            {
+                int changed = 0;
+                var type = typeof(LegacyOpeningLeague).Assembly.GetType("ESportsClub.Club.LegacyOpeningCupView", true);
+                var view = Activator.CreateInstance(type, Members, null, new object[] { host.transform,
+                    Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf"), (Action)(() => changed++) }, null);
+                Button Find(string name) => host.GetComponentsInChildren<Button>().SingleOrDefault(item => item.name == name);
+                Invoke(view, "ShowEdition", league, day, previous);
+                var draw = ((IEnumerable)Read(previous, "Draw")).Cast<(LegacyOpeningLeague.LeagueTeam Team, int Group)>().ToArray();
+                int slot = Array.FindIndex(draw, entry => entry.Team.Id != PlayerTeamId(league));
+                var squad = (LegacyOpeningLeague.LeagueTeam)Invoke(league, "GetAiRosterOn", draw[slot].Team, day);
+                var row = Find("Cup Entrant " + (slot + 1));
+                row.transform.Find("RankItem/ClubIcon/name").GetComponent<Button>().onClick.Invoke();
+                Check(!row.gameObject.activeInHierarchy && host.GetComponentsInChildren<Text>().Single(label =>
+                    label.name == "Team Home Title").text.Contains(day.Year.ToString()) &&
+                    squad.Members.Select((member, index) => Find("Team Member " + index).transform.Find("person/nickname")
+                        .GetComponent<Text>().text == member.Draft.PlayerIdentity.Nickname).All(match => match),
+                    "An old draw links to the club's current squad.");
+                Find("Close Team Home").onClick.Invoke();
+                Check(row.gameObject.activeInHierarchy && Find("Cup Overview Register") == null && changed == 0,
+                    "Return to the historical draw without reopening registration.");
+                Find("Close Club Cup").onClick.Invoke();
+                Invoke(view, "ShowEdition", league, day, current);
+                var register = Find("Cup Overview Register");
+                Check(register != null && register.IsInteractable() && !(bool)Read(current, "HasDraw"),
+                    "The next edition has separate registration.");
+                register.onClick.Invoke();
+                register.onClick.Invoke();
+                Check(changed == 1 && (bool)Read(current, "Entered") && Find("Cup Overview Register") == null,
+                    "Accept the new entry only once.");
+            }
+            finally { Object.DestroyImmediate(host); }
         }
 
         private static void ValidateDatedFpsInvitations(LegacyOpeningLeague league, DateTime day)

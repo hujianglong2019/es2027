@@ -136,6 +136,7 @@ namespace ESportsClub.Club
         internal bool IsOpen => root.activeSelf;
         internal void Close()
         {
+            closeEntrant?.Invoke();
             root.SetActive(false);
             journey?.Hide();
             returnToJourney = false;
@@ -184,6 +185,7 @@ namespace ESportsClub.Club
         private void Open(LegacyOpeningLeague state, DateTime day, bool startOnOverview = false,
             LegacyOpeningLeague.WorldCupStatus edition = null)
         {
+            closeEntrant?.Invoke();
             archivedReceipt?.Hide();
             shell.gameObject.SetActive(true);
             refreshCaptions();
@@ -350,7 +352,7 @@ namespace ESportsClub.Club
             bool reset)
         {
             teams.Find("Title").GetComponent<Text>().text = Localize($"参赛队伍（{drawSize}）", $"Teams ({drawSize})");
-            teams.Find("ClubHeader").GetComponent<Text>().text = Localize("俱乐部", "Club");
+            teams.Find("ClubHeader").GetComponent<Text>().text = Localize("查看战队", "View team");
             teams.Find("ScheduleHeader").GetComponent<Text>().text = Localize("查看赛程", "View fixtures");
             var scroll = teams.Find("Scroll View").GetComponent<ScrollRect>();
             var content = scroll.content;
@@ -379,6 +381,10 @@ namespace ESportsClub.Club
                 button.interactable = i < entrants.Length;
                 var club = row.Find("ClubIcon");
                 club.gameObject.SetActive(button.interactable);
+                var name = club.Find("name").GetComponent<Text>();
+                var teamLink = name.GetComponent<Button>() ?? name.gameObject.AddComponent<Button>();
+                teamLink.onClick.RemoveAllListeners();
+                teamLink.interactable = name.raycastTarget = button.interactable;
                 var pending = row.Find("Undetermined").GetComponent<Text>();
                 pending.gameObject.SetActive(!button.interactable);
                 pending.text = Localize("待定", "TBD");
@@ -388,6 +394,9 @@ namespace ESportsClub.Club
                     continue;
                 var (team, pool) = entrants[i];
                 LegacyClubBadgeView.BindOriginal(club).ShowNamedBadge(team.Name, team.BadgeFigure, league.IdentityEditConfig.Colors);
+                name.color = new Color32(110, 235, 255, 255);
+                teamLink.targetGraphic = name;
+                teamLink.onClick.AddListener(() => OpenEntrant(teamLink, team.Id));
                 string caption = pool < 0 ? Localize("赛程", "Fixtures") :
                     Localize($"{(char)('A' + pool)} 组", $"Group {(char)('A' + pool)}");
                 link.text = (team.Id == league.PlayerTeam.Id ? Localize("本队 · ", "Your team · ") : "") + caption + "  >";
