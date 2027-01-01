@@ -6,6 +6,7 @@ using System.Linq;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
+using UnityEngine.EventSystems;
 using Role = ESportsClub.Club.LegacyOpeningStaff.Role;
 
 namespace ESportsClub.Club
@@ -538,6 +539,23 @@ namespace ESportsClub.Club
                 }
                 else
                 {
+                    IEnumerable CheckFold(string section, string stage)
+                    {
+                        var block = (RectTransform)content.Find(section);
+                        var control = block.Find("Title/Button").GetComponent<Button>();
+                        float original = block.rect.height;
+                        require(((RectTransform)control.transform).rect.width >= 400 && original > 33,
+                            "Use the original full-width analyst heading, not just the small arrow.");
+                        ClickStandalone(control);
+                        for (int frame = 0; frame < 12 && block.rect.height > 33; frame++) yield return null;
+                        require(Mathf.Approximately(block.rect.height, 33), "Collapse " + section);
+                        foreach (var step in Capture(stage)) yield return step;
+                        ClickStandalone(control);
+                        for (int frame = 0; frame < 12 && block.rect.height < original; frame++) yield return null;
+                        yield return null;
+                        require(Mathf.Approximately(block.rect.height, original), "Restore " + section);
+                    }
+
                     press("Staff Analyst Tasks");
                     foreach (var step in Capture("ObserverTasks")) yield return step;
                     int analyst = terms.Staff.Id;
@@ -548,6 +566,7 @@ namespace ESportsClub.Club
                     foreach (var step in Capture("Seek")) yield return step;
                     press("Confirm Scout Search");
                     foreach (var step in Capture("Seeking")) yield return step;
+                    foreach (var step in CheckFold("seek", "FoldSearch")) yield return step;
                     require(scouting.CurrentSeek(analyst) != null &&
                         recoverySave.Load().Restore().League.Scouting.CurrentSeek(analyst) != null,
                         "Starting a search from the profile must save the selected analyst.");
@@ -567,6 +586,45 @@ namespace ESportsClub.Club
                     require(summary.gameObject.activeInHierarchy && button("Start Staff Search") == null, "Restore the ability tab.");
                     scroll.verticalNormalizedPosition = 0;
                     foreach (var step in Capture("ObserverAreas")) yield return step;
+                    foreach (var step in CheckFold("area", "FoldDivision")) yield return step;
+                    scroll.verticalNormalizedPosition = 0;
+                    yield return null;
+                    var question = content.Find("area/Title/CupTip").GetComponent<Button>();
+                    foreach (var step in InspectClubTip(question, "Observer Division", "ObserverHelp",
+                        LegacyTitleGameSettings.Localize("了解程度", "Division Knowledge"), Capture, require)) yield return step;
+                    var areaBody = detail.transform.Find("Observer Division Hint/content/content").GetComponent<Text>();
+                    var areaRows = content.GetComponentsInChildren<LegacyOpeningObserverAreaRow>();
+                    require(areaRows.Length > 0 && areaRows.Length == terms.Staff.ScoutingAreas.Count,
+                        "Every scouting area needs its own type hint.");
+                    for (int i = 0; i < areaRows.Length; i++)
+                    {
+                        var target = areaRows[i].transform.Find("hint").GetComponent<LegacyOpeningTrainingHint>();
+                        var pointer = LetterPointer(target, require);
+                        ExecuteEvents.Execute(target.gameObject, pointer, ExecuteEvents.pointerEnterHandler);
+                        if (i == areaRows.Length - 1)
+                            foreach (var step in Capture("ObserverType")) yield return step;
+                        Canvas.ForceUpdateCanvases();
+                        var tooltip = detail.transform.Find("Observer Type Hint");
+                        var text = tooltip.Find("content/content").GetComponent<Text>();
+                        var label = areaRows[i].transform.Find("level").GetComponent<Text>();
+                        string[] types = LegacyTitleGameSettings.English
+                            ? new[] { "Practical", "Balanced", "Potential" } : new[] { "实用型", "平衡型", "潜力型" };
+                        require(tooltip.gameObject.activeInHierarchy && text.text.Length > 4 &&
+                            label.text == types[terms.Staff.ScoutingAreas[i].Expertise - 1] &&
+                            label.cachedTextGenerator.characterCountVisible == label.text.Length &&
+                            areaBody.text.Contains(label.text + " · " + text.text) &&
+                            text.preferredHeight <= text.rectTransform.rect.height + 1 &&
+                            !tooltip.GetComponentsInChildren<Graphic>().Any(g => g.raycastTarget),
+                            "The visible row must explain its own scouting type in the current language.");
+                        ExecuteEvents.Execute(target.gameObject, pointer, ExecuteEvents.pointerExitHandler);
+                        require(!tooltip.gameObject.activeInHierarchy, "Hide the row hint after exit.");
+                    }
+                    ClickStandalone(question);
+                    require(GameObject.Find("Observer Division Hint") != null, "Reopen the division help.");
+                    press("Staff Analyst Tasks");
+                    yield return null;
+                    require(GameObject.Find("Observer Division Hint") == null && button("Start Staff Search") != null,
+                        "Switching to tasks must dismiss the original division card.");
                     press("Close Staff Contract Profile");
                     yield return null;
                     int[] players = scouting.OpponentsOn(day).SelectMany(team => team.Members).Select(p => p.Id)
@@ -576,6 +634,7 @@ namespace ESportsClub.Club
                     yield return null;
                     press("Staff Analyst Tasks");
                     foreach (var step in Capture("Investigations")) yield return step;
+                    foreach (var step in CheckFold("investigate", "FoldInvestigations")) yield return step;
                     for (int i = 0; i < players.Length; i++)
                     {
                         var row = button("Stop Staff Investigation " + i).transform.parent;
