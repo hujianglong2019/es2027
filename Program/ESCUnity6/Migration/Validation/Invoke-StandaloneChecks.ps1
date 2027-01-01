@@ -23,6 +23,9 @@ if (Test-Path -LiteralPath $profile) { throw 'Use a fresh isolated build. The se
 $story = @(Get-ChildItem -LiteralPath (Join-Path $Inputs 'inputs/June11') -Filter 'legacy-player-career.*.json' -File)
 $fps = Get-Item -LiteralPath (Join-Path $Inputs 'manager/fps-january-2026.json')
 if ($story.Count -ne 1) { throw 'Expected exactly one June 11 story fixture.' }
+if (-not ('ES2027.Validation.TestPlayerAudio' -as [type])) {
+    Add-Type -Path (Join-Path $PSScriptRoot 'TestPlayerAudio.cs')
+}
 $modes = @('MOBA','FPS','Story')
 if ($ChampionEvidence) {
     $final = @(Get-ChildItem -LiteralPath (Join-Path $ChampionEvidence 'results/LG') -Filter '*.json.prepared' -File)
@@ -49,10 +52,23 @@ foreach ($mode in $modes) {
         # Use a rendered player at a known resolution for the pointer hit tests.
         $arguments = "-screen-fullscreen 0 -force-d3d11 -screen-width $ScreenWidth -screen-height $ScreenHeight -es2027Check $phase -logFile `"$log`""
         $process = Start-Process -FilePath $exe -WorkingDirectory $player -ArgumentList $arguments -WindowStyle Hidden -PassThru
-        if (!$process.WaitForExit(120000)) {
+        $timer = [System.Diagnostics.Stopwatch]::StartNew()
+        $volumeVerified = $false
+        try {
+            # Wait for the player's own render session. A device change can create another one.
+            while (!$process.HasExited) {
+                if ($timer.ElapsedMilliseconds -ge 120000) { throw "Timed out waiting for $phase. See $log" }
+                $found = [ES2027.Validation.TestPlayerAudio]::Silence($process)
+                if ($found) { $volumeVerified = $true }
+                $interval = if ($found) { 250 } else { 20 }
+                if ($process.WaitForExit($interval)) { break }
+            }
+        } catch {
             if (!$process.HasExited -and $process.Path -eq $exe) { $process.Kill() }
-            throw "Timed out waiting for $phase. See $log"
+            throw
         }
+        if ($volumeVerified) { Write-Output "AUDIO $phase test session volume=0" }
+        else { Write-Warning "No private audio session detected for $phase. Volume unverified." }
         if ($process.ExitCode -ne 0 -or !(Select-String -LiteralPath $log -SimpleMatch "Standalone phase passed: $phase" -Quiet) -or
             (Select-String -LiteralPath $log -Pattern '^\w+(\.\w+)*Exception:|^Non-Legacy animations cannot be sampled|^Career slot could not be resumed:' -Quiet)) {
             throw "Standalone exit $($process.ExitCode) or invalid log. See $log"

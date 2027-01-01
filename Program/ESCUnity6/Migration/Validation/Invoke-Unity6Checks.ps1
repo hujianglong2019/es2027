@@ -32,7 +32,7 @@ if ($Suite -in 'Live','Training','ArchivedRosters') {
 }
 function Invoke-Es2027UnityCheck([string]$Method, [string]$Passed, [switch]$PlayMode) {
     $log = Join-Path $output "$Method.log"
-    $arguments = "-batchmode -projectPath `"$project`" -executeMethod ESportsClub.Editor.$Method -logFile `"$log`""
+    $arguments = "-batchmode -noaudio -projectPath `"$project`" -executeMethod ESportsClub.Editor.$Method -logFile `"$log`""
     if (!$PlayMode) { $arguments += ' -quit' }
     $process = Start-Process -FilePath $Unity -ArgumentList $arguments -WindowStyle Hidden -Wait -PassThru
     if ($process.ExitCode -ne 0 -or !(Test-Path -LiteralPath $log) -or
