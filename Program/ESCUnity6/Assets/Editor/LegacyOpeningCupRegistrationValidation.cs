@@ -139,7 +139,6 @@ namespace ESportsClub.Editor
                     object Panel(string type, params object[] args) =>
                         Activator.CreateInstance(assembly.GetType("ESportsClub.Club." + type, true), Members, null, args, null);
                     var calendar = Panel("LegacyOpeningCupView", host.transform, font, (Action)(() => { }));
-                    var world = Panel("LegacyOpeningWorldCupView", host.transform, font, (Action<DateTime, int>)((_, _) => { }));
                     var schedule = Panel("LegacyOpeningScheduleView", host.transform, font, null, null, null, null);
                     var ai = Panel("LegacyOpeningAiResultsView", host.transform, font);
                     var daily = Panel("LegacyOpeningMatchDayView", host.transform, font, (Action<LegacyOpeningLeague.PlayerFixture>)(_ => { }));
@@ -197,7 +196,18 @@ namespace ESportsClub.Editor
                         Invoke(ai, "Close");
                         Invoke(daily, "Close");
                         Invoke(calendar, "Show", league, league.OpeningDate);
-                        Invoke(world, "Show", league, league.OpeningDate);
+                        // The calendar supplies the month arrows reused by the world event and group selectors.
+                        Invoke(schedule, "Show", league, league.OpeningDate);
+                        var worldButton = RoundControl("Open World Cups");
+                        Check(worldButton.isActiveAndEnabled && worldButton.IsInteractable(),
+                            "Open world competitions from the calendar after closing standings.");
+                        worldButton.onClick.Invoke();
+                        var yearArrow = RoundControl("Previous World Cup Year");
+                        var groupArrow = RoundControl("Next World Cup Group");
+                        Check(yearArrow.image.sprite == RoundControl("Previous Month").image.sprite &&
+                            groupArrow.image.sprite == RoundControl("Next Month").image.sprite &&
+                            Label("Schedule Title") == (english ? "World cups" : "世界赛"),
+                            "Use the calendar arrow pair and show the localized world heading.");
                         bool Matches(string raw, string copy) => english
                             ? !string.IsNullOrWhiteSpace(copy) && !copy.Any(c => c >= '一' && c <= '鿿')
                             : raw == copy;
@@ -211,6 +221,7 @@ namespace ESportsClub.Editor
                             host.GetComponentsInChildren<Text>(true).Any(text => text.text ==
                                 (english ? "World Championship" : "全球总冠军赛")),
                             "Cup schedules, rounds and world qualification labels must follow the selected language.");
+                        Invoke(schedule, "Close");
                     }
                 }
                 finally
