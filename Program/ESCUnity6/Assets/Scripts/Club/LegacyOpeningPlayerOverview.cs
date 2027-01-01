@@ -118,10 +118,10 @@ namespace ESportsClub.Club
                 draft.GetPotentialRating(scale), draft.GetOverallRating(scale));
             upgrade.Find("futureText/futureText (1)").GetComponent<Text>().text = Localize("未来潜力", "Potential rating");
             var empty = upgrade.Find("futureText/NoEvaluation").GetComponent<Text>();
-            int goalCount = report.Knowledge > 0 ? goals.Count : 0;
+            // UITeamMemberEvaluation keeps one masked row per claim even with zero knowledge.
+            int goalCount = goals.Count;
             empty.gameObject.SetActive(goalCount == 0);
-            empty.text = report.Knowledge > 0 ? Localize("暂无潜力目标", "No potential goals") :
-                Localize("未知", "Unknown");
+            empty.text = Localize("暂无潜力目标", "No potential goals");
             Fit(empty);
 
             // UITeamMemberEvaluation reveals the value and the condition independently.
@@ -156,9 +156,17 @@ namespace ESportsClub.Club
             void ShowRating(Transform strip, bool visible, float potential, float value)
             {
                 strip.gameObject.SetActive(visible);
+                var mask = strip.parent.Find("Unknown Rating");
+                if (mask != null)
+                    mask.gameObject.SetActive(!visible);
                 if (visible)
                 {
                     LegacyRosterStars.Bind(strip).Show(potential, value);
+                    return;
+                }
+                if (mask != null)
+                {
+                    mask.GetComponent<Text>().text = Localize("未知", "Unknown");
                     return;
                 }
                 var original = (RectTransform)strip;

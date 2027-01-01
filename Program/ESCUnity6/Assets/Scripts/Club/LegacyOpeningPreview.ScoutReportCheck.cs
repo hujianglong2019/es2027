@@ -632,10 +632,20 @@ namespace ESportsClub.Club
             reference.BindScoutedEvaluation(evaluation, evaluation.GetComponentInChildren<Text>(true).font,
                 candidate.Player, league, new LegacyOpeningScouting.Report(0, 0, 0, 0));
             var upgrade = evaluation.Find("content/upgrade");
-            var unknown = upgrade.Find("futureText/NoEvaluation").GetComponent<Text>();
-            require(unknown.gameObject.activeSelf && unknown.text == LegacyTitleGameSettings.Localize("未知", "Unknown") &&
-                !upgrade.Find("futureContent").Cast<Transform>().Any(t => t.gameObject.activeSelf),
-                "Unknown potential cannot reveal the number of goals.");
+            var empty = upgrade.Find("futureText/NoEvaluation").GetComponent<Text>();
+            var maskedGoals = upgrade.Find("futureContent").Cast<Transform>().Where(t => t.gameObject.activeSelf).ToArray();
+            string hidden = LegacyTitleGameSettings.Localize("未知", "Unknown");
+            bool Masked(Transform section) => !section.Find("overall").gameObject.activeSelf &&
+                section.Find("Unknown Rating").GetComponent<Text>().text == hidden &&
+                section.Cast<Transform>().Count(child => child.name == "Unknown Rating" && child.gameObject.activeSelf) == 1;
+            require(maskedGoals.Length == candidate.Player.Growth.PotentialGoals.Count &&
+                empty.gameObject.activeSelf == (maskedGoals.Length == 0) &&
+                (maskedGoals.Length > 0 || empty.text == LegacyTitleGameSettings.Localize("暂无潜力目标", "No potential goals")) &&
+                Masked(evaluation.Find("content/current")) &&
+                maskedGoals.Select(row => row.Find("main")).All(goal => Masked(goal) &&
+                    goal.Find("type").GetComponent<Text>().text == hidden &&
+                    goal.Find("difficulty").GetComponent<Text>().text == hidden),
+                "At zero knowledge retain the original goal rows but hide ratings, requirements and difficulty.");
             press("Return To Analyst Selection");
             yield return null;
             press("Close Scout Search");
