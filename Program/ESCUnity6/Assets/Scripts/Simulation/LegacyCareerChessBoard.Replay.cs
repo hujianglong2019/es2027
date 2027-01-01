@@ -58,7 +58,7 @@ namespace ESportsClub.Simulation
                     CommandKind.Undo => TryUndoMove(),
                     CommandKind.Wait => EndTurn(),
                     CommandKind.Attack => TryAttack(cell),
-                    CommandKind.Talent => TryUseTalent(cell),
+                    CommandKind.Talent => TryCastTalent(cell, replay: true),
                     CommandKind.Retreat => TryRetreat(command.x),
                     CommandKind.Automatic => TryAutoTurn() || IsComplete,
                     _ => false

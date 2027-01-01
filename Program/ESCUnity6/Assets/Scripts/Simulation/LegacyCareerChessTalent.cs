@@ -110,15 +110,15 @@ namespace ESportsClub.Simulation
         public int ActiveTalentCost => TalentCost(ActiveTalentId) ?? 0;
         public LegacyCareerChessTalentUse LastTalent { get; private set; }
 
-        // A global effect may still need a nearby unit to start the cast (e.g. 50005).
+        // ShowSkill limits the manually selected role even when LaunchSkill affects the whole team.
+        // The AI's GetAttackableTargets instead lists every living recipient for an all-target cast.
         private static float? CastRange(LegacyCareerChessParticipant caster, Talent talent) =>
             CastRangeForControl(caster.IsManual, talent);
 
         private static float? CastRangeForControl(bool manual, Talent talent) => talent.Target switch
         {
             TalentTarget.Self => 0f,
-            TalentTarget.AllAllies => null,
-            TalentTarget.AllEnemies when talent.Relation == null || !manual => null,
+            TalentTarget.AllAllies or TalentTarget.AllEnemies when !manual => null,
             _ => talent.Range
         };
 
@@ -159,14 +159,16 @@ namespace ESportsClub.Simulation
                 .Select(target => target.Location).ToArray());
         }
 
-        public bool TryUseTalent(Vector2Int cell)
+        public bool TryUseTalent(Vector2Int cell) => TryCastTalent(cell, replay: false);
+
+        private bool TryCastTalent(Vector2Int cell, bool replay)
         {
             if (!TryTalent(ActiveTalentId, out var talent))
                 return false;
             Actor caster = actors[activeIndex];
             Actor target = Occupant(cell);
             bool used = target != null && HasTalentBudget(caster, talent) &&
-                CanTalentTarget(caster, target, caster.Location, talent) && LaunchTalent(caster, target, talent);
+                CanTalentTarget(caster, target, caster.Location, talent, replay) && LaunchTalent(caster, target, talent);
             if (used)
                 TrackCommand(CommandKind.Talent, cell);
             return used;
@@ -303,16 +305,23 @@ namespace ESportsClub.Simulation
         private static float TalentPower(float attack, Talent talent, int score) =>
             talent.BaseDamage + attack * score * talent.DamageFactor;
 
-        private static bool CanTalentTarget(Actor caster, Actor target, Vector2Int origin, Talent talent) =>
-            target.IsAlive && (CastRange(caster.Participant, talent) is not float range ||
-                (target.Location - origin).sqrMagnitude <= range * range) && (talent.Target switch
+        private static bool CanTalentTarget(Actor caster, Actor target, Vector2Int origin, Talent talent, bool replay = false)
+        {
+            // Existing ladder logs could name a distant primary role for these three talents.
+            // Keep that role for its learned technique without allowing a new out-of-range click.
+            bool oldGlobalCast = replay && talent.Id is 50004 or 55301 or 29003;
+            if (!target.IsAlive || (!oldGlobalCast && CastRange(caster.Participant, talent) is float range &&
+                (target.Location - origin).sqrMagnitude > range * range))
+                return false;
+            return talent.Target switch
             {
                 TalentTarget.Self => caster == target,
                 TalentTarget.AllAllies or TalentTarget.Ally => target.Side == caster.Side,
                 TalentTarget.Enemy or TalentTarget.EnemyArea or TalentTarget.AllEnemies => target.Side != caster.Side,
                 TalentTarget.Any => true,
                 _ => false
-            });
+            };
+        }
 
         private Actor FindAutoTalentTarget(Actor caster, Vector2Int origin)
         {

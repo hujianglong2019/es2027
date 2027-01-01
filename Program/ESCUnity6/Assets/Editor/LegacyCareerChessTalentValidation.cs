@@ -32,6 +32,7 @@ namespace ESportsClub.Editor
             CheckShiftAndEviction();
             CheckSpeedBuff();
             CheckAllies();
+            CheckGlobalCastRange();
             CheckCrazyPinkCollision(25201, 1, 2, 18);
             CheckCrazyPinkCollision(25202, 3, 4, -18);
             CheckAcGameDefense();
@@ -216,6 +217,9 @@ namespace ESportsClub.Editor
                 string manual = Preview(Player(3, 40001, reserve: 10));
                 string automatic = Preview(Player(3, 40001, isManual: false, reserve: 10));
                 Require(manual.Contains("Enemies around the target") && manual.Contains("Range 2.5 tiles · Radius 1.5 tiles") &&
+                    Preview(Player(9, 50004)).Contains("All allies · Range 3.5 tiles") &&
+                    Preview(Player(9, 50004, isManual: false)).Contains("All allies · Global") &&
+                    Preview(Player(4, 29003)).Contains("All enemies · Range 1.5 tiles") &&
                     manual.Contains("Spirit cost 50") && !manual.Contains("reserve") && !manual.Contains("Not enough") &&
                     automatic.Contains("Auto reserve 10 spirit") && automatic.Contains("Not enough spirit available") &&
                     Preview(Player(3, 0)) == "No talent equipped",
@@ -225,7 +229,9 @@ namespace ESportsClub.Editor
                     "All required hero classes must be visible once. Zero is unrestricted.");
                 PlayerPrefs.SetInt(key, 0);
                 Require(Preview(Player(3, 40001)).Contains("射程 2.5 格 · 半径 1.5 格") &&
-                    Preview(Player(3, 50004)).Contains("全体友方 · 全场") &&
+                    Preview(Player(9, 50004)).Contains("全体友方 · 射程 3.5 格") &&
+                    Preview(Player(9, 55301)).Contains("全体友方 · 射程 4 格") &&
+                    Preview(Player(4, 29003, isManual: false)).Contains("全体敌方 · 全场") &&
                     Preview(Player(3, 0)) == "未装备天赋", "Chinese inspection must use the same area and global target rules.");
                 Require(Describe() == "" && Describe(6) == "需要辅助英雄" && Describe(4, 0, 6, 4) == "需要坦克和辅助英雄",
                     "Changing the class labels must keep the original conjunctive requirements.");
@@ -760,15 +766,75 @@ namespace ESportsClub.Editor
             test.Activate(0);
             test.Action(1, 22);
             test.Action(2, 73);
-            Require(test.Board.PreviewTalentTargets(ally).SequenceEqual(new[] { caster, ally }) &&
-                test.Board.GetLegalTalentTargets().Contains(ally) && test.Board.TryUseTalent(ally) &&
+            Require(test.Board.GetLegalTalentTargets().SequenceEqual(new[] { caster }) &&
+                test.Board.PreviewTalentTargets(ally).Count == 0 && !test.Board.TryUseTalent(ally) &&
+                test.Piece(0).Spirit == 30 && test.Piece(1).ActionValue == 22 && test.Random.Floats == 0 &&
+                test.Board.PreviewTalentTargets(caster).SequenceEqual(new[] { caster, ally }) &&
+                test.Board.TryUseTalent(caster) &&
                 test.Board.LastTalent.Targets.Count == 2 && test.Piece(0).Spirit == 0 && test.Piece(0).ActionValue == 0
                 && test.Piece(1).ActionValue == 54 && test.Piece(2).ActionValue == 73 && test.Random.Floats == 2,
                 "50004 must affect every living ally, even beyond 3.5 tiles. Support rating 8 adds 32, and the caster ends its action.");
             test.Activate(0);
-            Require(!test.Board.TryUseTalent(ally) && test.Board.GetLegalTalentTargets().Count == 0 &&
-                test.Board.PreviewTalentTargets(ally).Count == 0 && test.Random.Floats == 2,
+            Require(!test.Board.TryUseTalent(caster) && test.Board.GetLegalTalentTargets().Count == 0 &&
+                test.Board.PreviewTalentTargets(caster).Count == 0 && test.Random.Floats == 2,
                 "50004 must not cast again with no available spirit.");
+        }
+
+        private static void CheckGlobalCastRange()
+        {
+            // An enemy one diagonal away can anchor the cast. Only that enemy gets the learned -40.
+            var test = new Fixture(Player(4, 29003, attack: 301, effect: 40401011), Player(14, 0),
+                otherEnemy: Player(5, 0, slot: 1));
+            test.ArrangeAdjacent(Vector2Int.one);
+            var near = test.Piece(1).Location;
+            var far = test.GroundCells.First(cell => (cell - test.Piece(0).Location).sqrMagnitude >= 16);
+            test.Place(2, far);
+            test.Activate(0);
+            test.Action(1, 80);
+            test.Action(2, 80);
+            var board = test.Board;
+            var begin = typeof(LegacyCareerChessBoard).GetMethod("BeginRecording", Instance);
+            var capture = typeof(LegacyCareerChessBoard).GetMethod("CaptureCommands", Instance);
+            Require((bool)begin.Invoke(board, new object[] { null }) &&
+                board.GetLegalTalentTargets().SequenceEqual(new[] { near }) &&
+                board.PreviewTalentTargets(near).SequenceEqual(new[] { near, far }) &&
+                board.PreviewTalentTargets(far).Count == 0 && !board.TryUseTalent(far) &&
+                board.LastTalent == null && test.Random.Floats == 0 && test.Piece(0).Spirit == 50 &&
+                ((Array)capture.Invoke(board, null)).Length == 0,
+                "A far recipient cannot be selected, roll a technique or enter the command log.");
+            Require(board.TryUseTalent(near) && board.LastTalent.Targets.SequenceEqual(new[] { near, far }) &&
+                test.Piece(0).Spirit == 0 && test.Piece(1).ActionValue == 20 && test.Piece(2).ActionValue == 60 &&
+                test.Piece(1).Health < test.Piece(1).MaximumHealth && test.Piece(2).Health < test.Piece(2).MaximumHealth &&
+                test.Random.Floats == 5, "29003 must hit both enemies but apply the learned effect to the primary only.");
+
+            // Recreate a pre-fix log where the same tapped square was beyond the caster's reach.
+            var commands = (Array)capture.Invoke(board, null);
+            var replay = new Fixture(Player(4, 29003, attack: 301, effect: 40401011), Player(14, 0),
+                otherEnemy: Player(5, 0, slot: 1));
+            replay.Place(0, far);
+            replay.Place(1, near);
+            replay.Place(2, test.Piece(0).Location);
+            replay.Activate(0);
+            replay.Action(1, 80);
+            replay.Action(2, 80);
+            Require(commands.Length == 1 && !replay.Board.TryUseTalent(near) &&
+                (bool)begin.Invoke(replay.Board, new object[] { commands }) &&
+                replay.Piece(1).ActionValue == 20 && replay.Piece(2).ActionValue == 60 &&
+                replay.Random.Floats == 5, "An old all-enemy cast must replay with its original primary and rolls.");
+            var limited = new Fixture(Player(9, 50005), Player(14, 0));
+            limited.Place(0, far);
+            limited.Place(1, near);
+            limited.Activate(0);
+            Require(!(bool)begin.Invoke(limited.Board, new object[] { commands }) && limited.Random.Floats == 0,
+                "The replay exception must not expand the existing cast range of 50005.");
+
+            var automatic = new Fixture(Player(4, 29003, isManual: false), Player(14, 0));
+            automatic.ArrangeAdjacent(new Vector2Int(4, 0));
+            automatic.Activate(0);
+            var origin = automatic.Piece(0).Location;
+            Require(automatic.Board.TryAutoTurn() && automatic.Board.LastTalent?.TalentId == 29003 &&
+                automatic.Piece(0).Location == origin && automatic.Piece(0).Spirit == 0,
+                "Automatic all-enemy targeting must not move closer before casting.");
         }
 
         private static void CheckCrazyPinkCollision(uint talent, int firstAbility, int secondAbility, float secondChange)
@@ -866,7 +932,7 @@ namespace ESportsClub.Editor
             support.Activate(0);
             support.Action(1, 20);
             support.Action(2, 60);
-            Require(support.Board.TryUseTalent(ally) && support.Piece(0).Spirit == 0 &&
+            Require(!support.Board.TryUseTalent(ally) && support.Board.TryUseTalent(source) && support.Piece(0).Spirit == 0 &&
                 support.Piece(1).ActionValue == 84 && support.Piece(2).ActionValue == 60 &&
                 support.Random.Floats == 2 && support.Board.LastAttack == null,
                 "55301 must give each living ally support rating x8 action, without hitting the opposing side or applying damage.");

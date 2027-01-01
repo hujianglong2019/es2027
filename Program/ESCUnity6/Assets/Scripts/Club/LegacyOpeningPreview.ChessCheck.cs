@@ -583,6 +583,46 @@ namespace ESportsClub.Club
                 "Switching commands must clear both circles without casting.");
             view.Hide();
 
+            // Quiet Song may be aimed at the caster. The distant ally receives it but cannot start it.
+            var singer = Player(1, 9, 4, 401, 1, 4, 4, 20, 20, new[] { 0, 4, 0, 100, 0, 6 }, true, 50004);
+            var ally = Player(2, 5, 3, 201, 0, 4, 6, 5, 4, new[] { 0, 0, 9, 100, 0, 1 }, true);
+            var opponent = Player(3, 4, 1, 301, 1, 6, 4, 5, 6, new[] { 0, 0, 0, 104, 6, 0 }, true);
+            board = new LegacyCareerChessBoard(new Random(1742), new LegacyCareerChessEventInput(
+                LegacyCareerChessEventKind.Gank, 0, 0, new[] { singer, ally }, new[] { opponent }));
+            Show(board);
+            while (board.Capture().ActivePiece == null) yield return null;
+            // The first manual turn re-enables Operate. Let its button graphics render before raycasting.
+            yield return null;
+            var beforeSong = board.Capture();
+            self = beforeSong.ActivePiece.Location;
+            var distant = beforeSong.Pieces[1];
+            require(beforeSong.ActiveIndex == 0 && (self - distant.Location).sqrMagnitude == 16 &&
+                board.GetLegalTalentTargets().SequenceEqual(new[] { self }), "Expected a teammate four tiles away.");
+            press("Player Career Chess Talent");
+            Aim(distant.Location);
+            yield return null;
+            CheckCircle("Original Chess Cast Range", self, 3.5f);
+            Tap(distant.Location);
+            require(board.LastTalent == null && !view.ChargingTalent && board.Capture().ActivePiece.Spirit == 50 &&
+                GameObject.Find("Original Chess Target Arrows 1") == null, "A far ally cannot anchor Quiet Song.");
+            Aim(self);
+            yield return new WaitForSecondsRealtime(.15f);
+            RequireTip(0, false);
+            var castHint = GameObject.Find("Player Career Chess Target Hint").GetComponent<Text>();
+            require(castHint.text.Contains(LegacyTitleGameSettings.Localize("射程 3.5 格", "Range 3.5 tiles")) &&
+                castHint.text.Contains(LegacyTitleGameSettings.Localize("目标 2 人", "2 targets")) &&
+                board.PreviewTalentTargets(self).SequenceEqual(new[] { self, distant.Location }),
+                "Quiet Song must distinguish its manual range from the two recipients.");
+            foreach (var item in WaitForScreen(snapshot("ChessGlobalAllies"))) yield return item;
+            Tap(self);
+            var afterSong = board.Capture();
+            require(board.LastTalent?.TalentId == 50004 && afterSong.Pieces[0].Spirit == 20 &&
+                Mathf.Approximately(afterSong.Pieces[1].ActionValue, distant.ActionValue + 32) &&
+                afterSong.Pieces[2].ActionValue == beforeSong.Pieces[2].ActionValue,
+                "Casting on self must apply Quiet Song once to the distant ally only on our side.");
+            while (view.ChargingTalent) yield return null;
+            view.Hide();
+
             // Both players are manual, so the assertions are independent of initiative.
             var first = Player(1, 4, 1, 301, 1, 6, 4, 5, 6, new[] { 0, 0, 0, 104, 6, 0 }, true, 29003, 40401011);
             var second = Player(2, 14, 3, 301, 1, 6, 4, 5, 6, new[] { 0, 0, 9, 100, 0, 1 }, true, 29003, 40401011);
@@ -606,6 +646,23 @@ namespace ESportsClub.Club
             ExecuteEvents.Execute(attackButton, cursor, ExecuteEvents.pointerExitHandler);
             press("Player Career Chess Talent");
             Aim(enemy.Location);
+            yield return null;
+            CheckCircle("Original Chess Cast Range", start.ActivePiece.Location, 1.5f);
+            Tap(enemy.Location);
+            require(board.GetLegalTalentTargets().Count == 0 && board.LastTalent == null &&
+                board.Capture().ActivePiece.Spirit == start.ActivePiece.Spirit && board.LastActionChanges.Count == 0,
+                "Searing Harassment needs a nearby enemy before it can hit the whole opposing side.");
+            foreach (var item in WaitForScreen(snapshot("ChessGlobalOutOfRange"))) yield return item;
+            press("Player Career Chess Move");
+            var approach = board.GetLegalMoves().First(cell => (enemy.Location - cell).sqrMagnitude <= 2);
+            Tap(approach);
+            yield return new WaitForSecondsRealtime(.45f);
+            require(board.CanUndoMove && board.Capture().ActivePiece.Location == approach &&
+                board.GetLegalTalentTargets().SequenceEqual(new[] { enemy.Location }),
+                "Moving into range must enable the primary target on the same turn.");
+            press("Player Career Chess Talent");
+            Aim(enemy.Location);
+            CheckCircle("Original Chess Cast Range", approach, 1.5f);
             yield return new WaitForSecondsRealtime(.6f);
             RequireTip(enemyIndex, true);
             require(GameObject.Find("Original Chess Target Arrows " + enemyIndex) != null,
