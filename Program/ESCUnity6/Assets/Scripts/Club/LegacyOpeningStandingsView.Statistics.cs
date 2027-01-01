@@ -1,6 +1,7 @@
 using System;
 using System.Globalization;
 using System.Linq;
+using System.Linq;
 using UnityEngine;
 using UnityEngine.UI;
 using Player = ESportsClub.Club.LegacyOpeningLeague.SeasonPlayer;
@@ -86,9 +87,15 @@ namespace ESportsClub.Club
         {
             metric = 0;
             ranked = league.GetSeasonLeaders(standings, out int missing);
+            // Live standings include the current roster before it has played. A past split only
+            // lists the players whose original matches supplied a performance for that split.
+            if (archive)
+                ranked = ranked.Select(column => column.Where(row => row.LastMatch != default).ToArray()).ToArray();
             incomplete.text = missing > 0 ? Localize($"有 {missing} 场记录缺少个人数据，榜单只统计已有明细。",
                 missing == 1 ? "One game has no player data. Only recorded performances count." :
                     $"{missing} games have no player data. Only recorded performances count.") : "";
+            if (archive && ranked[0].Length == 0)
+                incomplete.text = Localize("本赛季没有个人统计记录。", "No individual statistics were recorded for this season.");
             Panel.Copy(personal, "title").text = Localize("个人数据", "Player statistics");
             for (int column = 0; column < metrics.Length; column++)
             {

@@ -67,6 +67,7 @@ namespace ESportsClub.Editor
                     body.Find("SeasonStars/bg/P1/Head/head").GetComponent<Image>().sprite != null &&
                     body.Find("bestof5/bg").Cast<Transform>().Count(item => item.gameObject.activeInHierarchy) == 5,
                     "The original paper must show real winners, movement, report copy and five original face slots.");
+                foreach (var step in InspectSeasonDetails(mailbox, league, standings, english: false)) yield return step;
                 body.Find("DetailMember/Open Season Mail Standings").GetComponent<Button>().onClick.Invoke();
                 var table = body.Find("Season Mail Standings");
                 Require(table.gameObject.activeInHierarchy && table.Cast<Transform>().Count(item =>
@@ -81,6 +82,11 @@ namespace ESportsClub.Editor
                 Require(englishReport.StartsWith("We won ") && englishReport.Contains("season MVP") &&
                     body.Find("Promoted/title").GetComponent<Text>().text == "Promoted teams" && league.Balance == funds,
                     "The English season report must use the recorded honors without paying a team prize.");
+                CheckSeasonIdentity(mailbox, ReadSeasonMail(league, delivery).Single());
+                body.Find("DetailMember/Open Season League Details").GetComponent<Button>().onClick.Invoke();
+                yield return null;
+                Require(mailbox.transform.Find("Season League Details").gameObject.activeInHierarchy,
+                    "The same season can be reopened after switching languages.");
                 PlayerPrefs.SetInt(languageKey, 0);
                 (league, _) = Reload(league, delivery);
                 InvokeRegionalCup(league, "AdvanceLeagueResultMail", delivery);
@@ -111,6 +117,8 @@ namespace ESportsClub.Editor
                 PlayerPrefs.SetInt(languageKey, 1);
                 mailbox.Show(automatic, teamDelivery);
                 yield return null;
+                Require(!mailbox.transform.Find("Season League Details").gameObject.activeSelf,
+                    "Opening a different letter must dismiss the previous season's detail window.");
                 Require(automatic.Balance == funds + prize && !(bool)ReadRegionalCup(automatic, "MandatoryClubMailPending"),
                     "Opening the 903 with automatic confirmation must book the prize once.");
 
@@ -161,6 +169,42 @@ namespace ESportsClub.Editor
                     !body.Find("DetailMember/seasonReport").GetComponent<Text>().text.Contains("MVP") &&
                     body.Find("Promoted/bg/Team1").gameObject.activeInHierarchy,
                     "Archives without player KDA must still show valid promotion without inventing individual winners.");
+                var july = legacy.NextSeasonStartDate;
+                InvokeRegionalCup(legacy, "AdvanceLeagueResultMail", july);
+                (legacy, _) = Reload(legacy, july);
+                var oldSeason = ReadSeasonMail(legacy, july).Single();
+                var previous = legacy.GetStandings(end);
+                Require(legacy.GetEnrolledLeagueId(july) != previous.SeasonId % 1000 && july == delivery.AddDays(30),
+                    "The original spring letter must remain available on the first day in the higher division.");
+                mailbox.Show(legacy, july);
+                InvokeRegionalCup(mailbox, "OpenLeagueSeasonMail", oldSeason);
+                yield return null;
+                foreach (var step in InspectSeasonDetails(mailbox, legacy, previous, english: true)) yield return step;
+                Require(!ReadSeasonMail(legacy, july.AddDays(1)).Any(), "The spring summary must expire after thirty days.");
+                // Close the summer split in the higher division, then actually cross New Year after relegation.
+                SettleControlledSeason(legacy, legacy.GetNextSeasonFixtures(july), 12);
+                var january = legacy.WinterSeasonStartDate;
+                var playoff = ((DateTime)InvokeRegionalCup(legacy, "GetWinterPlayoffDate", january.AddDays(-1))).Date;
+                InvokeRegionalCup(legacy, "AdvanceWinterPromotionThrough", playoff);
+                var summerDelivery = playoff.AddDays(1);
+                InvokeRegionalCup(legacy, "AdvanceLeagueResultMail", summerDelivery);
+                mailbox.Show(legacy, summerDelivery);
+                InvokeRegionalCup(mailbox, "OpenLeagueSeasonMail", ReadSeasonMail(legacy, summerDelivery).Single());
+                yield return null;
+                var letter = ((ScrollRect)ReadRegionalCup(mailbox, "leagueResultScroll")).content;
+                letter.Find("DetailMember/Open Season League Details").GetComponent<Button>().onClick.Invoke();
+                yield return null;
+                var overlay = mailbox.transform.Find("Season League Details");
+                Require(overlay.Find("Season Competition/League Standings/Home/Name/cpDate").GetComponent<Text>().text.StartsWith("2017, S2") &&
+                    legacy.GetEnrolledLeagueId(summerDelivery) != legacy.GetWinterMembership(playoff)?.LeagueId,
+                    "The summer report must use the division in which the club was relegated.");
+                InvokeRegionalCup(legacy, "AdvanceLeagueResultMail", january);
+                (legacy, _) = Reload(legacy, january);
+                mailbox.Show(legacy, january);
+                yield return null;
+                Require(!overlay.gameObject.activeSelf && !ReadSeasonMail(legacy, january).Any() &&
+                    legacy.GetEnrolledLeagueId(january) == previous.SeasonId % 1000,
+                    "The January reload must neither retain the expired summer window nor substitute the newly joined league.");
                 PlayerPrefs.SetInt(languageKey, 0);
                 ValidateFpsTeamSeasonMail();
                 Debug.Log("Original league season mail Play Mode passed: 902 template and statistics, MOBA and FPS 903 delivery, manual, automatic and blocked prizes, duplicate prevention, and expiry replay.");
@@ -175,6 +219,83 @@ namespace ESportsClub.Editor
 
         private static object[] ReadSeasonMail(LegacyOpeningLeague league, DateTime day) =>
             RegionalCupItems(InvokeRegionalCup(ReadRegionalCup(league, "LeagueResultMail"), "VisibleSeasons", day));
+
+        private static void CheckSeasonIdentity(LegacyOpeningMailbox mailbox, object summary)
+        {
+            Require(InvokeRegionalCup(mailbox, "SeasonMailTable", summary) is LegacyOpeningStandings,
+                "The original delivered summary must resolve to its final table.");
+            // Probe boxed copies. The original letter, save and season records stay untouched.
+            object Probe(string field, object value)
+            {
+                object data = ReadRegionalCup(summary, "Data");
+                data.GetType().GetField(field).SetValue(data, value);
+                var copy = summary.GetType().GetConstructors(System.Reflection.BindingFlags.Instance |
+                    System.Reflection.BindingFlags.NonPublic).Single().Invoke(new[] { data });
+                return InvokeRegionalCup(mailbox, "SeasonMailTable", copy);
+            }
+            var record = ReadRegionalCup(summary, "Data");
+            int id = (int)SeasonField(record, "season");
+            var ranks = (Array)SeasonField(record, "standings");
+            Require(Probe("season", id + 1) == null && Probe("season", id + 1000000) == null &&
+                Probe("standings", Array.CreateInstance(ranks.GetType().GetElementType(), 0)) == null,
+                "A different region at the same level, another year, and an empty table must not open the current league.");
+        }
+
+        private static IEnumerable InspectSeasonDetails(LegacyOpeningMailbox mailbox, LegacyOpeningLeague league,
+            LegacyOpeningStandings expected, bool english)
+        {
+            var scroll = (ScrollRect)ReadRegionalCup(mailbox, "leagueResultScroll");
+            var content = scroll.content;
+            scroll.verticalNormalizedPosition = 0;
+            yield return null;
+            float before = scroll.verticalNormalizedPosition;
+            long funds = league.Balance;
+            var summary = ReadRegionalCup(mailbox, "shownSeasonResult");
+            var link = content.Find("DetailMember/Open Season League Details").GetComponent<Button>();
+            Require(link.IsInteractable() && link.GetComponent<TMPro.TMP_Text>().text.Contains(english ? "League details" : "联赛详情"),
+                "The original league link must be available on the summary.");
+            link.onClick.Invoke();
+            yield return null;
+            var overlay = mailbox.transform.Find("Season League Details");
+            var page = overlay.Find("Season Competition/League Standings");
+            void Click(string name) => overlay.GetComponentsInChildren<Button>().Single(item => item.name == name).onClick.Invoke();
+            Text Field(string path) => page.Find(path).GetComponent<Text>();
+            var option = league.LeagueOptions.Single(item => item.Id == expected.SeasonId % 1000);
+            var ranks = page.Find("Home/TeamRank/Rank/Viewport/Content");
+            Require(page.gameObject.activeInHierarchy && Field("Home/Name/leagueIcon/name").text == option.DisplayName &&
+                Field("Home/Name/cpDate").text.StartsWith("2017, S1") && ranks.childCount == expected.Rows.Count &&
+                expected.Rows.All(row => ranks.Find($"Standing {row.Rank}/clubicon/Team").GetComponent<Text>().text == row.TeamName &&
+                    ranks.Find($"Standing {row.Rank}/Points").GetComponent<Text>().text == row.Points.ToString()) &&
+                !page.Find("Round Pregame").gameObject.activeInHierarchy,
+                "The summary must open its own split, all twelve final places and no playable fixture.");
+            Click("Previous League Round");
+            Click("Competition Schedule");
+            yield return null;
+            var rounds = page.Find("Schedule/Dropdown_round").GetComponent<Dropdown>();
+            var phases = page.Find("Schedule/Dropdown_phase").GetComponent<Dropdown>();
+            Require(rounds.options.Count == 22 && rounds.value == 20 && phases.options.Count == 2,
+                "The original schedule must follow the selected spring round and expose its promotion playoff.");
+            phases.value = 1;
+            yield return null;
+            Require(rounds.options.Count == 1 && !rounds.interactable, "The playoff must have exactly one round.");
+            Click("Competition Stat");
+            yield return null;
+            var metric = page.Find("Stat/personalStat/League Metric 1").GetComponent<Toggle>();
+            metric.isOn = true;
+            Require(metric.isOn && page.Find("Stat").gameObject.activeInHierarchy, "Select the recorded kills leaderboard.");
+            Click("Competition About");
+            yield return null;
+            Require(Field("About/rules/bg/Text").text.Contains(english ? "Promotion" : "晋级") &&
+                !Field("About/rules/bg/Text").text.Contains(english ? "Relegation" : "保级"),
+                "Only the competition named in the letter can supply the movement rules.");
+            Click("Competition Home");
+            Click("Close Season League Details");
+            yield return null;
+            Require(!overlay.gameObject.activeSelf && scroll.content == content && content.gameObject.activeInHierarchy &&
+                summary == ReadRegionalCup(mailbox, "shownSeasonResult") && Mathf.Abs(before - scroll.verticalNormalizedPosition) < .01f &&
+                league.Balance == funds && league.GetStandings(expected.ThroughDate).SettledMatches == expected.SettledMatches,
+                "Return to the same letter and position without altering settlement or funds.");
+        }
 
         private static void ValidateFpsTeamSeasonMail()
         {

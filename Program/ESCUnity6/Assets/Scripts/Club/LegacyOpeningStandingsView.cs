@@ -27,6 +27,7 @@ namespace ESportsClub.Club
         private readonly Text[][] matches;
         private readonly string[] roundScores;
         private readonly Button previous, next, report, prepare;
+        private readonly bool archive, reportAvailable;
         private Match[][] rounds;
         private int roundIndex;
         private LegacyOpeningLeague league;
@@ -37,6 +38,8 @@ namespace ESportsClub.Club
             Action<Fixture> openReport, Action<Fixture> enter)
         {
             this.font = font;
+            archive = enter == null;
+            reportAvailable = openReport != null;
             scheduleTitle = title;
             root = Panel.LoadPanel("league_competition", parent, "League Standings", font);
             root.anchoredPosition = Vector2.zero;
@@ -137,8 +140,8 @@ namespace ESportsClub.Club
                 LegacyOpeningExpenseDialog.FitLine(matches[i][0], 11, 19);
                 LegacyOpeningExpenseDialog.FitLine(matches[i][2], 11, 19);
             }
-            report = ActionButton("Round Report", 17, () => openReport(current));
-            prepare = ActionButton("Round Pregame", 216, () => enter(current));
+            report = ActionButton("Round Report", 17, () => openReport?.Invoke(current));
+            prepare = ActionButton("Round Pregame", 216, () => enter?.Invoke(current));
             BindSchedule();
             BindStatistics();
             BindAbout();
@@ -192,8 +195,8 @@ namespace ESportsClub.Club
 
         private void SetActions()
         {
-            report.gameObject.SetActive(tabIndex == 0 && hasReport);
-            prepare.gameObject.SetActive(tabIndex == 0 && current != null && current == due);
+            report.gameObject.SetActive(reportAvailable && tabIndex == 0 && hasReport);
+            prepare.gameObject.SetActive(!archive && tabIndex == 0 && current != null && current == due);
         }
 
         private void ShowRounds(LegacyOpeningLeague state, LegacyOpeningStandings table, Fixture pending, string action)
@@ -272,6 +275,8 @@ namespace ESportsClub.Club
                         {
                             score = LeagueScoreOrTime(current);
                             hasReport = fps ? league.GetFpsMatchResult(current) != null : league.GetLatestMobaGame(current) != null;
+                            if (archive && !fps && league.GetLatestMobaGame(current)?.Statistics == null)
+                                hasReport = false;
                             bool playing = fps ? !hasReport && league.GetFpsGames(current).Count > 0 :
                                 hasReport && league.GetMobaResult(current) == null;
                             if (playing)
@@ -293,6 +298,14 @@ namespace ESportsClub.Club
                     ? Localize($"第 {league.GetMobaGames(current).Count} 局战报", $"Game {league.GetMobaGames(current).Count} report")
                     : Localize("本队战报", "Match report");
             SetActions();
+        }
+
+        internal void ShowArchive(LegacyOpeningLeague state, LegacyOpeningStandings table)
+        {
+            var first = state.GetActiveRegularFixtures(table.ThroughDate)[0].Date;
+            var split = first.Month <= 6 ? Localize("春季", "Spring ") : Localize("夏季", "Summer ");
+            scheduleTitle.text = $"{first.Year} {split}" + Localize("积分榜", "standings");
+            Show(state, table, null, "", null, "", summerComplete: true);
         }
 
         internal void Show(LegacyOpeningLeague state, LegacyOpeningStandings standings, Fixture pending, string action,

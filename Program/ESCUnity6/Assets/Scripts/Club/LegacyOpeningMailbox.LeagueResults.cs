@@ -108,6 +108,7 @@ namespace ESportsClub.Club
 
         private void HideLeagueResultMail()
         {
+            seasonLeagueOverlay?.gameObject.SetActive(false);
             if (shownLeagueResult != null)
                 leagueResultGroups[shownLeagueResult.Id].SetReadState(shownLeagueResult.IsRead, selected: false);
             if (shownSeasonResult != null)

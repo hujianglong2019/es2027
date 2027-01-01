@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -8,6 +9,8 @@ using static ESportsClub.Club.LegacyTitleGameSettings;
 using Season = ESportsClub.Club.LegacyOpeningLeagueResultMail.Season;
 using Placement = ESportsClub.Club.LegacyOpeningLeagueResultMail.Placement;
 using Honor = ESportsClub.Club.LegacyOpeningLeagueResultMail.Honor;
+using Rank = ESportsClub.Club.LegacyOpeningLeagueResultMail.Rank;
+using Panel = ESportsClub.Club.LegacyOpeningSocialPanel;
 
 namespace ESportsClub.Club
 {
@@ -17,6 +20,8 @@ namespace ESportsClub.Club
         private readonly Dictionary<(int Season, int Round), Action> leagueResultOpeners = new();
         private Season[] visibleSeasonResults = Array.Empty<Season>();
         private Season shownSeasonResult;
+        private RectTransform seasonLeagueOverlay, seasonLeagueFrame;
+        private LegacyOpeningStandingsView seasonLeagueDetails;
 
         private void OpenLeagueSeasonMail(Season season)
         {
@@ -71,7 +76,7 @@ namespace ESportsClub.Club
             else
                 summary += "\n\n" + unavailable + Localize("\u3002", ".");
             MailResultLabel(content, "DetailMember/seasonReport").text = summary;
-            AddSeasonStandingsLink(content, data.standings);
+            AddSeasonStandingsLink(content, season);
         }
 
         private void FillSeasonPlacements(Transform section, Placement[] placements, string sectionTitle, string emptyTitle)
@@ -122,27 +127,98 @@ namespace ESportsClub.Club
             MailResultLabel(head, "name").text = honor.nickname;
         }
 
-        private void AddSeasonStandingsLink(RectTransform content, IReadOnlyList<LegacyOpeningLeagueResultMail.Rank> standings)
+        private LegacyOpeningStandings SeasonMailTable(Season season)
+        {
+            // 902 is delivered the day after the promotion and relegation results are settled.
+            // The reader may already be playing in a different division, split or year.
+            if (season.Day > currentDate || season.Day < currentDate.AddDays(-30) ||
+                season.Data.standings is not { Length: > 0 } saved)
+                return null;
+            var settled = season.Day.AddDays(-1);
+            var fixtures = league.GetActiveRegularFixtures(settled);
+            if (fixtures.Count == 0 || fixtures[0].SeasonId != season.Data.season ||
+                league.GetEnrolledLeagueId(settled) != season.CompetitionId)
+                return null;
+            var table = league.GetStandings(settled);
+            return table.SeasonId == season.Data.season && table.SettledMatches == fixtures.Count &&
+                table.Rows.Select(row => new Rank(row)).SequenceEqual(saved) ? table : null;
+        }
+
+        private void AddSeasonStandingsLink(RectTransform content, Season season)
         {
             var link = content.Find("DetailMember/CompetitionDetail").GetComponent<TMP_Text>();
-            link.text = Localize("<u>\u8054\u8d5b\u8be6\u60c5</u>", "<u>League standings</u>");
+            if (season.Data.standings is not { Length: > 0 } standings)
+            {
+                link.gameObject.SetActive(false);
+                return;
+            }
+            if (SeasonMailTable(season) is { } table)
+            {
+                // Preserve the inline final table alongside the original league:<seasonId> link.
+                var quick = Instantiate(link, link.transform.parent, false);
+                quick.rectTransform.anchoredPosition += Vector2.left * 172;
+                link.text = Localize("<u>联赛详情</u>", "<u>League details</u>");
+                link.raycastTarget = true;
+                link.name = "Open Season League Details";
+                var open = link.gameObject.AddComponent<Button>();
+                open.targetGraphic = link;
+                open.onClick.AddListener(() =>
+                {
+                    if (season != shownSeasonResult || leagueResultScroll.content != content || !open.isActiveAndEnabled)
+                        return;
+                    LegacyTitleSettingsView.PlayClick();
+                    ShowSeasonLeagueDetails(table);
+                });
+                link = quick;
+            }
+            link.text = Localize("<u>最终积分榜</u>", "<u>Final standings</u>");
             link.raycastTarget = true;
             link.gameObject.name = "Open Season Mail Standings";
             var button = link.gameObject.AddComponent<Button>();
             button.targetGraphic = link;
 
             var roundPrefab = Resources.Load<GameObject>("UI/Club/mail_content_round_result");
-            Transform table = Instantiate(roundPrefab.transform.Find("TeamRank"), content, false);
-            table.name = "Season Mail Standings";
-            FillLeagueResultRanks(table.Find("RankItem"), standings);
-            table.gameObject.SetActive(false);
+            Transform ranks = Instantiate(roundPrefab.transform.Find("TeamRank"), content, false);
+            ranks.name = "Season Mail Standings";
+            FillLeagueResultRanks(ranks.Find("RankItem"), standings);
+            ranks.gameObject.SetActive(false);
             button.onClick.AddListener(() =>
             {
-                table.gameObject.SetActive(!table.gameObject.activeSelf);
+                ranks.gameObject.SetActive(!ranks.gameObject.activeSelf);
                 Canvas.ForceUpdateCanvases();
-                if (table.gameObject.activeSelf)
+                if (ranks.gameObject.activeSelf)
                     leagueResultScroll.verticalNormalizedPosition = 0f;
             });
+        }
+
+        private void ShowSeasonLeagueDetails(LegacyOpeningStandings table)
+        {
+            leagueResultScroll.StopMovement();
+            var center = Vector2.one * .5f;
+            if (seasonLeagueOverlay == null)
+            {
+                seasonLeagueOverlay = LegacyOpeningScheduleView.Rect("Season League Details", transform, center, center);
+                seasonLeagueOverlay.gameObject.AddComponent<Image>().color = new Color(.035f, .05f, .08f, .96f);
+                seasonLeagueFrame = LegacyOpeningScheduleView.Rect("Season Competition", seasonLeagueOverlay, center, center);
+                seasonLeagueFrame.sizeDelta = new Vector2(1095, 875);
+                Panel.Shell(seasonLeagueFrame, sender.font, "", "Season League Title", "Close Season League Details",
+                    () => seasonLeagueOverlay.gameObject.SetActive(false));
+                var title = Panel.Copy(seasonLeagueFrame, "UICenter/Title/Season League Title");
+                Action<LegacyOpeningLeague.PlayerFixture> report = MatchMailStatisticsRequested == null
+                    ? null : fixture => MatchMailStatisticsRequested?.Invoke(league.GetLatestMobaGame(fixture));
+                seasonLeagueDetails = new LegacyOpeningStandingsView(seasonLeagueFrame, sender.font, table.Rows.Count,
+                    title, report, null);
+            }
+            // The mailbox itself is just the left column. Size the modal against the whole home.
+            var host = (RectTransform)transform.parent;
+            transform.SetAsLastSibling();
+            seasonLeagueOverlay.SetAsLastSibling();
+            seasonLeagueOverlay.gameObject.SetActive(true);
+            seasonLeagueOverlay.sizeDelta = host.rect.size;
+            seasonLeagueOverlay.position = host.TransformPoint(host.rect.center);
+            var size = host.rect.size;
+            Panel.PlacePanel(seasonLeagueFrame, Vector2.zero, size, Mathf.Min(1, size.x / 1120, size.y / 900));
+            seasonLeagueDetails.ShowArchive(league, table);
         }
     }
 }
