@@ -357,8 +357,9 @@ namespace ESportsClub.Club
 
         internal void Show(LegacyMobaLiveFrame frame)
         {
+            bool next = previous.ResumeTick > 0 && frame.ResumeTick == previous.ResumeTick + 1;
             AppendChanges(frame);
-            Render(frame);
+            Render(frame, next);
             RefreshFeed();
             if (playback.BattleOpen && frame.BattleOrder.HasValue)
                 ShowBattleResult(frame);
@@ -412,7 +413,13 @@ namespace ESportsClub.Club
             RefreshFeed();
         }
 
-        internal void SeekReplay(IReadOnlyList<LegacyMobaLiveFrame> frames, int from, int to)
+        internal void AdvanceMap(float delta)
+        {
+            if (!playback.Paused && !playback.BattleOpen && !playback.FastForward)
+                map.Advance(delta / playback.SecondsPerTick);
+        }
+
+        internal void SeekReplay(IReadOnlyList<LegacyMobaLiveFrame> frames, int from, int to, bool advancing)
         {
             // The economy graph is a snapshot of the selected tick.
             if (details.OverlayOpen)
@@ -438,19 +445,19 @@ namespace ESportsClub.Club
             }
             for (int tick = from + 1; tick <= to; tick++)
                 AppendChanges(frames[tick], animateKills: tick == to);
-            Render(frames[to]);
+            Render(frames[to], advancing && to == from + 1);
             if (atEnd)
                 cooldown.text = Localize("点击播放从头重看", "Press Play to restart");
             RefreshFeed();
         }
 
-        private void Render(LegacyMobaLiveFrame frame)
+        private void Render(LegacyMobaLiveFrame frame, bool advancing = false)
         {
             clock.text = FormatTime(frame.GameSeconds);
             scores[0].Show(frame.Blue);
             scores[1].Show(frame.Red);
             RefreshTacticsButton(frame.GameSeconds);
-            map.Show(frame);
+            map.Show(frame, advancing && !playback.Paused && !playback.BattleOpen);
             details.Update(frame);
             for (int i = 0; i < rows.Length; i++)
                 rows[i].Show(frame.Players[i]);
@@ -834,6 +841,9 @@ namespace ESportsClub.Club
             private readonly MapHealth[] heroHealth, towerHealth, monsterHealth;
             private readonly RectTransform selected;
             private readonly List<Image> waves = new();
+            private readonly List<(RectTransform Icon, Vector2 Min, Vector2 Max, Vector2 From)> movement = new();
+            private readonly Dictionary<(int, int, LegacyMobaLane), Vector2> previousWaves = new();
+            private float progress;
             private readonly Dictionary<Vector2Int, int> occupants = new();
             private readonly Dictionary<Vector2Int, int> placed = new();
             private Image encounterMarker;
@@ -949,8 +959,37 @@ namespace ESportsClub.Club
                 UnityEngine.Object.Destroy(effect.gameObject);
             }
 
-            internal void Show(LegacyMobaLiveFrame frame)
+            // MobaCorePlayerRender.TickMove and MobaCoreCreepWaveRender move toward the
+            // current tick over TickWaitTime. Work in map anchors so resizing is harmless.
+            private static Vector2 Center(RectTransform marker) => (marker.anchorMin + marker.anchorMax) * .5f;
+
+            private void MoveFrom(RectTransform icon, Vector2 start)
             {
+                var offset = start - Center(icon);
+                if (offset.sqrMagnitude > 1e-10f)
+                    movement.Add((icon, icon.anchorMin, icon.anchorMax, offset));
+            }
+
+            internal void Advance(float fraction)
+            {
+                if (movement.Count == 0) return;
+                progress = Mathf.Clamp01(progress + fraction);
+                foreach (var step in movement)
+                {
+                    var offset = step.From * (1f - progress);
+                    step.Icon.anchorMin = step.Min + offset;
+                    step.Icon.anchorMax = step.Max + offset;
+                }
+                UpdateSelection();
+                if (progress >= 1f) movement.Clear();
+            }
+
+            internal void Show(LegacyMobaLiveFrame frame, bool advancing = false)
+            {
+                // Speed changes may shorten a tick. Always start at the preceding tick's
+                // endpoint. Seeks, restored views, deaths and new spawns snap immediately.
+                Advance(1f);
+                progress = 0f;
                 for (int i = 0; i < towers.Length; i++)
                 {
                     var tower = frame.Towers[i];
@@ -977,7 +1016,13 @@ namespace ESportsClub.Club
                     waves[i].sprite = MobaSprite($"creeps{wave.Side + 1}");
                     var offset = new Vector2(wave.Side == 0 ? -0.28f : 0.28f, -0.28f);
                     UpdateMarker(waves[i], wave, 0.35f, offset);
+                    if (advancing && previousWaves.TryGetValue(wave.WaveKey, out var origin))
+                        MoveFrom(waves[i].rectTransform, origin);
                 }
+                previousWaves.Clear();
+                if (!careerMap)
+                    for (int i = 0; i < frame.Waves.Count; i++)
+                        previousWaves[frame.Waves[i].WaveKey] = Center(waves[i].rectTransform);
                 for (int i = frame.Waves.Count; i < waves.Count; i++)
                     waves[i].gameObject.SetActive(false);
 
@@ -990,6 +1035,9 @@ namespace ESportsClub.Club
                 {
                     var hero = frame.Players[i];
                     bool alive = hero.Health > 0f;
+                    var icon = players[i].rectTransform;
+                    var origin = Center(icon);
+                    bool moving = advancing && alive && players[i].enabled;
                     players[i].enabled = alive;
                     heroPortraits[i].enabled = alive;
                     fallenHeroes[i].enabled = !alive;
@@ -1009,18 +1057,19 @@ namespace ESportsClub.Club
                     int index = placed.GetValueOrDefault(hero.Position);
                     placed[hero.Position] = index + 1;
                     if (count == 1)
+                        Place(icon, position, 1.10f);
+                    else
                     {
-                        Place(players[i].rectTransform, position, 1.10f);
-                        continue;
+                        int width = count <= 4 ? 2 : 3;
+                        int height = (count + width - 1) / width;
+                        var spread = new Vector2(index % width - (width - 1) * 0.5f, index / width - (height - 1) * 0.5f) * 0.59f;
+                        Place(icon, position, 0.70f, spread);
                     }
-
-                    int width = count <= 4 ? 2 : 3;
-                    int height = (count + width - 1) / width;
-                    var spread = new Vector2(index % width - (width - 1) * 0.5f, index / width - (height - 1) * 0.5f) * 0.59f;
-                    Place(players[i].rectTransform, position, 0.70f, spread);
+                    if (moving) MoveFrom(icon, origin);
                 }
 
-                UpdateSelection();
+                if (movement.Count > 0) Advance(0f);
+                else UpdateSelection();
             }
 
             private void UpdateSelection()

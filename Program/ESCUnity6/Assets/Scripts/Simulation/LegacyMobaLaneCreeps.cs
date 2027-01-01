@@ -13,6 +13,7 @@ namespace ESportsClub.Simulation
             private Vector2Int nextPosition;
             private int healthLockTick;
             private int spawnGameSeconds;
+            internal int SpawnGameSeconds => spawnGameSeconds;
             private float experience;
 
             public int Side { get; private set; }

@@ -17,19 +17,6 @@ namespace ESportsClub.Club
         private bool FpsPanelOpen => fpsPregame != null || fpsResult != null || fpsSpectator != null ||
             fpsMapDraft != null || fpsKnife != null;
 
-        private void Update()
-        {
-            if (matchLoading != null)
-            {
-                if (matchLoading.Advance(Time.unscaledDeltaTime))
-                    CloseMatchLoading();
-                return;
-            }
-            fpsMapDraft?.Advance(Time.unscaledDeltaTime);
-            fpsKnife?.Advance(Time.unscaledDeltaTime);
-            fpsSpectator?.Advance(Time.unscaledDeltaTime);
-        }
-
         private void EnterFpsFixture(LegacyOpeningLeague.PlayerFixture fixture)
         {
             if (advancing != null || fpsSpectator != null || fpsResult != null || fpsMapDraft != null ||

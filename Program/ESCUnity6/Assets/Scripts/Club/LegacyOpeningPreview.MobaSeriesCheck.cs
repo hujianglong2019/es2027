@@ -13,6 +13,56 @@ namespace ESportsClub.Club
 {
     public sealed partial class LegacyOpeningPreview
     {
+        private static IEnumerable InspectMapMovement(Transform hud, string page, Action<string> press,
+            Func<string, IEnumerable> capture, Action<bool, string> require)
+        {
+            var time = hud.Find("GameScoreBoard/stat/Time").GetComponent<Text>();
+            var map = hud.Find("Map Area/Battlefield");
+            var selected = (RectTransform)map.Find("Selected Hero");
+            var heroes = map.Find("Heroes").Cast<RectTransform>().ToArray();
+            var waves = map.Find("Creep Waves");
+            Vector2 Center(RectTransform icon) => (icon.anchorMin + icon.anchorMax) * .5f;
+            void Follow()
+            {
+                require(!selected.gameObject.activeSelf || heroes.Any(icon =>
+                    icon.anchorMin == selected.anchorMin && icon.anchorMax == selected.anchorMax),
+                    "The focus ring must stay on a hero between ticks.");
+            }
+
+            // Measure the rendered anchors without calling the interpolation helper.
+            // A tick-only teleport cannot produce two positions at the same scoreboard time.
+            bool playersMoved = false, wavesMoved = false;
+            float end = Time.realtimeSinceStartup + 12;
+            while (Time.realtimeSinceStartup < end && !(playersMoved && wavesMoved))
+            {
+                string before = time.text;
+                var units = heroes.Concat(waves.Cast<RectTransform>().Where(t => t.gameObject.activeSelf)).ToArray();
+                var at = units.Select(Center).ToArray();
+                yield return null;
+                if (before != time.text) continue;
+                Follow();
+                for (int i = 0; i < units.Length; i++)
+                {
+                    if ((Center(units[i]) - at[i]).sqrMagnitude < 1e-10f) continue;
+                    if (i < heroes.Length) playersMoved = true;
+                    else wavesMoved = true;
+                }
+            }
+            require(playersMoved && wavesMoved, $"Missing map motion in {page}: heroes {playersMoved}, waves {wavesMoved}.");
+            press("Btn_Play");
+            yield return null;
+            string paused = time.text;
+            var markers = heroes.Concat(waves.Cast<RectTransform>()).ToArray();
+            var frozen = markers.Select(Center).ToArray();
+            foreach (var step in capture(page)) yield return step;
+            yield return new WaitForSecondsRealtime(.25f);
+            require(time.text == paused && markers.Select(Center).SequenceEqual(frozen),
+                "Pausing must hold the displayed hero and creep positions.");
+            Follow();
+            press("Btn_Play");
+            yield return null;
+        }
+
         private IEnumerable InspectRoleHints(Transform hud, string prefix, Func<string, IEnumerable> capture,
             Action<bool, string> require)
         {
@@ -460,6 +510,8 @@ namespace ESportsClub.Club
             foreach (var role in roles) SingleLine(role);
             foreach (string key in new[] { "Btn_Battle", "Btn_Economic", "Btn_Statistic", "Btn_Tactic", "Btn_Finish" })
                 SingleLine(button(key).transform.Find("Text").GetComponent<Text>());
+            if (phase == "MobaCup")
+                foreach (var step in InspectMapMovement(hud, "LiveMovement", press, Capture, require)) yield return step;
             press("Btn_PlaySpeed");
             yield return null;
             press("Btn_Play");
@@ -569,6 +621,8 @@ namespace ESportsClub.Club
                 while (replayHud.Find("Progress/Slider") == null && Time.realtimeSinceStartup < limit) yield return null;
                 var bar = replayHud.Find("Progress/Slider").GetComponent<Scrollbar>();
                 var log = MobaMatchLog(replayHud);
+                if (phase == "MobaCup")
+                    foreach (var step in InspectMapMovement(replayHud, "ReplayMovement", press, Capture, require)) yield return step;
                 bar.value = 1;
                 string fullLog = log.text;
                 require(fullLog.Contains(firstBlood) && fullLog.Split('\n').Count(line => line.Contains(award)) == 1,

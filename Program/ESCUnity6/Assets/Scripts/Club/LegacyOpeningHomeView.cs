@@ -130,6 +130,20 @@ namespace ESportsClub.Club
             recruitment?.IsOpen == true || mobaResult?.IsOpen == true || business?.IsOpen == true || leagueBusiness?.IsOpen == true || publicityView?.IsOpen == true || endorsementView?.IsOpen == true ||
             training?.IsOpen == true || health?.IsOpen == true || staffCenter?.IsOpen == true || ResearchOpen || SocialPanelOpen || appearanceDialogue?.IsOpen == true || DraftOpen || advancing != null;
 
+        private void Update()
+        {
+            if (matchLoading != null)
+            {
+                if (matchLoading.Advance(Time.unscaledDeltaTime))
+                    CloseMatchLoading();
+                return;
+            }
+            fpsMapDraft?.Advance(Time.unscaledDeltaTime);
+            fpsKnife?.Advance(Time.unscaledDeltaTime);
+            fpsSpectator?.Advance(Time.unscaledDeltaTime);
+            mobaSpectator?.AdvanceMap(Time.unscaledDeltaTime);
+        }
+
         private void Awake()
         {
             continueLabel = continueButton.GetComponentInChildren<Text>(true);

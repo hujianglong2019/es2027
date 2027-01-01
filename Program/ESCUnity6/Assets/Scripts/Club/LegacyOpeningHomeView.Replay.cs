@@ -122,9 +122,11 @@ namespace ESportsClub.Club
             }
 
             mobaReplay ??= CreateViewer();
-            var cursor = new LegacyOpeningMobaReplayProgress(mobaReplay.ReplayParent, frames, index =>
+            float elapsed = 0f;
+            var cursor = new LegacyOpeningMobaReplayProgress(mobaReplay.ReplayParent, frames, (index, advancing) =>
             {
-                mobaReplay.SeekReplay(frames, frame, index);
+                if (!advancing) elapsed = 0f;
+                mobaReplay.SeekReplay(frames, frame, index, advancing);
                 frame = index;
             });
             void ShowResult()
@@ -135,20 +137,17 @@ namespace ESportsClub.Club
             mobaReplay.BindReplayEnd(() => cursor.GoTo(0), ShowResult);
             mobaReplay.BindReplayBattles(frames, cursor);
             mobaReplay.Show(frames[0]);
-            float elapsed = 0f;
             while (true)
             {
                 yield return null;
                 if (playback.Paused || cursor.Dragging || frame == frames.Count - 1)
-                {
-                    elapsed = 0;
                     continue;
-                }
+                mobaReplay.AdvanceMap(Time.unscaledDeltaTime);
                 elapsed += Time.unscaledDeltaTime;
                 if (elapsed >= playback.SecondsPerTick)
                 {
                     elapsed -= playback.SecondsPerTick;
-                    cursor.GoTo(frame + 1);
+                    cursor.GoTo(frame + 1, advancing: true);
                     // MobaUIMain.GameEnd opens the result on natural completion.
                     // A manual seek instead leaves the final frame available for inspection.
                     if (frame == frames.Count - 1)
@@ -183,7 +182,7 @@ namespace ESportsClub.Club
     {
         private const int MinimumSeekTicks = 12;
         private readonly IReadOnlyList<LegacyMobaLiveFrame> frames;
-        private readonly Action<int> show;
+        private readonly Action<int, bool> show;
         private readonly Scrollbar bar;
         private readonly RectTransform fill;
         private readonly Text time;
@@ -192,7 +191,7 @@ namespace ESportsClub.Club
         internal bool Dragging { get; private set; }
         internal int Current => current;
 
-        internal LegacyOpeningMobaReplayProgress(Transform parent, IReadOnlyList<LegacyMobaLiveFrame> frames, Action<int> show)
+        internal LegacyOpeningMobaReplayProgress(Transform parent, IReadOnlyList<LegacyMobaLiveFrame> frames, Action<int, bool> show)
         {
             this.frames = frames;
             this.show = show;
@@ -237,14 +236,14 @@ namespace ESportsClub.Club
             GoTo(index);
         }
 
-        internal void GoTo(int index)
+        internal void GoTo(int index, bool advancing = false)
         {
             float value = index / (float)Mathf.Max(1, frames.Count - 1);
             bar.SetValueWithoutNotify(value);
             ShowPosition(index, value);
             if (index != current)
             {
-                show(index);
+                show(index, advancing);
                 current = index;
             }
         }

@@ -246,12 +246,23 @@ namespace ESportsClub.Simulation
             internal readonly int Side;
             internal readonly float Health;
 
+            // The live list drops dead waves and reuses their slots. Keep the identity
+            // of each spawn when finding its last rendered position, including replays.
+            internal readonly (int Spawn, int Side, LegacyMobaLane Lane) WaveKey;
+
+            internal Marker(LegacyMobaLaneCreeps.Wave wave)
+                : this(wave.Position, wave.Side, wave.CurrentHealth / wave.MaximumHealth) =>
+                WaveKey = (wave.SpawnGameSeconds, wave.Side, wave.Lane);
+
             internal Marker((int X, int Y) position, int side, LegacyMobaCombatActor actor)
                 : this(new Vector2Int(position.X, position.Y), side,
                     actor.IsDead ? 0f : actor.CurrentHealth / actor.MaximumHealth) { }
 
-            internal Marker(Vector2Int position, int side, float health) =>
+            internal Marker(Vector2Int position, int side, float health)
+            {
                 (Position, Side, Health) = (position, side, health);
+                WaveKey = default;
+            }
         }
 
         // Derived from the native battle, including fractional shared XP. Do not
@@ -407,7 +418,7 @@ namespace ESportsClub.Simulation
             Towers = towers.AsReadOnly();
             Monsters = monsters.AsReadOnly();
             Waves = world.Waves.Where(wave => !wave.IsDead)
-                .Select(wave => new Marker(wave.Position, wave.Side, wave.CurrentHealth / wave.MaximumHealth)).ToList().AsReadOnly();
+                .Select(wave => new Marker(wave)).ToList().AsReadOnly();
         }
     }
 }
