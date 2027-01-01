@@ -379,15 +379,16 @@ namespace ESportsClub.Club
                 return (ability, SpiritLimit, StressLimit);
             if (CareerDayOffset < QualifierDayOffset || member.id < 0)
             {
-                // The first practice file predates the two limits. Release rosters use fixed caps for
-                // both teams. Version-zero slots keep their level-based defaults in PracticeChessMember.
+                // The opening squad predates both caps. Resolve missing caps here so the team
+                // sheet and food use see the same limits as combat. Current values can be zero.
                 if (current.rosterVersion == ReleaseRoster && (member.spirit <= 0 || member.stressLimit <= 0))
                 {
                     var defaults = Rosters(current.rosterVersion);
                     return (ability, member.spirit > 0 ? member.spirit : defaults.defaultSpirit,
                         member.stressLimit > 0 ? member.stressLimit : defaults.defaultStressLimit);
                 }
-                return (ability, member.spirit, member.stressLimit);
+                var limits = ResolveMatchLimits(member.spirit, member.stressLimit, level);
+                return (ability, limits.Spirit, limits.Stress);
             }
             var growth = QualifierSquad.members.Single(role => role.id == member.id);
             if (ImportDay(current) > 0)

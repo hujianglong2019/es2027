@@ -251,7 +251,8 @@ namespace ESportsClub.Club
             foreach (var step in capture("Forgotten")) yield return step;
             var slot = LegacyPlayerCareerStore.Discover(Application.persistentDataPath)
                 .Single(item => item.Store.FileName == Path.GetFileName(path));
-            var loaded = new LegacyPlayerCareer(slot.Store, slot.Store.Load());
+            var saved = slot.Store.Load();
+            var loaded = new LegacyPlayerCareer(slot.Store, saved);
             require(loaded.ResearchDraftSkills.All(skill => skill.index != index) && loaded.IsNoonFreeTime &&
                 loaded.Money == career.Money && loaded.Date == career.Date, "Reload the changed skill set without advancing time.");
             string changed = File.ReadAllText(path);
@@ -293,6 +294,38 @@ namespace ESportsClub.Club
             foreach (var step in capture("Member")) yield return step;
             require(button("Open Career Member Bag") != null && !travel.TryMenuShortcut(KeyCode.LeftArrow) &&
                 !travel.TryMenuShortcut(KeyCode.RightArrow), "The open teammate sheet owns the arrow keys and the food action.");
+            // FreeNoon is an early Unity 6 checkpoint with no per-player scrim readings.
+            // A new career uses the released roster, independently of that legacy fallback.
+            require(saved.rosterVersion == 0 && saved.teamPressureVersion == 0 &&
+                (saved.practiceResult.teamSpirit?.Length ?? 0) == 0, "Use the original pre-cap April fixture.");
+            var fresh = new LegacyPlayerCareer(null);
+            var released = fresh.TeamMemberAttributes(teammate);
+            require(released.SpiritLimit == 50 && released.StressLimit == 90 &&
+                fresh.FoodRecipientStats(teammate) == (0f, 50f), "New teammates must keep the released limits and zero stress.");
+            foreach (int id in members)
+            {
+                Canvas.ForceUpdateCanvases();
+                var sheet = Nick().transform.parent.parent.Find("AbilityPanel");
+                var caps = loaded.TeamMemberAttributes(id);
+                var values = loaded.FoodRecipientStats(id);
+                if (id != 0)
+                {
+                    int level = loaded.SettledMemberLevel(id);
+                    require(caps.SpiritLimit == 49 + level && caps.StressLimit == 50 + level &&
+                        values == (0f, caps.SpiritLimit), "An old teammate must retain zero stress and the original level-based caps.");
+                }
+                Complete(Nick(), id == 0 ? loaded.PlayerNickname : loaded.PracticeMember(id).nickname);
+                Complete(sheet.Find("SpiritLimit/SpiritLimit").GetComponent<Text>(), $"{values.Spirit:0.#}/");
+                Complete(sheet.Find("SpiritLimit/SpiritLimit/SpiritCurrent").GetComponent<Text>(), $"{caps.SpiritLimit:0.#}");
+                Complete(sheet.Find("StressLimit/StressLimit").GetComponent<Text>(), $"{values.Stress:0.#}/");
+                Complete(sheet.Find("StressLimit/StressLimit/StressCurrent").GetComponent<Text>(), $"{caps.StressLimit:0.#}");
+                if (id == 20)
+                    foreach (var step in capture("MemberLimits")) yield return step;
+                press("Next Player Career Coach Scout Member");
+                yield return null;
+            }
+            require(Nick().text == loaded.PracticeMember(teammate).nickname && File.ReadAllText(path) == changed,
+                "Switching through all six profiles must return to the original teammate without writing the slot.");
             press(Hero().name);
             yield return new WaitForSecondsRealtime(.6f);
             foreach (var step in capture("TeamPool")) yield return step;
