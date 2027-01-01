@@ -245,7 +245,10 @@ namespace ESportsClub.Club
                     draft.OpponentBans.Contains(unavailable) ? Localize("对方已禁用", "Banned by your opponent") :
                     draft.PlayerPicks.Any(p => p?.HeroId == unavailable) ? Localize("己方已选用", "Picked by your team") :
                     Localize("对方已选用", "Picked by your opponent");
-                status.text = HeroName(unavailable) + " · " + reason + Localize("，请另选英雄。", ". Choose another hero.");
+                status.text = HeroName(unavailable) + " · " + reason + (selectedHero == 0
+                    ? Localize("，请另选英雄。", ". Choose another hero.")
+                    : (banning ? Localize("\n待禁用 · ", "\nPending ban · ") : Localize("\n待选用 · ", "\nPending pick · ")) +
+                      HeroName(selectedHero));
             }
             else if (selectedHero == 0)
                 status.text = Localize("请选择一名尚未被禁用或选用的英雄", "Select an available hero.");
@@ -287,19 +290,26 @@ namespace ESportsClub.Club
             int lane = draft.CurrentTurn?.StarterPosition ?? targetLane;
             blue.Compare(lane, selectedHero);
             red.Compare(lane, selectedHero);
+            UpdateSelection();
         }
 
         private void InspectHero(Side side, int hero)
         {
             side.Inspect(hero);
-            if (draft.RequiresPlayerChoice)
+            if (!draft.RequiresPlayerChoice)
+                return;
+            // UIHeroBanPickDetail.OnHeroClick opens a used hero's profile without
+            // replacing the pending selection, its highlighted card or its lane.
+            if (!draft.IsAvailable(hero))
             {
-                selectedHero = draft.IsAvailable(hero) ? hero : 0;
-                selectedPool = selectedHero == 0 ? null : side;
-                if (draft.CurrentTurn?.StarterPosition == null)
-                    targetLane = side.Lane;
-                UpdateSelection(selectedHero == 0 ? hero : 0);
+                UpdateSelection(hero);
+                return;
             }
+            selectedHero = hero;
+            selectedPool = side;
+            if (draft.CurrentTurn?.StarterPosition == null)
+                targetLane = side.Lane;
+            UpdateSelection();
         }
 
         private void Confirm()
@@ -519,9 +529,10 @@ namespace ESportsClub.Club
                 ShowMember(position);
                 if (view.draft.IsComplete)
                     view.ShowMatchup(position);
-                else if (view.draft.CurrentTurn?.StarterPosition == null && view.selectedHero != 0)
+                else
                 {
-                    view.targetLane = position;
+                    if (view.draft.CurrentTurn?.StarterPosition == null && view.selectedHero != 0)
+                        view.targetLane = position;
                     view.UpdateSelection();
                 }
             }

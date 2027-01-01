@@ -188,7 +188,55 @@ namespace ESportsClub.Club
             yield return null;
             require(!overlay.gameObject.activeInHierarchy && entry.IsInteractable() && board.IsComplete == complete,
                 "Closing details changed the draft or left the board blocked.");
-            if (complete)
+            if (!complete)
+            {
+                var header = right.Find("Hero Profile/Viewport/Content/BaseInfo");
+                var target = frame.Find("Target Hero").GetComponent<Image>();
+                var compare = frame.Find("Compare Target").GetComponent<Button>();
+                ClickStandalone(entry);
+                yield return null;
+                require(!confirm.IsInteractable() && board.CaptureCompletedDraft().awaitingFirstBan,
+                    "Closing a ban preview must discard the unconfirmed hero.");
+                ClickStandalone(Cards(right)[0]);
+                int first = DisplayedChampion(header, board).Id;
+                ClickStandalone(confirm);
+                until = Time.realtimeSinceStartup + 8;
+                while (!entry.IsInteractable() && Time.realtimeSinceStartup < until) yield return null;
+                var bans = board.CaptureCompletedDraft();
+                require(entry.IsInteractable() && bans.playerBans.Single() == first && bans.opponentBans.Length == 1,
+                    "Wait for the opposing ban before inspecting a used hero.");
+                ClickStandalone(entry);
+                yield return null;
+                var row = Cards(right).Take(5).ToArray();
+                var locked = row.Single(card => card.name == "Hero " + first);
+                ClickStandalone(locked);
+                require(DisplayedChampion(header, board).Id == first && !confirm.IsInteractable() && !target.gameObject.activeSelf,
+                    "A used hero can be inspected but cannot become a new ban.");
+                var available = row.First(card => card != locked && card.name != "Hero " + bans.opponentBans[0]);
+                ClickStandalone(available);
+                var pending = DisplayedChampion(header, board);
+                var highlight = available.image.color;
+                ClickStandalone(locked);
+                foreach (var step in capture("DraftInspectBan")) yield return step;
+                var status = frame.Find("Selection Status").GetComponent<Text>();
+                require(DisplayedChampion(header, board).Id == first && confirm.IsInteractable() && compare.IsInteractable() &&
+                    target.gameObject.activeInHierarchy && target.sprite == LegacyRosterPortraits.ResolveHero(pending.Image) &&
+                    available.image.color == highlight && status.text.Contains(board.Localize(pending.NameKey)) &&
+                    status.cachedTextGenerator.characterCountVisible >= status.text.Length,
+                    "Inspecting a used card must preserve the pending portrait, highlight, name and actions.");
+                ClickStandalone(compare);
+                require(DisplayedChampion(header, board) == pending &&
+                    DisplayedChampion(left.Find("Hero Profile/Viewport/Content/BaseInfo"), board) == pending,
+                    "Compare the pending ban in both pools, not the inspected card.");
+                ClickStandalone(right.Find("Inspect Ban 1").GetComponent<Button>());
+                require(DisplayedChampion(header, board).Id == bans.opponentBans[0] && confirm.IsInteractable(),
+                    "Inspecting the opposing ban must also preserve the selection.");
+                ClickStandalone(confirm);
+                require(!overlay.gameObject.activeInHierarchy &&
+                    board.CaptureCompletedDraft().playerBans.SequenceEqual(new[] { first, pending.Id }),
+                    "Confirm must ban exactly the pending hero once.");
+            }
+            else
             {
                 foreach (var step in capture("DraftReturn")) yield return step;
                 foreach (var step in InspectHeroExchange(board, capture, require)) yield return step;
