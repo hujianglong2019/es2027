@@ -331,6 +331,8 @@ namespace ESportsClub.Club
             tacticButton.gameObject.SetActive(true);
             // Reuse the original logger viewport and button skin. Keep the full map log outside TMP.
             scroll.scrollSensitivity = 32;
+            OnPointer(log, EventTriggerType.Scroll, ContinueLogAtEdge);
+            OnPointer(log, EventTriggerType.EndDrag, ContinueLogAtEdge);
             Button LogButton(string key, string label, float x, int offset)
             {
                 var button = UnityEngine.Object.Instantiate(tacticButton, log.parent, false);
@@ -344,15 +346,7 @@ namespace ESportsClub.Club
                 caption.rectTransform.sizeDelta = new Vector2(130, 32);
                 LegacyOpeningFpsPresentation.FitCaption(caption, label, 20);
                 button.onClick = new Button.ButtonClickedEvent();
-                button.onClick.AddListener(() =>
-                {
-                    if (!paused || seekRound != 0)
-                        return;
-                    logPageFromEnd += offset;
-                    RefreshLogger();
-                    if (offset < 0)
-                        scroll.verticalNormalizedPosition = 1;
-                });
+                button.onClick.AddListener(() => ChangeLogPage(offset));
                 button.gameObject.SetActive(false);
                 return button;
             }
@@ -2391,6 +2385,31 @@ namespace ESportsClub.Club
             }
             else
                 playbackClock.text = Localize($"第 {frame.Round} → {seekRound} 回合", $"R{frame.Round} → R{seekRound}");
+        }
+
+        private void ContinueLogAtEdge()
+        {
+            // CSUIGameLogger lets the user scroll through the whole match while paused.
+            // The original elastic ScrollRect processes a wheel step or drag before this
+            // callback. Cross a TMP page boundary only when the gesture goes past it.
+            if (!paused || messages.Count <= LogPageSize)
+                return;
+            float position = scroll.content.anchoredPosition.y;
+            float bottom = Mathf.Max(0, scroll.content.rect.height - scroll.viewport.rect.height);
+            if (position < -.5f && olderLog.interactable)
+                ChangeLogPage(1);
+            else if (position > bottom + .5f && newerLog.interactable)
+                ChangeLogPage(-1);
+        }
+
+        private void ChangeLogPage(int offset)
+        {
+            if (!paused || seekRound != 0)
+                return;
+            logPageFromEnd += offset;
+            RefreshLogger();
+            if (offset < 0)
+                scroll.verticalNormalizedPosition = 1;
         }
 
         private void RefreshLogger()

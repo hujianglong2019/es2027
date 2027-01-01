@@ -734,6 +734,56 @@ namespace ESportsClub.Club
             require(!ring.gameObject.activeSelf && !second.Find("selected").gameObject.activeSelf, "Unpin without reviving an earlier hover.");
         }
 
+        private static IEnumerable InspectFpsLogScroll(Transform hud, Func<string, IEnumerable> capture,
+            Action<bool, string> require)
+        {
+            var log = hud.Find("GameLogger");
+            var scroll = log.Find("Scroll View").GetComponent<ScrollRect>();
+            var feed = scroll.content.Find("TextMeshPro Text").GetComponent<TMPro.TMP_Text>();
+            var older = log.Find("Older log").GetComponent<Button>();
+            var newer = log.Find("Newer log").GetComponent<Button>();
+            string latest = feed.text;
+            var wheel = DraftPointerAt(scroll.viewport);
+            var hit = wheel.pointerCurrentRaycast.gameObject;
+            require(hit && ExecuteEvents.GetEventHandler<IScrollHandler>(hit) == scroll.gameObject,
+                "Reach the paused feed through the original viewport.");
+            void Roll(float step)
+            {
+                wheel.scrollDelta = new Vector2(0, step);
+                ExecuteEvents.ExecuteHierarchy(hit, wheel, ExecuteEvents.scrollHandler);
+            }
+            Roll(1);
+            require(feed.text == latest && scroll.verticalNormalizedPosition > 0 && !newer.interactable,
+                "Scroll within the current page before crossing its upper edge.");
+            int limit = Mathf.CeilToInt(scroll.content.rect.height / scroll.scrollSensitivity) + 2;
+            for (int i = 0; i < limit && feed.text == latest; i++)
+                Roll(1);
+            foreach (var step in capture("EarlierPlays")) yield return step;
+            string earlier = feed.text;
+            require(earlier != latest && newer.interactable && scroll.verticalNormalizedPosition < .01f,
+                "Scrolling up must reach the end of the preceding page.");
+            Roll(-1);
+            yield return null;
+            require(feed.text == latest && !newer.interactable && scroll.verticalNormalizedPosition > .99f,
+                "Scrolling down must reach the beginning of the next page.");
+
+            var drag = DraftPointerAt(scroll.viewport);
+            drag.pointerDrag = ExecuteEvents.GetEventHandler<IDragHandler>(drag.pointerCurrentRaycast.gameObject);
+            require(drag.pointerDrag == scroll.gameObject, "Reach the feed for dragging.");
+            drag.pressPosition = drag.position;
+            drag.pointerPressRaycast = drag.pointerCurrentRaycast;
+            ExecuteEvents.Execute(drag.pointerDrag, drag, ExecuteEvents.initializePotentialDrag);
+            ExecuteEvents.Execute(drag.pointerDrag, drag, ExecuteEvents.beginDragHandler);
+            drag.dragging = true;
+            drag.position += Vector2.down * 20;
+            ExecuteEvents.Execute(drag.pointerDrag, drag, ExecuteEvents.dragHandler);
+            ExecuteEvents.Execute(drag.pointerDrag, drag, ExecuteEvents.endDragHandler);
+            require(feed.text == earlier, "Pull past the upper edge and release to review earlier plays.");
+            ClickStandalone(hud.Find("GameController/Btn_Play").GetComponent<Button>());
+            require(feed.text == latest && !older.gameObject.activeSelf && scroll.verticalNormalizedPosition < .01f,
+                "Resume following the newest play from an earlier page.");
+        }
+
         private IEnumerator InspectFpsPeriods(Action<string> press, Func<string, Button> button,
             Func<string, string> snapshot, Action<bool, string> require)
         {
@@ -897,7 +947,7 @@ namespace ESportsClub.Club
                         require(!viewer.ReviewingRound && viewer.DisplayedRound == score && settlements == 0,
                             "Keep the last overtime frame until playback resumes.");
                         foreach (var item in Capture("FinalPlay")) yield return item;
-                        Click("GameController/Btn_Play");
+                        foreach (var item in InspectFpsLogScroll(hud, Capture, require)) yield return item;
                     }
                     viewer.Advance(.375f);
                     require(!viewer.ReviewingRound && viewer.DisplayedRound == score && settlements == 0,
