@@ -9,6 +9,11 @@ using UnityEngine.UI;
 
 namespace ESportsClub.Club
 {
+    public sealed partial class LegacyOpeningHomeView
+    {
+        internal LegacyFpsMatchFrame ObservedFpsFrame => fpsSpectator?.DisplayedRound;
+    }
+
     public sealed partial class LegacyOpeningPreview
     {
         private IEnumerable CheckFpsMapReport(Transform report, LegacyOpeningFpsMatchResult result,
@@ -694,7 +699,7 @@ namespace ESportsClub.Club
         {
             var first = hud.Find("Player 1-1");
             var second = hud.Find("Player 2-1");
-            var map = hud.Find("Battlefield");
+            var map = (RectTransform)hud.Find("Battlefield");
             var ring = (RectTransform)map.Find("Player Selection");
             var hint = map.Find("Stack Hint").GetComponent<Text>();
             var name = map.Find("Player Name").GetComponent<Text>();
@@ -717,9 +722,52 @@ namespace ESportsClub.Club
                 LegacyTitleGameSettings.Localize("移开继续跟看 · 点击固定", "Hover to follow · Click to pin") &&
                 hint.cachedTextGenerator.lineCount == 1 && hint.cachedTextGenerator.characterCountVisible >= hint.text.Length,
                 "Explain how hovering and pinning differ without clipping the hint.");
+            var grid = new LegacyFpsBattlefield(LegacyFpsBattlefield.DefaultMapId);
+            Vector2 Point(LegacyFpsPlayerFrame player) => new Vector2(
+                (player.X / (float)grid.Width - .5f) * map.rect.width,
+                (player.Y / (float)grid.Height - .5f) * map.rect.height);
+            Vector2 from = default, to = default;
+            for (int step = 0; step < 12; step++)
+            {
+                from = Point(viewer.DisplayedRound.Players[0]);
+                viewer.Advance(.25f);
+                var player = viewer.DisplayedRound.Players[0];
+                to = Point(player);
+                if (from != to && player.IsAlive && !player.IsInCombat) break;
+            }
+            var moving = viewer.DisplayedRound;
+            var play = hud.Find("GameController/Btn_Play").GetComponent<Button>();
+            var speed = hud.Find("GameController/Btn_PlaySpeed").GetComponent<Button>();
+            require(from != to && moving.Players[0].IsAlive && !moving.Players[0].IsInCombat,
+                "Reach the first walking step of the opening tactic.");
+            void CheckWalk(float fraction)
+            {
+                Vector2 point = Vector2.Lerp(from, to, fraction);
+                float limit = (map.rect.width - name.rectTransform.rect.width) * .5f;
+                var caption = new Vector2(Mathf.Clamp(point.x, -limit, limit),
+                    point.y < 96 - map.rect.height * .5f ? point.y + 100 : point.y - 33);
+                require(viewer.DisplayedRound == moving && Follows(first) && Vector2.Distance(ring.anchoredPosition, point) < .05f &&
+                    name.isActiveAndEnabled && Vector2.Distance(name.rectTransform.anchoredPosition, caption) < .05f &&
+                    Vector2.Distance(hint.rectTransform.anchoredPosition, caption + Vector2.down * 47) < .05f,
+                    $"Follow a walking player between ticks at {fraction}: {from} to {to}, got {ring.anchoredPosition}.");
+            }
+            CheckWalk(0);
+            viewer.Advance(.0625f);
+            CheckWalk(.25f);
+            viewer.Advance(.0625f);
+            CheckWalk(.5f);
+            ClickStandalone(play);
+            viewer.Advance(.5f);
+            CheckWalk(.5f);
+            foreach (var step in capture("MidStep")) yield return step;
+            ClickStandalone(speed);
+            ClickStandalone(play);
+            viewer.Advance(.03125f);
+            CheckWalk(.75f);
+            for (int i = 0; i < 3; i++) ClickStandalone(speed);
             Hover(first, false);
             var start = ring.anchoredPosition;
-            for (int i = 0; i < 12 && start == ring.anchoredPosition; i++) viewer.Advance(.25f);
+            viewer.Advance(.0625f);
             require(Follows(first) && start != ring.anchoredPosition && !name.isActiveAndEnabled && !hint.isActiveAndEnabled,
                 "Without clicking, follow the player's movement after leaving the row and close the detail.");
             foreach (var step in capture("Follow")) yield return step;
@@ -1279,9 +1327,10 @@ namespace ESportsClub.Club
             var speed = live.Find("GameController/Btn_PlaySpeed").GetComponent<Button>();
             var grid = new LegacyFpsBattlefield(picked.Value);
             float pitch = ((RectTransform)field).rect.width / grid.Width;
-            bool InMotion(Transform slot)
+            bool InMotion(int index)
             {
-                if (!slot.Find("Number").gameObject.activeSelf)
+                var slot = slots[index];
+                if (home.ObservedFpsFrame?.Players[index].IsInCombat != true || !slot.Find("Number").gameObject.activeSelf)
                     return false;
                 float x = ((RectTransform)slot).anchoredPosition.x + ((RectTransform)field).rect.width * .5f;
                 float dx = x - Mathf.Round(x / pitch) * pitch;
@@ -1314,7 +1363,7 @@ namespace ESportsClub.Club
                     ClickStandalone(opponent);
                     ClickStandalone(toggle);
                 }
-                if (!moved && slots.Any(InMotion))
+                if (!moved && Enumerable.Range(0, slots.Length).Any(InMotion))
                 {
                     moved = true;
                     foreach (var step in Capture("Combat")) yield return step;

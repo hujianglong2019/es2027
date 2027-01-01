@@ -764,14 +764,14 @@ namespace ESportsClub.Club
                 changed |= Record(clip.Frames[++clipIndex], presentEffects: rate == 1);
             if (changed)
                 RefreshLogger();
-            RenderFrame(clip.Frames[clipIndex], continuous: true);
+            RenderFrame(clip.Frames[clipIndex], clipIndex > 0 ? clip.Frames[clipIndex - 1] : null);
             AdvancePlayers(delta);
             if (clipIndex == clip.Frames.Count - 1)
                 SetPaused(true);
         }
 
 #if ES2027_STANDALONE_CHECK && UNITY_STANDALONE_WIN && !UNITY_EDITOR
-        internal LegacyFpsMatchFrame DisplayedRound => displayedFrame;
+        internal LegacyFpsMatchFrame DisplayedRound => instantReplay?.DisplayedRound ?? displayedFrame;
         internal bool ReviewingRound => roundReview != null;
 #endif
 
@@ -853,12 +853,13 @@ namespace ESportsClub.Club
                 return;
             }
             elapsed = skipping ? 0 : elapsed - ticks * TickInterval;
-            LegacyFpsMatchFrame frame = null;
+            LegacyFpsMatchFrame frame = displayedFrame, previous = null;
             bool logChanged = false;
             for (int i = 0; i < ticks; i++)
             {
                 if (!Step())
                     return;
+                previous = frame;
                 frame = CaptureFrame();
                 logChanged |= Record(frame, presentEffects: rate == 1 && !skipping);
                 if (frame.WinnerSide.HasValue || mapEffects.HoldingRound || !IsReplay && !skipping && frame.LastRound?.Round == frame.Round)
@@ -866,7 +867,7 @@ namespace ESportsClub.Club
             }
             if (logChanged)
                 RefreshLogger();
-            RenderFrame(frame, continuous: !skipping);
+            RenderFrame(frame, skipping ? null : previous);
             if (!skipping)
                 AdvancePlayers(delta);
             if (!IsReplay && !skipping && frame.LastRound?.Round == frame.Round)
@@ -2615,19 +2616,23 @@ namespace ESportsClub.Club
         {
             if (displayedFrame == null)
                 return;
+            float progress = elapsed / TickInterval;
             for (int side = 0; side < 2; side++)
                 for (int slot = 0; slot < TeamSize; slot++)
-                    tokens[side, slot].Advance(delta * rate);
+                    tokens[side, slot].Advance(delta * rate, progress);
             if (selectedSlot >= 0)
-                selection.rectTransform.anchoredPosition = markers[selectedSide, selectedSlot].rectTransform.anchoredPosition;
+                PositionFocus();
+            if (displayedFrame.BombAction is { } action)
+                PositionBombAction(action);
         }
 
-        private void Render(LegacyFpsMatchFrame frame) => RenderFrame(frame, continuous: false);
+        private void Render(LegacyFpsMatchFrame frame) => RenderFrame(frame, null);
 
-        private void RenderFrame(LegacyFpsMatchFrame frame, bool continuous)
+        private void RenderFrame(LegacyFpsMatchFrame frame, LegacyFpsMatchFrame previous)
         {
             // A seek or a fresh round has no visual continuity with the previous frame.
-            bool reset = !continuous || displayedFrame == null || displayedFrame.Round != frame.Round;
+            bool reset = previous == null || previous.Round != frame.Round || displayedFrame?.Round != frame.Round;
+            bool moving = !reset && frame.RoundTick > 1 && frame.LastRound?.Round != frame.Round;
             if (landingMarker != null)
                 landingMarker.gameObject.SetActive(false);
             int seconds = frame.RoundTicksRemaining * 115 / LegacyFpsMatchSimulation.RoundDurationTicks;
@@ -2673,24 +2678,27 @@ namespace ESportsClub.Club
             {
                 bool defense = player.Side == 0 ? frame.FirstOnDefense : !frame.FirstOnDefense;
                 rows[player.Side, player.Slot].Show(player, defense, frame.RoundReceipt(player.Side) != null);
-                var marker = markers[player.Side, player.Slot];
-                Position(marker, player.X, player.Y);
-                marker.raycastTarget = player.IsAlive;
-                tokens[player.Side, player.Slot].Show(player, defense, reset);
+                markers[player.Side, player.Slot].raycastTarget = player.IsAlive;
+                var target = MapPosition(player.X, player.Y);
+                var start = target;
+                // CSPlayerMoveAndRender.TickMove travels one step per tick. After a slow frame
+                // use the last two simulation samples so a turn never cuts through a wall.
+                if (moving && player.IsAlive && !player.IsInCombat)
+                {
+                    var prior = previous.Players[player.Side * TeamSize + player.Slot];
+                    start = MapPosition(prior.X, prior.Y);
+                }
+                tokens[player.Side, player.Slot].Show(player, defense, reset, start, target);
             }
 
-            if (mapAnchor >= 0 && (displayedFrame == null || displayedFrame.Round != frame.Round ||
-                !Overlaps(mapAnchor, pinnedSide * TeamSize + pinnedSlot)))
+            if (mapAnchor >= 0 && displayedFrame?.Round != frame.Round)
                 mapAnchor = -1;
             displayedFrame = frame;
             RefreshFocus();
             bombAction.gameObject.SetActive(frame.BombAction.HasValue);
             if (frame.BombAction is { } action)
             {
-                var position = markers[action.Side, action.Slot].rectTransform.anchoredPosition;
-                var limit = (map.rect.size - bombAction.rectTransform.rect.size) * .5f;
-                bombAction.rectTransform.anchoredPosition = new Vector2(
-                    Mathf.Clamp(position.x, -limit.x, limit.x), Mathf.Clamp(position.y + 55f, -limit.y + 8f, limit.y));
+                PositionBombAction(action);
                 // InstallC4 and DefuseC4 show a full bar one tick before the action resolves.
                 int duration = action.RequiredTicks - 1;
                 bool planting = action.Kind == LegacyFpsBombActionKind.Plant;
@@ -2701,7 +2709,17 @@ namespace ESportsClub.Club
             }
         }
 
-        private void Position(Image marker, int x, int y) => marker.rectTransform.anchoredPosition =
+        private void PositionBombAction(LegacyFpsBombAction action)
+        {
+            var position = markers[action.Side, action.Slot].rectTransform.anchoredPosition;
+            var limit = (map.rect.size - bombAction.rectTransform.rect.size) * .5f;
+            bombAction.rectTransform.anchoredPosition = new Vector2(
+                Mathf.Clamp(position.x, -limit.x, limit.x), Mathf.Clamp(position.y + 55f, -limit.y + 8f, limit.y));
+        }
+
+        private void Position(Image marker, int x, int y) => marker.rectTransform.anchoredPosition = MapPosition(x, y);
+
+        private Vector2 MapPosition(int x, int y) =>
             new Vector2((x / (float)Battlefield.Width - .5f) * map.rect.width,
                 (y / (float)Battlefield.Height - .5f) * map.rect.height);
 
@@ -2742,7 +2760,7 @@ namespace ESportsClub.Club
             bool visible = selectedSlot >= 0 && displayedFrame != null;
             selection.gameObject.SetActive(visible);
             if (visible)
-                selection.rectTransform.anchoredPosition = markers[selectedSide, selectedSlot].rectTransform.anchoredPosition;
+                PositionFocus();
             focusName.gameObject.SetActive(visible && !highlightOnly);
             focusStats.gameObject.SetActive(visible && !highlightOnly);
             if (!visible || highlightOnly)
@@ -2752,14 +2770,27 @@ namespace ESportsClub.Club
             }
 
             var player = displayedFrame.Players[selectedSide * TeamSize + selectedSlot];
-            var position = selection.rectTransform.anchoredPosition;
+            focusName.text = player.Nickname;
+            string faction = (selectedSide == 0) == displayedFrame.FirstOnDefense ? "CT" : "T";
+            focusStats.text = faction + " · " + (player.IsAlive
+                ? Localize($"生命 {player.Health}  护甲 {player.Armor}", $"HP {player.Health}  Armor {player.Armor}")
+                : Localize("已阵亡", "Dead"));
+        }
+
+        private void PositionFocus()
+        {
+            var position = markers[selectedSide, selectedSlot].rectTransform.anchoredPosition;
+            selection.rectTransform.anchoredPosition = position;
+            if (mapAnchor >= 0 && !Overlaps(mapAnchor, pinnedSide * TeamSize + pinnedSlot))
+                mapAnchor = -1;
+            if (highlightOnly)
+                return;
             // Leave the area above the token free for the C4 progress indicator.
             var limit = (map.rect.width - focusName.rectTransform.rect.width) * .5f;
             float x = Mathf.Clamp(position.x, -limit, limit);
             float y = position.y < 96 - map.rect.height * .5f ? position.y + 100 : position.y - 33;
             focusName.rectTransform.anchoredPosition = new Vector2(x, y);
             focusStats.rectTransform.anchoredPosition = new Vector2(x, y - 24);
-            focusName.text = player.Nickname;
             int current = selectedSide * TeamSize + selectedSlot;
             bool pinned = mapAnchor >= 0 && selectedSide == pinnedSide && selectedSlot == pinnedSlot;
             bool more = pinned && NextUnder(mapAnchor, current) >= 0;
@@ -2772,10 +2803,6 @@ namespace ESportsClub.Club
                     : more ? Localize("再点原位置切换选手", "Click again to cycle players")
                     : Localize("再点原位置取消固定", "Click again to unpin");
             }
-            string faction = (selectedSide == 0) == displayedFrame.FirstOnDefense ? "CT" : "T";
-            focusStats.text = faction + " · " + (player.IsAlive
-                ? Localize($"生命 {player.Health}  护甲 {player.Armor}", $"HP {player.Health}  Armor {player.Armor}")
-                : Localize("已阵亡", "Dead"));
         }
 
         private string[] ReceiptNames(int side) =>
@@ -2945,7 +2972,7 @@ namespace ESportsClub.Club
                 new Keyframe(0, 0, .4f, .4f), new Keyframe(.5f, .2f, 0, 0), new Keyframe(1, 0, -.4f, -.4f));
             private readonly RectTransform anchor;
             private readonly Image shadow, facing, body;
-            private Vector2 mapPosition;
+            private Vector2 moveFrom, mapPosition;
             private bool alive, aimed, fighting;
             private float angle, target, turnSpeed, combatTime;
             private int deadFrames;
@@ -2974,9 +3001,10 @@ namespace ESportsClub.Club
                 Number.transform.SetParent(anchor, false);
             }
 
-            internal void Show(LegacyFpsPlayerFrame player, bool defense, bool reset)
+            internal void Show(LegacyFpsPlayerFrame player, bool defense, bool reset, Vector2 start, Vector2 destination)
             {
-                mapPosition = anchor.anchoredPosition;
+                anchor.anchoredPosition = moveFrom = start;
+                mapPosition = destination;
                 alive = player.IsAlive;
                 if (alive || reset)
                     deadFrames = 0;
@@ -3017,7 +3045,7 @@ namespace ESportsClub.Club
                 body.rectTransform.localRotation = rotation;
             }
 
-            internal void Advance(float seconds)
+            internal void Advance(float seconds, float progress)
             {
                 // CSPlayerRender counts displayed frames, not combat ticks or playback speed.
                 if (!alive)
@@ -3037,6 +3065,8 @@ namespace ESportsClub.Club
                     combatTime = Mathf.Repeat(combatTime + seconds, 1f);
                     anchor.anchoredPosition = mapPosition + Vector2.right * (Combat.Evaluate(combatTime) * (Scale / 10f));
                 }
+                else if (moveFrom != mapPosition)
+                    anchor.anchoredPosition = Vector2.Lerp(moveFrom, mapPosition, progress);
             }
 
             internal void Dim(bool dim)
