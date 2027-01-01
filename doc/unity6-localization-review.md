@@ -2585,3 +2585,7 @@ FPS 的“胜场奖金 / Win bonuses”保留各自的合同金额。选替补�
 ## L182　查看耐力、情绪和士气（2027 年 1 月 1 日）
 
 耐力格沿用原版“耐力(当前/上限)”与“Endurance(current/max)”的表达。不可查看的资料统一为“耐力未知 / Endurance unknown”，不显示数值浮窗。MOBA 战术页复用队伍页已有的情绪和士气翻译。简英两档分辨率已核对[实际显示和返回](unity6-manager-tactics.md)。
+
+## L183　经理禁选提示和克制指南（2027 年 1 月 1 日）
+
+原画面的换人提示在英文 720p 会将末词 heroes 挤到下一行。现在在原有区域按实际宽度调整字号，保留局数、比分、点击与拖动两种操作。禁用阶段用“Ban · Enemy {role} · Click a blank slot to switch”提示切换对手位置。指南标题沿用 Skill counters。简英两档画面及操作见[禁选复核](unity6-manager-tactics.md)。
