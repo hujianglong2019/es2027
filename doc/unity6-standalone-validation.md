@@ -1,5 +1,11 @@
 # Win64 三模式跨进程存读档核验
 
+## 1 月 1 日　静音执行
+
+`d1819cba`。Invoke-Unity6Checks.ps1 加 `-noaudio`。Invoke-StandaloneChecks.ps1 校验独立 Win64-Test 产品标识后，随每次启动轮询 Windows Core Audio。只将本次子进程独占的播放会话音量设为 0 并读回，运行中继续检查设备切换。不动系统总音量、其他进程及普通玩家配置。没有单独的音频会话时输出未验证警告，不将其记作已静音。音量从发现会话起生效，未做听感验收。
+
+[Win64 实测](unity6-quiet-player.sha256)基于 23:44 版同输入 `cfe0ef941387c424` 的新测试包。按仓内脚本运行 MOBA、FPS 和生涯的保存与重读，6 次均读回 0，跨进程状态一致。两份 PowerShell 脚本语法检查通过，助手在 Windows PowerShell 和 PowerShell 7 下均能编译。另验无音频的临时进程没有误报。本次 23:00 的 Editor 集中回归也逐日志核实启动参数包含 `-noaudio`，当时使用的是隔离副本的启动脚本。
+
 > 本文记录 `80eadc4`。后续已完成旧档至 LG、退出确认、邮件核对和跨环境回放，详见[B6 候选包记录](unity6-jun24-candidate.md)。
 
 2026-12-12 · `development/unity6-jun24` · Unity 6000.3.30f1
