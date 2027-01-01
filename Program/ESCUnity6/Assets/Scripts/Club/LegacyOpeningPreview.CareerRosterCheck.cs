@@ -1,9 +1,11 @@
 #if ES2027_STANDALONE_CHECK && UNITY_STANDALONE_WIN && !UNITY_EDITOR
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace ESportsClub.Club
@@ -22,6 +24,35 @@ namespace ESportsClub.Club
             }
             Button Hero() => GetComponentsInChildren<Button>().First(b =>
                 b.name.StartsWith("Player Career Coach Scout Hero ", StringComparison.Ordinal));
+            var pointer = new PointerEventData(EventSystem.current);
+            RectTransform HoverSkill(LegacyPlayerCareerDraftRules.DraftSkill[] known)
+            {
+                Canvas.ForceUpdateCanvases();
+                var row = Hero();
+                var skill = (RectTransform)row.transform.Find("Skill/Hint");
+                var camera = row.GetComponentInParent<Canvas>().worldCamera;
+                pointer.position = RectTransformUtility.WorldToScreenPoint(camera, skill.TransformPoint(skill.rect.center));
+                var hits = new List<RaycastResult>();
+                EventSystem.current.RaycastAll(pointer, hits);
+                require(hits.Count > 0 && hits[0].gameObject == skill.gameObject &&
+                    ExecuteEvents.GetEventHandler<IPointerClickHandler>(skill.gameObject) == row.gameObject &&
+                    ExecuteEvents.GetEventHandler<IScrollHandler>(skill.gameObject) == row.GetComponentInParent<ScrollRect>().gameObject,
+                    "Reach the skill without taking clicks or scrolling away from the hero pool.");
+                ExecuteEvents.Execute(skill.gameObject, pointer, ExecuteEvents.pointerEnterHandler);
+                Canvas.ForceUpdateCanvases();
+                var window = GetComponentsInChildren<RectTransform>().Single(t => t.name == "Career Roster Skill Tooltip");
+                var detail = window.Find("ContentDesc/Desc").GetComponent<Text>();
+                int hero = int.Parse(row.name.Substring("Player Career Coach Scout Hero ".Length));
+                var learned = LegacyPlayerCareerDraftRules.PreviewPool(null, known)[hero];
+                var action = LegacyPlayerCareer.ResearchRules.attacks.Single(a => a.id == learned.id);
+                var effect = LegacyPlayerCareer.ResearchRules.effects.FirstOrDefault(e => e.id == learned.effect);
+                require(detail.cachedTextGenerator.characterCountVisible > 0 && detail.text.Contains(action.DisplayDescription) &&
+                    (effect == null || detail.text.Contains(effect.DisplayName)) &&
+                    !RectTransformUtility.RectangleContainsScreenPoint(window, pointer.position, camera) &&
+                    window.GetComponentsInChildren<Graphic>().All(g => !g.raycastTarget),
+                    "Show the learned attack and its own effect beside the selected hero.");
+                return window;
+            }
             press("Back to Free Time Map");
             yield return null;
             press("Career Map Site 5");
@@ -35,7 +66,16 @@ namespace ESportsClub.Club
             foreach (var step in capture("Opponent")) yield return step;
             string first = Nick().text;
             require(button("Open Career Member Bag") == null, "Never offer food to an opponent.");
+            require(career.TryNextFreeTimeMatch(out _, out var opponent) && !string.IsNullOrEmpty(opponent.title),
+                "The roster fixture must have an upcoming opponent.");
+            var rival = LegacyPlayerCareer.CoachScoutRole(opponent.id, opponent.opponents[0].role);
+            var preview = HoverSkill(rival.skills);
+            foreach (var step in capture("ScoutSkill")) yield return step;
+            ExecuteEvents.Execute(Hero().transform.Find("Skill/Hint").gameObject, pointer, ExecuteEvents.pointerExitHandler);
+            require(!preview.gameObject.activeSelf, "Clear the roster tooltip on pointer exit.");
+            HoverSkill(rival.skills);
             press("Next Player Career Coach Scout Member");
+            require(!preview.gameObject.activeSelf, "Never carry the previous member's skill into a new profile.");
             foreach (var step in capture("NextOpponent")) yield return step;
             require(first != Nick().text, "Show a different opponent.");
             press("Open Player Career Coach Scout Talents");
@@ -53,7 +93,6 @@ namespace ESportsClub.Club
             var activePool = GetComponentsInChildren<Transform>().Single(t => t.name == "Career Member Hero Pool");
             var activeSkill = activePool.GetComponentsInChildren<LegacyCareerHeroPointer>()
                 .First(t => t.name.StartsWith("Career Member Skill ", StringComparison.Ordinal));
-            var pointer = new UnityEngine.EventSystems.PointerEventData(UnityEngine.EventSystems.EventSystem.current);
             activeSkill.OnPointerEnter(pointer);
             foreach (var step in capture("SkillHint")) yield return step;
             var hint = activePool.Find("Career Member Skill Tooltip");
@@ -101,8 +140,6 @@ namespace ESportsClub.Club
                 .Find("StatusPanel");
             Text Label(string path) => status.Find(path).GetComponent<Text>();
             bool english = LegacyTitleGameSettings.English;
-            require(career.TryNextFreeTimeMatch(out _, out var opponent) && !string.IsNullOrEmpty(opponent.title),
-                "The roster fixture must have an upcoming opponent.");
             var heading = Label("NextMatchDetail/title");
             Complete(heading, (english ? "Opponent · " : "对手头衔 · ") +
                 LegacyPlayerCareerView.CompetitionTitle(opponent.title));
@@ -127,7 +164,9 @@ namespace ESportsClub.Club
             foreach (var step in capture("Bag")) yield return step;
             press("Close Career Goods");
             yield return null;
+            var homePreview = HoverSkill(career.TeamMemberSkills(0));
             press(Hero().name);
+            require(!homePreview.gameObject.activeSelf, "Open the hero pool through the hovered skill and close its hint.");
             yield return new WaitForSecondsRealtime(.6f);
             foreach (var step in capture("HomePool")) yield return step;
             press("Manage Career Member Skills");

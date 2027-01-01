@@ -40,6 +40,8 @@ namespace ESportsClub.Club
         private Button switchLineup;
         private LegacyPlayerCareer home, career;
         private LegacyPlayerCareerMemberHeroes memberHeroes;
+        private LegacyCareerTalentWindow skillHint;
+        private RectTransform hoveredSkill;
         private readonly Button food;
         private Action<int> openFood;
         private readonly GameObject root;
@@ -488,6 +490,7 @@ namespace ESportsClub.Club
 
         internal void Hide()
         {
+            ClearSkillHint();
             lineupHome = lineupAway = null;
             if (switchLineup != null)
                 switchLineup.gameObject.SetActive(false);
@@ -554,6 +557,7 @@ namespace ESportsClub.Club
 
         private void Close()
         {
+            ClearSkillHint();
             if (home != null && lineupHome == null && root.activeSelf)
             {
                 root.SetActive(false);
@@ -579,6 +583,7 @@ namespace ESportsClub.Club
 
         private void ShowTab(bool talents)
         {
+            ClearSkillHint();
             heroPanel.gameObject.SetActive(!talents);
             talentPanel.gameObject.SetActive(talents);
             heroesButton.gameObject.SetActive(talents);
@@ -643,6 +648,7 @@ namespace ESportsClub.Club
 
         private void OpenMemberHero(int id)
         {
+            ClearSkillHint();
             var member = team.members[memberIndex];
             memberHeroes ??= new LegacyPlayerCareerMemberHeroes(root.transform.parent, nickname.font, () =>
             {
@@ -658,12 +664,51 @@ namespace ESportsClub.Club
 
         private void FillHeroes(Member player)
         {
+            ClearSkillHint();
+            // UICareerTeamMember uses the first skill after the original star sort, including ties.
+            // Supply only this member's visible skills, never a fallback role's full skill set.
+            var pool = LegacyPlayerCareerDraftRules.PreviewPool(null,
+                player.skills ?? Array.Empty<LegacyPlayerCareerDraftRules.DraftSkill>());
             var eligible = LegacyPlayerCareerDraftRules.Original.champions.Select(champion =>
-                    (Hero: champion.id, Skill: player.skills.Where(skill => LegacyPlayerCareer.ResearchSkillFits(skill, champion))
-                        .OrderByDescending(skill => skill.level).FirstOrDefault()))
+                    (Hero: champion.id, Skill: pool[champion.id]))
                 .Where(entry => entry.Skill != null).OrderByDescending(entry => entry.Skill.level);
 
             FillHeroRows(eligible);
+        }
+
+        private void ClearSkillHint()
+        {
+            hoveredSkill = null;
+            skillHint?.Root.gameObject.SetActive(false);
+        }
+
+        private void BindSkillHint(RectTransform target, LegacyPlayerCareerDraftRules.DraftSkill skill)
+        {
+            // Restore the prefab's transparent skill region. Clicks and wheel events still bubble to the row and pool.
+            target.GetComponent<Image>().raycastTarget = true;
+            var hover = target.gameObject.AddComponent<LegacyCareerTalentHint>();
+            hover.Preview = () =>
+            {
+                if (skillHint == null)
+                {
+                    skillHint = new LegacyCareerTalentWindow(root.transform, nickname.font, "Career Roster Skill Tooltip");
+                    var window = skillHint.Root;
+                    window.anchorMin = window.anchorMax = new Vector2(.5f, .5f);
+                    window.anchoredPosition = new Vector2(-96, 40);
+                    window.sizeDelta = new Vector2(580, 410);
+                    window.Find("ContentDesc/Desc").GetComponent<Text>().supportRichText = true;
+                    foreach (var graphic in window.GetComponentsInChildren<Graphic>(true))
+                        graphic.raycastTarget = false;
+                }
+                hoveredSkill = target;
+                skillHint.Root.SetAsLastSibling();
+                LegacyPlayerCareerResearchView.ShowSkillHint(skillHint, skill);
+            };
+            hover.Dismiss = () =>
+            {
+                if (hoveredSkill == target)
+                    ClearSkillHint();
+            };
         }
 
         private void FillHeroRows(IEnumerable<(int Hero, LegacyPlayerCareerDraftRules.DraftSkill Skill)> eligible,
@@ -712,7 +757,10 @@ namespace ESportsClub.Club
                 Read(row, "Skill/Level").text = $"{skill.level} ★";
                 row.Find("HeroIcon/CharacterIcon").gameObject.SetActive(false);
                 row.Find("HeroIcon/select").gameObject.SetActive(false);
-                row.Find("Skill/Hint").gameObject.SetActive(false);
+                var target = (RectTransform)row.Find("Skill/Hint");
+                target.gameObject.SetActive(career != null);
+                if (career != null)
+                    BindSkillHint(target, skill);
                 row.Find("Skill/Effect").gameObject.SetActive(false);
                 var attack = Array.Find(LegacyPlayerCareer.ResearchRules.attacks, item => item.id == skill.id);
                 Icon(row, "Skill/Type", attack?.icon);
