@@ -1,5 +1,11 @@
 # 在职资料、分析师任务和招聘结果
 
+## 招聘结果中直接编辑应聘者（2027 年 1 月 1 日）
+
+原 `UIStaffDetailCoach.ShowStaffEditPanel`、`UIStaffDetailObserver.ShowStaffEditPanel` 及两张原卡的编辑按钮均可打开 `UIStaffMemberEdit`。按其 Open 和 LoadInformation 的路径，收到应聘邮件后点击教练或分析师头像，可改当前候选人的姓名、国籍及头像，取消则原样返回。确认后邮件、出价页、拒绝后重谈及签约读回采用同一人。校验目标和来信状态，避免切换候选人后误写，未送达的应聘不可编辑。
+
+提交 `773ac7da`。Review-01-1227，Career 输入 `34fcd07213bc0392`。MobaHire、FpsHire 简英各 720p 与 1080p，外加 MobaStaff 英文 720p、FpsStaff 简中 1080p，10 段共 386 次指针、202 张图。核过印度教练和南非分析师。[216 项本机校验](unity6-applicant-profile.sha256)，相对 `Program/ESCUnity6/Builds/Session-20261226`。
+
 12 月 30 日，UI68、UI69。代码 `befbf3d`、`c2a4349`、`26545d9`。`29dd448` 修复 1080p 分栏标题。前一步的名册、改名与城市委托见 [UI67](unity6-staff-roster.md)。
 
 ## 从人员中心进入

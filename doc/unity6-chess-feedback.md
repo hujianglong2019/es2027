@@ -1,5 +1,11 @@
 # 生涯战棋表现与参战资料
 
+## 自动回合查看资料与头顶血量（2027 年 1 月 1 日）
+
+原 `EMMobaWarChessUI.ShowOperate` 第 173–193 行通过 CurrentPlayerDetail 和 UIPause 提供当前角色资料。普通自动回合可点当前卡片或英雄资料键暂停查阅，退出后继续原回合。为给 0.5 秒的卡片滑入动画留出可点时间，自动出手等待从 0.35 调至 1 秒。快速结算和录像不变。另按画面投影错开相邻棋子的血量、数值与状态图标，兼顾缩放和旋转，规则、消耗和行动顺序保持不变。
+
+12:14 普通包 LG 对局暴露出显示重叠。Review-01-1230 只命中小图标，补回整卡命中区。1233 在卡片滑入时悬停，随后卡片移动令预览消失。改为动画稳定后再悬停，保留命中和天赋范围检查。提交 `003b80f0`，Review-01-1239，Teams 输入 `f50b61ac57cbb949`，ChessFX 简英各 720p、1080p 及简中 720p 低画质，共 5 段、295 次指针、290 图，核过 ChessAutoActor、ChessAutoProfile、ChessOverview、ChessQuarterTurn。[301 项校验](unity6-chess-actor.sha256)，相对 `Program/ESCUnity6/Builds/Session-20261226`，含原问题桌面两图。
+
 ## 2027 年 1 月 1 日 塔弹决胜后再显示结算
 
 `bb5d9e98`。参照 EMMobaWarChessManager.DelayToEnd，致死弹在命中并显示伤害后等待 1.5 秒。此前 Review-01-1152 在最后一击的切换帧出现空字，弹道刚结束就会被结算遮盖。保留原文字检查，验证命中伤害 87、飘字、等待中按 Esc 不能跳过、同一胜负只结算一次。

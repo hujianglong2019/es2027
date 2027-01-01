@@ -1,5 +1,11 @@
 # FPS 判胜瞬间的暂停和恢复
 
+## 从名单跟看一名选手（2027 年 1 月 1 日）
+
+按原 `CSUIPlayerInfo.PlayerSeleted` 与 `PlayerUnSeleted` 的交互，鼠标移过名单后离开，行框与地图标记继续跟随这名选手。悬停地图上的另一人可暂时查看，离开后回到先前那位。点击固定优先，再次点击取消。第 16 回合回看单独保存选择，不影响实况。
+
+提交 `ee8de206`。Review-01-1228，Visual 输入 `331d14e7ff91ea3c`。FpsPeriods 简中和英文分别在 1280×720、1920×1080 通过，4 段有 304 次指针、100 图，核看 Hover、Follow、ReplayHover16、ReplayFollow16。[108 项校验](unity6-fps-follow.sha256)，相对 `Program/ESCUnity6/Builds/Session-20261226`。
+
 ## 2027 年 1 月 1 日 地图安拆包进度
 
 `c71df8e2`。依据原版 InstallC4、DefuseC4 和 CSGame，红条为安包，绿条为拆包。安包、带钳拆包、无钳拆包分别在第 3、5、10 步满条，下一步才提交结果。只读当前动作，不重算比赛。

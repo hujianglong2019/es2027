@@ -1,5 +1,13 @@
 # 1 月 1 日 Win64 阶段试玩
 
+## 12:43 版
+
+[本机启动](../Program/ESCUnity6/Builds/Preview-20270101-1243/Win64/ESportsClub.exe) · [本机 ZIP](../Program/ESCUnity6/Builds/Preview-20270101-1243/ESportsClub-Preview-20270101-1243-Win64.zip) · [237 项校验记录](unity6-jan01-preview-1243.sha256) · [独立试玩](unity6-preview-profile.md)
+
+- 代码 `003b80f0`，固定输入 `f50b61ac57cbb949` 共 4,527 项。ZIP 152,834,326 字节，SHA-256 为 `5197eca951d57ca28d02495f0429986322a9f04d13191b7f179020e51000410c`。干净解压后逐项核实 150 件。清单相对 `Program/ESCUnity6/Builds`。
+- 新增[未签教练和分析师资料编辑](unity6-staff-profiles.md)、[FPS 名单跟看](unity6-fps-round-end.md)、[生涯蓝方复活读秒](unity6-career-live.md)、[战棋自动回合暂停查看资料和头顶血量避让](unity6-chess-feedback.md)。
+- 同源隔离 Win64 的 27 段联测通过，837 次指针、201 图。覆盖主线 15 段、双项目通关 4 段、存档槽 2 段、教学与重启 2 段、青年赛 4 段。普通包桌面另验，未打标签。
+
 ## 12:14 版
 
 [本机启动](../Program/ESCUnity6/Builds/Preview-20270101-1214/Win64/ESportsClub.exe) · [本机 ZIP](../Program/ESCUnity6/Builds/Preview-20270101-1214/ESportsClub-Preview-20270101-1214-Win64.zip) · [237 项校验记录](unity6-jan01-preview-1214.sha256) · [独立试玩](unity6-preview-profile.md)
