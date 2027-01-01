@@ -11,6 +11,23 @@ namespace ESportsClub.Club
 {
     public sealed partial class LegacyOpeningPreview
     {
+        private IEnumerable InspectSaving(Func<string, string> snapshot, string page, Action<bool, string> require)
+        {
+            var strip = transform.Find("Manager Save Progress/process");
+            require(savingProfile && strip != null && strip.gameObject.activeInHierarchy, "Missing the original manual save progress.");
+            var line = (RectTransform)strip.Find("ProcessSaveGame");
+            var caption = strip.Find("SaveGameTip").GetComponent<Text>();
+            require(line.sizeDelta.x == 0 && line.GetComponent<Image>().sprite != null &&
+                caption.text == Localize("正在保存游戏…", "Saving game…"), "Show the original empty bar and localized caption.");
+            HandleEscape();
+            while (savingProfile && line.sizeDelta.x < 1) yield return null;
+            require(savingProfile && Mathf.Abs(line.sizeDelta.x - 1920f) < .1f &&
+                Mathf.Abs(strip.GetComponent<RectTransform>().anchoredPosition.y + 539) < .1f,
+                "Only the completed file operation fills the full width.");
+            foreach (var step in WaitForScreen(snapshot(page))) yield return step;
+            while (savingProfile) yield return null;
+        }
+
         private IEnumerable InspectProfileLoad(bool story, Func<string, IEnumerable> capture, Action<bool, string> require)
         {
             string layer = story ? "Player Career Profile Loading" : "Manager Profile Loading Layer/UILoginLoading";
@@ -317,6 +334,36 @@ namespace ESportsClub.Club
             require(data.LastWriteTimeUtc == originalTime && File.Exists(oldPath) &&
                 button("Load Game") != null && home.CurrentDate == day &&
                 league.Balance == source.Balance, "Return to the same game without overwriting or loading.");
+
+            string originalFile = save.FileName;
+            press("Save Game");
+            require(!home.PauseOpen, "Hide the pause panel before the quick save strip enters.");
+            foreach (var step in InspectSaving(snapshot, phase + "QuickSave", require)) yield return step;
+            require(!home.PauseOpen && save.FileName == originalFile, "Quick save closes pause and retains its current slot.");
+            press("Open Club Pause Menu");
+            yield return null;
+            press("Save Game  As");
+            yield return null;
+            var saveInput = GetComponentsInChildren<InputField>().Single(x => x.name == "Manager Save Name");
+            string fresh = "Manual " + suffix;
+            saveInput.text = fresh;
+            yield return null;
+            press("Save Manager Career As");
+            foreach (var step in InspectSaving(snapshot, phase + "SaveAs", require)) yield return step;
+            string savedAs = save.FileName;
+            require(savedAs != originalFile && home.PauseOpen && save.Load().saveName == fresh, "A separate slot stays active.");
+            Choose("Manager Save Slot", current);
+            yield return null;
+            press("Save Manager Career As");
+            yield return null;
+            press("Confirm Manager Save Operation");
+            foreach (var step in InspectSaving(snapshot, phase + "OverwriteSaved", require)) yield return step;
+            require(save.FileName == originalFile && save.Load().saveName == current &&
+                careerLibrary.Entries().Any(row => row.FileName == savedAs && row.DisplayName == fresh),
+                "Overwrite only the selected slot, preserving the new slot.");
+            press("Close Manager Save Panel");
+            yield return null;
+            require(home.PauseOpen, "Save As returns to the same pause panel.");
         }
     }
 }

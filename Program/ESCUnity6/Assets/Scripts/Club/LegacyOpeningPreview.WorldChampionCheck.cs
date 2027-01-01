@@ -1,0 +1,144 @@
+#if ES2027_STANDALONE_CHECK && UNITY_STANDALONE_WIN && !UNITY_EDITOR
+using System;
+using System.Collections;
+using System.IO;
+using System.Linq;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace ESportsClub.Club
+{
+    public sealed partial class LegacyOpeningPreview
+    {
+        private IEnumerator InspectWorldChampion(string phase, Action<string> press, Func<string, Button> button,
+            Func<string, string> snapshot, Action<bool, string> require)
+        {
+            string sample = Path.Combine(Application.dataPath, "..", "Samples", phase + ".json");
+            string path = Path.Combine(Application.persistentDataPath, "legacy-opening." +
+                Guid.NewGuid().ToString("N") + ".json");
+            File.Copy(sample, path);
+            File.SetLastWriteTimeUtc(path, DateTime.UtcNow);
+            while (button("Enter Career Game") == null) yield return null;
+            yield return null;
+            press("Enter Career Game");
+            yield return null;
+            press("Open Career Manager Mode");
+            yield return null;
+            press("Continue Latest Career");
+            yield return null;
+            while (loadingProfile) yield return null;
+            require(home != null && league != null && save != null && save.FileName == Path.GetFileName(path),
+                "The world final did not load through the title.");
+
+            bool fps = phase.StartsWith("Fps", StringComparison.Ordinal);
+            int cup = fps ? LegacyOpeningWorldCup.FpsGlobalFinals : LegacyOpeningWorldCup.GlobalFinals;
+            int mid = fps ? LegacyOpeningWorldCup.FpsMidSeason : LegacyOpeningWorldCup.MidSeason;
+            var initial = league.GetWorldCupStatus(cup, home.CurrentDate);
+            DateTime day = initial.Definition.KnockoutDates[^1].Date.AddDays(1);
+            int player = league.PlayerTeam.Id;
+            require(home.CurrentDate == day.AddDays(-1) && initial.ChampionTeamId == player &&
+                !league.WonGlobalFinalsOn(home.CurrentDate) && league.WonGlobalFinalsOn(day) &&
+                !league.WonGlobalFinalsOn(day.AddDays(1)) && !league.WonGlobalFinalsOn(
+                    league.GetWorldCupStatus(mid, home.CurrentDate).Definition.KnockoutDates[^1].Date.AddDays(1)),
+                "The terminal title match qualifies once. Midseason and adjacent days do not.");
+            void Advance() => ClickStandalone(home.GetComponentsInChildren<Button>().Single(b => b.name == "Btn_Next"));
+            string Mail() => string.Join(", ", home.GetComponentsInChildren<Button>().Where(b =>
+                b.IsInteractable() && (b.name.StartsWith("Confirm ") || b.name.StartsWith("Decline "))).Select(b => b.name));
+            IEnumerable OtherLetters()
+            {
+                for (int i = 0; i < 5 && button("Confirm Cup Reward") == null; i++)
+                {
+                    var action = new[] { "Confirm Cup Notice", "Decline Champion Award" }
+                        .FirstOrDefault(key => button(key)?.IsInteractable() == true);
+                    if (action == null)
+                        break;
+                    press(action);
+                    yield return null;
+                    if (button("Close Mailbox") != null)
+                        press("Close Mailbox");
+                    yield return null;
+                    if (!league.MandatoryClubMailPending)
+                        break;
+                    Advance();
+                    yield return null;
+                }
+            }
+            foreach (var step in OtherLetters()) yield return step;
+            if (button("Close Mailbox") != null)
+                press("Close Mailbox");
+            yield return null;
+            bool automatic = fps && phase.EndsWith("Keep", StringComparison.Ordinal);
+            league.Settings.SetEmailAutoConfirmed(LegacyOpeningSettings.EmailType.CupSecretaryEnd, automatic);
+            foreach (var step in WaitForScreen(snapshot("FinalDay"))) yield return step;
+            Advance();
+            float deadline = Time.realtimeSinceStartup + 12;
+            while (button("Keep Managing") == null && Time.realtimeSinceStartup < deadline) yield return null;
+            require(home.CurrentDate == day && button("Save World Title") != null && button("Keep Managing") != null &&
+                button("Confirm Cup Reward") == null, $"Calendar must pause before the prize. Day={home.CurrentDate}, mail={Mail()}");
+            for (int i = 0; i < 6; i++) yield return null;
+            var root = button("Keep Managing").transform.parent;
+            var text = root.Find("Content").GetComponent<Text>();
+            require(root.Find("CG").GetComponent<Image>().sprite != null &&
+                text.text.Contains(league.PlayerClub.Name) && text.text.Contains((day - league.OpeningDate).Days.ToString()) &&
+                !home.TogglePauseFromKeyboard() && !home.PauseOpen, "Show the actual illustrated career summary and block pause.");
+            foreach (var step in WaitForScreen(snapshot("WorldChampion"))) yield return step;
+            long balance = league.Balance;
+            int points = league.CupPoints;
+            var entries = careerLibrary.Entries().Select(row => row.FileName).ToArray();
+            if (phase.EndsWith("Title", StringComparison.Ordinal))
+            {
+                var saveTitle = home.SaveWorldTitle;
+                home.SaveWorldTitle = failed => SaveWithProgress(() => false, _ => failed());
+                press("Save World Title");
+                while (savingProfile) yield return null;
+                require(home != null && root.gameObject.activeInHierarchy && text.text.Contains(
+                    LegacyTitleGameSettings.Localize("存档失败", "Could not save")) &&
+                    careerLibrary.Entries().All(row => entries.Contains(row.FileName)), "Failure must keep both actions available.");
+                foreach (var step in WaitForScreen(snapshot("RetryTitle"))) yield return step;
+                home.SaveWorldTitle = saveTitle;
+                string name = DefaultSaveName();
+                press("Save World Title");
+                foreach (var step in InspectSaving(snapshot, phase + "Saving", require)) yield return step;
+                var created = careerLibrary.Entries().Single(row => !entries.Contains(row.FileName) && !row.Automatic);
+                require(home == null && button("Enter Career Game") != null && created.Day == day &&
+                    created.DisplayName == name && File.Exists(path), "Return to the title only after writing a new named slot.");
+                foreach (var step in WaitForScreen(snapshot("WorldTitle"))) yield return step;
+                press("Enter Career Game");
+                yield return null;
+                press("Open Career Manager Mode");
+                yield return null;
+                press("Continue Latest Career");
+                yield return null;
+                while (loadingProfile) yield return null;
+                require(home != null && save.FileName == created.FileName && home.CurrentDate == day &&
+                    league.GetWorldCupStatus(cup, day).ChampionTeamId == player, "Reload the new championship slot.");
+            }
+            else
+            {
+                press("Keep Managing");
+                yield return null;
+                require(home.CurrentDate == day && careerLibrary.Entries().All(row => entries.Contains(row.FileName)),
+                    "Keep managing without creating a new slot.");
+            }
+            foreach (var step in WaitForScreen(snapshot("WorldMail"))) yield return step;
+            if (!automatic)
+                foreach (var step in OtherLetters()) yield return step;
+            var reward = league.CupRewards.ForEdition(cup, day);
+            require(button("Keep Managing") == null && reward?.Rank == 1 && reward.IsClaimed == automatic &&
+                (button("Confirm Cup Reward") != null) == !automatic,
+                $"Respect automatic receipt selection. Rank={reward?.Rank} paid={reward?.IsClaimed} mail={Mail()}");
+            if (!automatic)
+            {
+                foreach (var step in WaitForScreen(snapshot("WorldPrize"))) yield return step;
+                press("Confirm Cup Reward");
+                yield return null;
+            }
+            require(reward.IsClaimed && !league.CupRewards.TryClaim(reward) &&
+                league.Balance == balance + reward.Cash && league.CupPoints == points + reward.Points &&
+                button("Keep Managing") == null, "Exactly one world championship payment.");
+            foreach (var step in WaitForScreen(snapshot("WorldPaid"))) yield return step;
+            Debug.Log($"World title validated {cup} {day:yyyy-MM-dd} level={league.StartingLeagueLevel} award={reward.Cash} points={reward.Points}.");
+        }
+    }
+}
+#endif

@@ -643,6 +643,7 @@ namespace ESportsClub.Club
         private IReadOnlyList<Slot> entries = Array.Empty<Slot>();
         private Func<IReadOnlyList<Slot>> refresh;
         private Func<string, bool> create;
+        internal Action<Func<bool>, Action<bool>> SaveWithProgress { get; set; }
         private Action confirmed;
         private bool needsLoadConfirmation;
         private int selected = -1;
@@ -956,18 +957,26 @@ namespace ESportsClub.Club
                 var entry = entries[selected];
                 Confirm(Localize("\u66ff\u6362\u5b58\u6863", "Overwrite save"), Localize($"\u66ff\u6362 {entry.Name}\uff1f", $"Overwrite {entry.Name}?"), () =>
                 {
-                    if (CheckSelection(entry) && entry.Overwrite())
-                        Populate(refresh());
+                    if (CheckSelection(entry))
+                        Save(entry.Overwrite, () => Populate(refresh()));
                 });
                 return;
             }
 
             string name = LegacyOpeningCareerLibrary.CleanDisplayName(nameInput.text);
-            if (create(name))
+            Save(() => create(name), () =>
             {
                 nameInput.SetTextWithoutNotify(name);
                 Populate(refresh());
-            }
+            });
+        }
+
+        private void Save(Func<bool> write, Action refreshAfterSave)
+        {
+            if (SaveWithProgress != null)
+                SaveWithProgress(write, ok => { if (ok) refreshAfterSave(); });
+            else if (write())
+                refreshAfterSave();
         }
 
         private void DeleteSlot(int index)

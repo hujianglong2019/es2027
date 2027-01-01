@@ -2089,7 +2089,7 @@ namespace ESportsClub.Editor
 
         // The accelerated calendar still issues real payroll, upkeep, season and match mail.
         // Settle each through its normal action before asking the home view to reopen a map.
-        private static void SettleWorldCupCalendarMail(LegacyOpeningLeague league, DateTime day)
+        internal static void SettleWorldCupCalendarMail(LegacyOpeningLeague league, DateTime day)
         {
             void Settle(string source, string visible, string state, bool expected, string action, bool dated)
             {
@@ -2123,8 +2123,8 @@ namespace ESportsClub.Editor
                 int cupId = (int)award.GetType().GetField("CupId", Members).GetValue(award);
                 int prize = cupId switch
                 {
-                    LegacyOpeningWorldCup.FpsMidSeason => 400000,
-                    LegacyOpeningWorldCup.FpsGlobalFinals => 1000000,
+                    LegacyOpeningWorldCup.MidSeason or LegacyOpeningWorldCup.FpsMidSeason => 400000,
+                    LegacyOpeningWorldCup.GlobalFinals or LegacyOpeningWorldCup.FpsGlobalFinals => 1000000,
                     _ => throw new InvalidOperationException($"Unexpected World Cup reward {cupId}.")
                 };
                 int points = league.CupPoints;
@@ -2248,8 +2248,14 @@ namespace ESportsClub.Editor
                         }
                     }
                 }
+                if (day == end.AddDays(-1))
+                    LegacyOpeningCupValidation.ExportSeriesSample(league, day, "FpsWorldTitle");
             }
             league = Restore(league, end);
+            Check((bool)Invoke(league, "WonGlobalFinalsOn", end) &&
+                !(bool)Invoke(league, "WonGlobalFinalsOn", mid.KnockoutDates[^1].Date.AddDays(1)) &&
+                !(bool)Invoke(league, "WonGlobalFinalsOn", end.AddDays(1)),
+                "Only the Global Finals winner receives UIFinal, on the award date.");
             foreach (var (cup, groupGames, playoffGames) in new[] { (mid, 28, 3), (finals, 48, 7) })
             {
                 var status = league.GetWorldCupStatus(cup.Id, end);

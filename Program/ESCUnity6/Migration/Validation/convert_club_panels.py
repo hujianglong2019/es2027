@@ -18,6 +18,8 @@ NEGOTIATION = {
 }
 
 PANELS = {
+    "UIFinal": "world_final",
+    "UISaveLoadProgress": "save_progress",
     "UICommunicationNew": "communication",
     "UICommunicationNewTrade": "communication_trade",
     "UITeamQuickTraining": "communication_training",
@@ -278,7 +280,7 @@ def main():
         if sha256(data).hexdigest() != row["sha256"].lower():
             raise ValueError(f"Unexpected original revision of {name}")
         source_text = data.decode("utf-8-sig").replace("\r\n", "\n")
-        if args.career_prematch or args.match_loading or args.manager_draft_detail or args.investigation_slots:
+        if name == "UIFinal" or args.career_prematch or args.match_loading or args.manager_draft_detail or args.investigation_slots:
             # These player rows mix Unity UI assemblies, including their layout groups.
             source_text = source_text.replace("f70555f144d8491a825f0804e09c671c", "f5f67c52d1564df4a8936ccd202a3bd8")
         if args.hero_pool:

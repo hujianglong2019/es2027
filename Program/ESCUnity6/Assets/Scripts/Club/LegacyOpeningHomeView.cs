@@ -174,6 +174,7 @@ namespace ESportsClub.Club
             if (panelTutorial is { } sequence)
                 CancelPanelTutorial(sequence);
             StopCalendar();
+            CloseWorldFinal();
             CloseFpsMapDraft();
             CloseFpsKnifeRound();
             CloseFpsPregame();
@@ -354,6 +355,7 @@ namespace ESportsClub.Club
             if (state.Stage != LegacyOpeningLeague.OpeningStage.Confirmed)
                 throw new InvalidOperationException("Confirm the lineup before displaying the original club home.");
             StopCalendar();
+            CloseWorldFinal();
             CloseMobaReplay();
             CloseMobaResult();
             CloseBusiness();
@@ -397,7 +399,7 @@ namespace ESportsClub.Club
 
         private void Continue()
         {
-            if (returnToRenewalMail || rosterContractMember.HasValue || fpsSpectator != null || fpsResult != null || fpsMapDraft != null || fpsKnife != null || advancing != null || DraftOpen || finance?.IsOpen == true || facility?.IsOpen == true ||
+            if (worldFinal != null || returnToRenewalMail || rosterContractMember.HasValue || fpsSpectator != null || fpsResult != null || fpsMapDraft != null || fpsKnife != null || advancing != null || DraftOpen || finance?.IsOpen == true || facility?.IsOpen == true ||
                 schedule?.IsOpen == true || cupView?.IsOpen == true || scouting?.IsOpen == true ||
                 recruitment?.IsOpen == true || mobaResult?.IsOpen == true || business?.IsOpen == true ||
                 leagueBusiness?.IsOpen == true || publicityView?.IsOpen == true || endorsementView?.IsOpen == true || training?.IsOpen == true || health?.IsOpen == true || staffCenter?.IsOpen == true || ResearchOpen || SocialPanelOpen)
@@ -467,14 +469,25 @@ namespace ESportsClub.Club
                 UpdateUnread();
                 CheckpointChanged?.Invoke(currentDate);
                 CalendarDayAdvanced?.Invoke(previousDay, currentDate);
+                if (league.WonGlobalFinalsOn(currentDate))
+                {
+                    FinishCalendar();
+                    ShowWorldFinal(() => ResumeAfterCalendar(strip.PauseRequested));
+                    yield break;
+                }
                 if (strip.PauseRequested || league.MandatoryClubMailPending || league.NeedsStartingPlayers ||
                     league.GetDuePlayerFixture(currentDate, isFixtureFinished) != null)
                     break;
             }
             FinishCalendar();
+            ResumeAfterCalendar(strip.PauseRequested);
+        }
+
+        private void ResumeAfterCalendar(bool paused)
+        {
             if (league.MandatoryClubMailPending)
                 OpenRequiredMail();
-            else if (strip.PauseRequested && league.UnreadMailCount > 0)
+            else if (paused && league.UnreadMailCount > 0)
                 OpenEmail();
             else
                 TryShowMatchDay(currentDate, isFixtureFinished);

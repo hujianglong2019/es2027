@@ -67,7 +67,7 @@ namespace ESportsClub.Club
         // must never bypass a modal or start a match as a side effect of browsing.
         // A parked MOBA draft is resumed from today's calendar. CanLeaveCareer already
         // blocks the visible draft board, as well as the live runner and FPS intermissions.
-        private bool CanBrowsePages => league != null && CanLeaveCareer && mobaReplay == null &&
+        private bool CanBrowsePages => league != null && worldFinal == null && CanLeaveCareer && mobaReplay == null &&
             !returnToRenewalMail && !rosterContractMember.HasValue && clubPause?.activeInHierarchy != true &&
             managerTutorial?.BlocksInput != true && appearanceDialogue?.IsOpen != true &&
             businessFixture == null && business?.ComparingOffers != true && returnToCampaign == null &&

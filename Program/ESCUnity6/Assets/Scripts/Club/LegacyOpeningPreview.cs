@@ -179,6 +179,8 @@ namespace ESportsClub.Club
 
         private void Update()
         {
+            if (savingProfile)
+                return;
             if (closeRequested)
             {
                 QuitPlayer(0);
@@ -195,7 +197,7 @@ namespace ESportsClub.Club
 
         private void HandleEscape()
         {
-            if (loadingProfile || closeRequested)
+            if (savingProfile || loadingProfile || closeRequested)
                 return;
             if (titleSettings != null && titleSettings.activeInHierarchy)
             {
@@ -463,6 +465,7 @@ namespace ESportsClub.Club
                     returnFromManagerSave = null;
                     resume?.Invoke();
                 });
+            managerSaveDialog.SaveWithProgress = SaveWithProgress;
             returnFromManagerSave = onReturn;
             managerSaveDialog.Show(ReadManagerSlots(), ReadManagerSlots, BrowseCareerDirectory, confirmLoad: true,
                 newSlot: saving ? name => SaveManagerSlot(null, name) : null, suggestedName: DefaultSaveName());
@@ -660,6 +663,8 @@ namespace ESportsClub.Club
             else
                 home.EnableNativeMobaMatchRunner();
             home.leaveBankruptCareer = ReturnToCareerMenu;
+            if (careerLibrary != null)
+                home.SaveWorldTitle = SaveWorldTitle;
             home.Show(league, day);
             RefreshFacilityRooms();
             league.Construction.LevelsChanged += RefreshFacilityRooms;
@@ -671,7 +676,8 @@ namespace ESportsClub.Club
                 autoSaveSchedule = new LegacyAutoSaveSchedule();
                 home.CalendarDayAdvanced += SaveOnCalendarAdvance;
                 home.SavePreparationAs = resume => ShowManagerSaveDialog(true, resume);
-                home.BindOriginalPause(() => TrySaveCheckpoint(home.CurrentDate),
+                home.BindOriginalPause(() => SaveWithProgress(() => TrySaveCheckpoint(home.CurrentDate),
+                    saved => { if (!saved) home.TogglePauseFromKeyboard(); }),
                     () => ShowManagerSaveDialog(true), () => ShowManagerSaveDialog(false),
                     ReturnToCareerMenu, OpenTitleSettings, () => settings.Show(league.Settings));
             }
@@ -683,6 +689,20 @@ namespace ESportsClub.Club
         {
             if (home == null || !home.CanLeaveCareer || !TrySaveRecovery(home.CurrentDate))
                 return;
+            LeaveManagerHome();
+        }
+
+        private void SaveWorldTitle(Action onFailure) =>
+            SaveWithProgress(() => SaveManagerSlot(null, DefaultSaveName()), saved =>
+            {
+                if (saved)
+                    LeaveManagerHome();
+                else
+                    onFailure();
+            });
+
+        private void LeaveManagerHome()
+        {
             ReleaseHome();
             ShowCareerMenu();
             if (useOriginalEntry)

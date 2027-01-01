@@ -103,6 +103,10 @@ namespace ESportsClub.Club
         internal IEnumerable<(int CupId, int Rank, DateTime Delivery)> GetWorldCupAwardsDue(DateTime day) =>
             worldCupCareer?.AwardsDue(day.Date) ?? Enumerable.Empty<(int, int, DateTime)>();
 
+        internal int StartingLeagueLevel => openingConfig.Level;
+
+        internal bool WonGlobalFinalsOn(DateTime day) => worldCupCareer?.WonGlobalFinalsOn(day.Date) == true;
+
         internal WorldCupCareer.Saved[] CaptureWorldCupCareer(DateTime day) => worldCupCareer?.Capture(day.Date);
 
         internal void LoadWorldCupCareer(WorldCupCareer.Saved[] records, DateTime day)
@@ -459,6 +463,12 @@ namespace ESportsClub.Club
 
             internal LeagueTeam GetOpponent(int teamId) =>
                 editions.Values.Select(edition => edition.GetOpponent(teamId)).FirstOrDefault(team => team != null);
+
+            // Only the calendar crossing the award date can open UIFinal. Rebuilding a
+            // past season or collecting an old prize letter must never replay it.
+            internal bool WonGlobalFinalsOn(DateTime day) =>
+                editions.TryGetValue((day.Year, IsFps ? Cup.FpsGlobalFinals : Cup.GlobalFinals), out var edition) &&
+                edition.Delivery == day && edition.FinalRank() == 1;
 
             internal IEnumerable<(int CupId, int Rank, DateTime Delivery)> AwardsDue(DateTime day)
             {

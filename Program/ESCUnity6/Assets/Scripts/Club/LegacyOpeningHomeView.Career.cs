@@ -49,7 +49,7 @@ namespace ESportsClub.Club
             refreshPauseCaptions = LegacyTitleGameSettings.BindCaptions(menu.gameObject);
         }
 
-        internal void BindOriginalPause(Func<bool> save, Action saveAs, Action load,
+        internal void BindOriginalPause(Action save, Action saveAs, Action load,
             Action leave, Action settings, Action mailSettings)
         {
             var entry = System.Array.Find(GetComponentsInChildren<Button>(true), button => button.name == "Btn_Pause");
@@ -81,7 +81,7 @@ namespace ESportsClub.Club
                 void Close() => clubPause.SetActive(false);
                 resumeButton = Original("Resume");
                 resumeButton.onClick.AddListener(Close);
-                Original("Save Game").onClick.AddListener(() => { if (save()) Close(); });
+                Original("Save Game").onClick.AddListener(() => { Close(); save(); });
                 Original("Save Game  As").onClick.AddListener(saveAs.Invoke);
                 Original("Load Game").onClick.AddListener(load.Invoke);
                 tutorialExit = Original("ExitTutrial");

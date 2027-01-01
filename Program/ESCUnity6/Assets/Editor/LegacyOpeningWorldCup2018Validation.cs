@@ -417,20 +417,47 @@ namespace ESportsClub.Editor
             var deliveryDay = finalDate.AddDays(1);
             Require(league.GetWorldCupStatus(GlobalFinals, finalDate).ChampionTeamId == playerId,
                 "Winning the last December BO5 must settle the player's original Global Finals title.");
+            // The accelerated summer schedule bypasses June's 408 letter and cup announcement.
+            LegacyOpeningCupRegistrationValidation.SettleWorldCupCalendarMail(league, finalDate);
+            if (year == 2018)
+                LegacyOpeningCupValidation.ExportSeriesSample(league, finalDate, "MobaWorldTitle");
             var homeType = typeof(LegacyOpeningHomeView);
             homeType.GetMethod("Show", Internal).Invoke(home, new object[] { league, finalDate });
             ((Button)homeType.GetField("continueButton", Internal).GetValue(home)).onClick.Invoke();
+            bool celebrated = false;
             Button reward = null;
             var date = homeType.GetProperty("CurrentDate", Internal);
             double deadline = Time.realtimeSinceStartupAsDouble + 25;
             while (Time.realtimeSinceStartupAsDouble < deadline)
             {
+                var keep = home.transform.parent.Find("World Champions/Keep Managing");
+                if (keep != null && keep.gameObject.activeInHierarchy)
+                {
+                    Require(!celebrated && (DateTime)date.GetValue(home) == deliveryDay &&
+                        home.transform.parent.Find("World Champions/CG").GetComponent<Image>().sprite != null,
+                        "Celebrate the world title once, on its delivery date, before claiming the prize.");
+                    celebrated = true;
+                    keep.GetComponent<Button>().onClick.Invoke();
+                }
                 reward = home.GetComponentsInChildren<Button>().SingleOrDefault(button => button.name == "Confirm Cup Reward");
                 if ((DateTime)date.GetValue(home) == deliveryDay && reward != null)
                     break;
+                if (celebrated)
+                {
+                    var other = home.GetComponentsInChildren<Button>().FirstOrDefault(b =>
+                        (b.name == "Confirm Cup Notice" || b.name == "Decline Champion Award") && b.IsInteractable());
+                    if (other != null)
+                    {
+                        other.onClick.Invoke();
+                        homeType.GetMethod("OpenRequiredMail", Internal).Invoke(home, null);
+                    }
+                }
                 yield return null;
             }
-            Require(reward != null && reward.IsInteractable(), "The original December delivery date must open the Global Finals prize.");
+            Require(celebrated && reward != null && reward.IsInteractable(),
+                $"December prize missing after title={celebrated}, day={date.GetValue(home)}, mail=" +
+                string.Join(",", home.GetComponentsInChildren<Button>().Where(b => b.IsInteractable() &&
+                    (b.name.StartsWith("Confirm ") || b.name.StartsWith("Decline "))).Select(b => b.name)));
             long balance = league.Balance;
             int points = league.CupPoints;
             reward.onClick.Invoke();

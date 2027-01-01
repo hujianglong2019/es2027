@@ -2912,14 +2912,14 @@ namespace ESportsClub.Editor
         {
             var folder = Environment.GetEnvironmentVariable("ES2027_MOBA_SERIES_SAMPLES");
             if (string.IsNullOrEmpty(folder)) return;
-            if (name is not ("MobaCup" or "MobaCupNext" or "MobaSponsorStart" or "MobaSponsorNext" or "MobaBenchNext" or "MobaWorld" or "MobaWorldNext" or "MobaWorldDecider"))
+            if (name is not ("MobaCup" or "MobaCupNext" or "MobaSponsorStart" or "MobaSponsorNext" or "MobaBenchNext" or "MobaWorld" or "MobaWorldNext" or "MobaWorldDecider" or "MobaWorldTitle" or "FpsWorldTitle"))
                 throw new ArgumentException("Unknown desktop series sample.", nameof(name));
             System.IO.Directory.CreateDirectory(folder);
             string path = System.IO.Path.Combine(folder, name + ".json");
             using var file = new System.IO.FileStream(path, System.IO.FileMode.CreateNew, System.IO.FileAccess.Write);
             using var writer = new System.IO.StreamWriter(file, new System.Text.UTF8Encoding(false));
             writer.Write(JsonUtility.ToJson(Invoke(league, "CaptureCheckpoint", day)));
-            Debug.Log($"MOBA desktop sample prepared: {name}.");
+            Debug.Log($"Manager desktop sample prepared: {name}.");
         }
         private static void Require(bool condition, string message)
         {

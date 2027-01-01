@@ -241,6 +241,7 @@ namespace ESportsClub.Club
             name.text = "Draft " + Guid.NewGuid().ToString("N").Substring(0, 6);
             yield return null;
             press("Save Manager Career As");
+            while (savingProfile) yield return null;
             foreach (var step in capture("Saved")) yield return step;
             var saved = save.Load().mobaPreparation;
             press("Close Manager Save Panel");
