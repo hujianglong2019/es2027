@@ -19,6 +19,7 @@ namespace ESportsClub.Club
         private readonly Dropdown filter, sort;
         private readonly Font font;
         private readonly LegacyCareerTalentWindow hint;
+        private readonly LegacyPlayerCareerHeroCatalogView.HeroHint heroHint;
         private Transform hovered;
         private readonly Action closed;
         private readonly List<Transform> rows = new();
@@ -70,6 +71,8 @@ namespace ESportsClub.Club
             sort.onValueChanged.AddListener(_ => Refresh());
             scroll = pool.Find("Heros").GetComponent<ScrollRect>();
             LegacyPlayerCareerHeroCatalogView.EnableScroll(scroll);
+            heroHint = new LegacyPlayerCareerHeroCatalogView.HeroHint((RectTransform)panel, font);
+            scroll.onValueChanged.AddListener(_ => heroHint.Reposition());
             var layout = scroll.content.GetComponent<GridLayoutGroup>();
             layout.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
             FitContent(scroll.content);
@@ -127,8 +130,13 @@ namespace ESportsClub.Club
             });
             foreach (var graphic in item.GetComponentsInChildren<Graphic>(true))
                 graphic.raycastTarget = graphic == button.targetGraphic;
+            // UICareerHeroPool binds ChampionHint on the grid only. Common roles
+            // have no champion, and hovering must leave the learned skills intact.
             if (id > 0)
+            {
+                heroHint.Bind(bg, id);
                 button.gameObject.AddComponent<LegacyCareerHeroPointer>().Bind(() => { }, () => Inspect(id));
+            }
             cards.Add(id, (item, bg));
         }
 

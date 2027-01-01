@@ -85,6 +85,7 @@ namespace ESportsClub.Club
             press("Previous Player Career Coach Scout Member");
             yield return null;
             require(first == Nick().text, "Restore the first opponent.");
+            int selectedHero = int.Parse(Hero().name.Substring("Player Career Coach Scout Hero ".Length));
             press(Hero().name);
             yield return new WaitForSecondsRealtime(.6f);
             foreach (var step in capture("AwayPool")) yield return step;
@@ -101,12 +102,33 @@ namespace ESportsClub.Club
                 "Hovering a learned skill shows its description.");
             activeSkill.OnPointerExit(pointer);
             require(!hint.gameObject.activeSelf, "Clear the hover detail when leaving the skill.");
+            const string memberCard = "Choose Career Member Hero ";
+            int adjacent = selectedHero + 1;
+            var other = button(memberCard + adjacent);
+            var profile = CheckPickerHint(other, adjacent, require);
+            var chosenName = activePool.Find("Detail/Hero/Name").GetComponent<Text>();
+            Complete(profile.Find("Name").GetComponent<Text>(), other.transform.parent.Find("Name").GetComponent<Text>().text);
+            Complete(chosenName, button(memberCard + selectedHero).transform.parent.Find("Name").GetComponent<Text>().text);
+            require(activeSkill.gameObject.activeInHierarchy && !hint.gameObject.activeSelf &&
+                ExecuteEvents.GetEventHandler<IScrollHandler>(other.gameObject) == activePool.Find("Pool/Heros").gameObject,
+                "Compare another hero without replacing the selected skills or blocking the hero grid.");
+            foreach (var step in capture("HeroHint")) yield return step;
             press("Inspect Career Member Hero");
             foreach (var step in capture("Inspect")) yield return step;
+            require(!profile.gameObject.activeSelf, "Close the pool preview when entering the catalog.");
             press("Next Career Catalog Hero");
             foreach (var step in capture("NextHero")) yield return step;
             press("Back from Career Hero Catalog");
             yield return new WaitForSecondsRealtime(.6f);
+            require(CheckPickerHint(other, adjacent, require) == profile, "Reuse the hero preview after leaving the catalog.");
+            ClickStandalone(other, PointerEventData.InputButton.Right);
+            yield return null;
+            require(!profile.gameObject.activeSelf && button("Back from Career Hero Catalog") != null,
+                "Right-click the previewed hero through the nonblocking hint.");
+            press("Back from Career Hero Catalog");
+            yield return new WaitForSecondsRealtime(.6f);
+            Complete(chosenName, other.transform.parent.Find("Name").GetComponent<Text>().text);
+            CheckPickerHint(other, adjacent, require);
             IEnumerable Pick(string name, int value)
             {
                 var menu = activePool.Find("Pool/" + name).GetComponent<Dropdown>();
@@ -118,6 +140,7 @@ namespace ESportsClub.Club
                 require(menu.value == value, "Change the visible " + name + " option.");
             }
             foreach (var step in Pick("Sort", 1)) yield return step;
+            require(!profile.gameObject.activeSelf, "Do not leave a preview pinned to a hero after sorting.");
             foreach (var step in Pick("Filter", 1)) yield return step;
             require(button("Choose Career Member Hero -1") != null, "Always retain common roles when filtering by mastery.");
             foreach (var step in Pick("Filter", 0)) yield return step;
@@ -127,7 +150,9 @@ namespace ESportsClub.Club
                 "Keep only the selected common role when filtering.");
             press("Choose Career Member Hero -1");
             foreach (var step in capture("Common")) yield return step;
-            require(button("Inspect Career Member Hero") == null, "A common role has no single-hero detail.");
+            ExecuteEvents.Execute(button(memberCard + "-1").gameObject, pointer, ExecuteEvents.pointerEnterHandler);
+            require(button("Inspect Career Member Hero") == null && !profile.gameObject.activeSelf,
+                "A common role has no single-hero detail or hover preview.");
             press("Close Career Member Heroes");
             yield return null;
             require(Nick().text == first, "Back to the same opponent.");
