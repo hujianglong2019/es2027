@@ -1247,9 +1247,26 @@ namespace ESportsClub.Club
                 tomorrow.LadderScore == score && tomorrow.LadderHistory.Count == settled.LadderHistory.Count &&
                 tomorrow.HeroUnderstanding(1) == mastery && !tomorrow.HasPendingLadder,
                 "End training once, restore stamina and carry the settled result into the next morning.");
+            // The first frame of calendar_day is fully transparent. Wait for its incoming column.
+            var calendar = GameObject.Find("Original Player Career Next Day").transform.Find("Day");
+            var incoming = calendar.Find("Days/DayItem7").GetComponent<CanvasGroup>();
+            float untilMorning = Time.realtimeSinceStartup + 15f;
+            while (incoming.isActiveAndEnabled && incoming.alpha < .95f && Time.realtimeSinceStartup < untilMorning)
+                yield return null;
+            require(calendar.GetComponent<CanvasGroup>().alpha >= .95f && incoming.alpha >= .95f &&
+                calendar.Find("Days/DayItem4/Day").GetComponent<Text>().text == tomorrow.Date.Day.ToString(),
+                "The original calendar must actually display the date that was saved.");
             foreach (var step in capture("Returned")) yield return step;
             require(button("Confirm Player Career Ladder Result") == null && button(finishLadder) == null,
                 "Closing the ladder must dismiss the paid result and the prompt.");
+            while (career.Node.action == "CareerCalendarTransition" && Time.realtimeSinceStartup < untilMorning)
+                yield return null;
+            var morning = Reload();
+            require(career.Node.action != "CareerCalendarTransition" && morning.Node.id == career.Node.id &&
+                morning.Date == tomorrow.Date && morning.LadderScore == score &&
+                morning.LadderHistory.Count == settled.LadderHistory.Count && !morning.HasPendingLadder,
+                "The next morning must open and persist, without replaying the previous ladder result.");
+            foreach (var step in capture("Morning")) yield return step;
         }
 
         // Each isolated route is month * 100 + map scene. Keep the normal five-slot cap
