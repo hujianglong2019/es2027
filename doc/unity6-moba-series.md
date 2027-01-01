@@ -1,5 +1,11 @@
 # MOBA 系列赛、局间换人和手动交锋
 
+## 1 月 1 日　相邻分路标签与阵亡标记
+
+普通 15:22 的 lg41、44、59、101 分别显示分路名压头像、复活时两人挤在一起、阵亡十字覆盖活人以及推塔时标记相叠。见[普通包记录](unity6-jun24-candidate.md)。修复 `45b1b055`，生涯和经理使用同一观战图。泉水按画面所在格分组，根据地图比例、血条和分路标签分开角色。重叠的阵亡标记让开存活英雄，回城复位。移动按当前插值重算，暂停和回放不累计位移。只改显示，不改比赛坐标与赛果。
+
+[Review-01-1558](unity6-moba-map-spacing.sha256)，`930653e7c50900eb`。MobaCup 简英各两种分辨率，Preview-draft 和 MobaBattle 各两组，共 8 段、876 次指针、521 图。实查 DraftMovement、MobaCupLiveMovement、ReplayMovement、ReplaySpawn、ReplayTrade、ReplayFountain 与 FirstBloodReplay。控件边界按头像、分路标签、血条和阵亡十字检查。密集交叉时仍可能有短距离跳动，普通包同局另验。
+
 ## 1 月 1 日　对线消耗与可替换技能
 
 `cdcefc10`。经理与选手地图都按原版 MobaCorePlayer.Consume:1620–1778、MobaCorePlayerRender.Update 和 moba_consume.anim，恢复对线消耗的红圈。使用原 cirle 贴图，透明度一秒内从 1 降至 0 再回到 1。状态跟随攻击者，目标死亡、回城或离开一格范围时清除。沿用比赛时间和旧档数据，暂停、拖动不改伤害或结果。
