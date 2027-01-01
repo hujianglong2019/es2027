@@ -1,5 +1,9 @@
 # 赛季财务、冠军奖与回单返回
 
+## 1 月 1 日　从流水回查原合同和账单
+
+`47b35d27`。资金 → 赛季财务 → 流水，在同一原版财务框架内查看单笔签约、续季、已过期的 903 奖金、工资、房间维护、宣传和产品代言。原季报只作汇总，新增逐笔回单对照相邻原版控件。两种语言两档尺寸的入口、金额及退回证据见[二级页面复核](unity6-ui-secondary-pages.md)和[533 项校验](unity6-finance-original-frame.sha256)。
+
 12 月 30 日，UI20、UI41。接续[原版月账与季报](unity6-monthly-finance.md)、[工资单和已付回单](unity6-dec29-finance.md)、[联赛合同及战队奖金](unity6-sponsor-payments.md)、[公关支出](unity6-campaign-ledger.md)及[代言来信](unity6-endorsement-return.md)。原版 UI 对照涵盖当前财务、季报、邮件列表与财务信。流水分页、逐笔回单和来源标记属于扩展。
 
 ## 验证与修订

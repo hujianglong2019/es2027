@@ -1,5 +1,9 @@
 # 生涯战棋表现与参战资料
 
+## 1 月 1 日　战果参战者的双队卡
+
+从战果看双方十个参战者，点红队末位、蓝队首位核对选框和英雄池。[实机证据和仍待核对的范围](unity6-ui-secondary-pages.md)。
+
 ## 1 月 1 日　血条左侧的普攻技巧
 
 `5e38d088`。对照 EMMobaWarChessHeroHud.Init:38–40、Sim/MobaWarChess.prefab 中的 skill/value，双方恢复 34×34 普攻技巧。换局按当前攻击更新，死亡或撤退时移除，避让范围含图标。图标不拦截棋盘点击，原战斗和回放规则保留。[ChessFX 隔离 Win64](unity6-chess-attack-hud.sha256) 输入 `66ae4fdaf273e7e7`，简英 720p、1080p，4 段、388 次指针、264 图。
