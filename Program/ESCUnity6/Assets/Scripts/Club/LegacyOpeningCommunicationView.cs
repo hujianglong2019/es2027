@@ -28,6 +28,7 @@ namespace ESportsClub.Club
         private readonly Font font;
         private readonly Func<string, string> localize;
         private readonly Action changed, refreshCaptions;
+        private readonly Action<int> openRelations;
         private readonly Transform tabs, tradePage, trainingPage;
         private readonly List<RectTransform> entries = new();
         private readonly HashSet<int> participants = new();
@@ -43,15 +44,19 @@ namespace ESportsClub.Club
         private Text memberTitle;
         private Button closeMember;
         private Action refreshMemberCaptions;
+        private int inspectedMember;
 
         internal bool IsOpen => root.gameObject.activeInHierarchy;
+        internal int? InspectedMember => IsOpen && memberWindow != null && memberWindow.gameObject.activeInHierarchy &&
+            league.AllPlayerMembers.Any(member => member.Id == inspectedMember) ? inspectedMember : null;
 
         internal LegacyOpeningCommunicationView(Transform parent, Font font, Func<string, string> localize,
-            Action changed, Action close)
+            Action changed, Action close, Action<int> openRelations)
         {
             this.font = font;
             this.localize = localize;
             this.changed = changed;
+            this.openRelations = openRelations;
             root = Rect("Club Communication", parent, Vector2.zero, Vector2.one);
             root.gameObject.AddComponent<Image>().color = Color.clear;
             LegacyOpeningHomeView.FitPageBackdrop(root.GetComponent<Image>());
@@ -90,6 +95,24 @@ namespace ESportsClub.Club
         }
 
         internal void Close() => root.gameObject.SetActive(false);
+
+        internal void ReturnFromRelations()
+        {
+            // SelectOffer resets duration, participants and targets. Keep the open invitation and its scroll position.
+            root.SetAsLastSibling();
+            root.gameObject.SetActive(true);
+            var roster = Roster();
+            var member = roster.FirstOrDefault(player => player.Id == inspectedMember);
+            // A player can leave the club through a contract opened from the relationship graph.
+            participants.RemoveWhere(id => !roster.Any(player => player.Id == id) || Blocked(id).Length != 0);
+            foreach (int id in chosenHeroes.Keys.Where(id => !roster.Any(player => player.Id == id)).ToArray())
+                chosenHeroes.Remove(id);
+            Refresh();
+            if (member != null)
+                ShowOfferMember(member);
+            else
+                memberWindow.gameObject.SetActive(false);
+        }
 
         private static Text Caption(Selectable button) => button.GetComponentInChildren<Text>(true);
         private Member[] Roster() => league.AllPlayerMembers.ToArray();
@@ -138,6 +161,7 @@ namespace ESportsClub.Club
             if (memberProfile == null)
             {
                 memberProfile = LegacyOpeningFpsTacticManagerView.CreateProfile(panel, out var window);
+                memberProfile.BindEmotion(openRelations);
                 memberWindow = (RectTransform)window.transform;
                 // UICenterSide is authored relative to the full canvas, not the invitation.
                 memberWindow.anchoredPosition -= panel.anchoredPosition;
@@ -151,6 +175,7 @@ namespace ESportsClub.Club
                 LegacyOpeningPlayerDetail.FitIdentity(memberTitle);
                 refreshMemberCaptions = BindCaptions(window);
             }
+            inspectedMember = member.Id;
             bool trade = tab == Kind.Trade;
             memberWindow.name = trade ? "Trade Member Profile" : "Communication Trainee Profile";
             closeMember.name = trade ? "Close Trade Member" : "Close Communication Trainee";

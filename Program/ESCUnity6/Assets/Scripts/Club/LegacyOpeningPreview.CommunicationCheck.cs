@@ -62,6 +62,35 @@ namespace ESportsClub.Club
         private const string TradeClubName = "Northwestern Wolves Academy";
         private const string TradeNickname = "WWWWWWWWWW12";
 
+        private IEnumerable InspectOfferMood(LegacyOpeningPlayerDetail profile, int memberId, string stage,
+            Action<string> press, Func<string, Button> button, Func<string, IEnumerable> capture, Action<bool, string> require,
+            bool browse = false)
+        {
+            var face = profile.GetComponentInChildren<LegacyOpeningPlayerStatus>().transform.Find("content/emotion")
+                .GetComponent<Button>();
+            int slot = Array.FindIndex(league.AllPlayerMembers.ToArray(), player => player.Id == memberId);
+            bool Focused() => !profile.isActiveAndEnabled && button("Team Relation Member " + slot)
+                .transform.Find("Relation Portrait/select").gameObject.activeInHierarchy;
+            require(slot >= 0 && face != null && face.IsInteractable(), "The club member's mood must open relationships.");
+            ClickStandalone(face);
+            foreach (var step in capture(stage + "Relations")) yield return step;
+            require(Focused(), "Focus the inspected invitation member, including reserves.");
+            if (browse)
+            {
+                ClickStandalone(home.transform.Find("Btn_UILast").GetComponent<Button>());
+                yield return null;
+                require(profile.isActiveAndEnabled && button("Close Team Relations") == null,
+                    "Back must restore the same invitation and side sheet.");
+                ClickStandalone(home.transform.Find("Btn_UINext").GetComponent<Button>());
+                yield return null;
+                require(Focused(), "Forward must reopen relationships on the same participant.");
+            }
+            press("Close Team Relations");
+            foreach (var step in capture(stage + "Return")) yield return step;
+            require(profile.isActiveAndEnabled && face.IsInteractable() && button("Close Team Relations") == null &&
+                button("Accept Communication Offer") != null, "Close only relationships and keep the invitation editable.");
+        }
+
         private IEnumerable InspectTradeMember(Group.Offer offer, int index, bool outgoing, bool keepOpen,
             Action<string> press, Func<string, Button> button, Func<string, IEnumerable> capture, Action<bool, string> require)
         {
@@ -84,6 +113,7 @@ namespace ESportsClub.Club
                 profile.TutorialAbilityTab.IsInteractable() &&
                 !profile.GetComponentsInChildren<Button>().Any(b => b.name == "editBtn"),
                 "The original trade portrait must open the named player's read-only profile.");
+            foreach (var step in InspectOfferMood(profile, member.Id, role, press, button, capture, require)) yield return step;
             ClickStandalone(profile.TutorialAbilityTab);
             foreach (var step in capture(role + "Abilities")) yield return step;
             require(profile.TutorialOverviewTab.IsInteractable(), "Inspect abilities alongside the same trade.");
@@ -518,6 +548,11 @@ namespace ESportsClub.Club
             Pick(last, true);
             foreach (var step in capture("Bench")) yield return step;
             var profile = button(close).transform.parent.GetComponentInChildren<LegacyOpeningPlayerDetail>();
+            foreach (var step in InspectOfferMood(profile, players[last].Id, "Bench", press, button, capture, require, browse: true))
+                yield return step;
+            require(scroll.verticalNormalizedPosition < .01f && Card(last).transform.Find("Bg/Selected").gameObject.activeInHierarchy &&
+                !target.IsInteractable() && icon.sprite == original && button("Accept Communication Offer").IsInteractable(),
+                "Preserve the selected reserve, scroll position and the unselected starter's target across relationships.");
             ClickStandalone(profile.TutorialAbilityTab);
             yield return null;
             require(profile.TutorialOverviewTab.IsInteractable(), "Inspect the reserve's abilities before confirming.");

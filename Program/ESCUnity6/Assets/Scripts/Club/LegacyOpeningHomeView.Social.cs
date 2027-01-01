@@ -7,6 +7,7 @@ namespace ESportsClub.Club
         private LegacyOpeningLeague.LeagueTeam lineupBeforeRelations;
         private int rosterProfileId;
         private LegacyOpeningCommunicationView communication;
+        private bool relationsFromCommunication;
 
         private bool SocialPanelOpen => teamRelations?.IsOpen == true || communication?.IsOpen == true;
 
@@ -38,6 +39,15 @@ namespace ESportsClub.Club
 
         private void CloseTeamRelations()
         {
+            if (relationsFromCommunication)
+            {
+                relationsFromCommunication = false;
+                teamRelations.Close();
+                teamRelationsNav.SetSelected(false);
+                communication.ReturnFromRelations();
+                communicationNav.SetSelected(true);
+                return;
+            }
             CloseSocialPanels();
             contractMarketView?.RefreshAfterConcern();
             if (teamHome?.IsOpen == true)
@@ -69,6 +79,33 @@ namespace ESportsClub.Club
 
         private bool communicationFromMail;
 
+        private void InspectCommunicationMood(int memberId)
+        {
+            if (communication?.InspectedMember != memberId || teamRelations?.IsOpen == true)
+                return;
+            OpenTeamRelationsForPlayer(memberId);
+            if (teamRelations?.IsOpen != true)
+                return;
+            relationsFromCommunication = true;
+            communication.Close();
+            communicationNav.SetSelected(false);
+        }
+
+        private bool BrowseCommunicationRelations(ClubPage destination)
+        {
+            if (destination == ClubPage.Communication && relationsFromCommunication)
+            {
+                CloseTeamRelations();
+                return true;
+            }
+            if (destination == ClubPage.Relations && communication?.InspectedMember is int memberId)
+            {
+                InspectCommunicationMood(memberId);
+                return relationsFromCommunication;
+            }
+            return false;
+        }
+
         private void OpenCommunication() => OpenCommunication(null);
 
         private void OpenCommunication(int? offerId)
@@ -80,7 +117,7 @@ namespace ESportsClub.Club
             PrepareSocialPanel();
             communicationFromMail = fromMail;
             communication ??= new LegacyOpeningCommunicationView(transform, funds.font, draftBoardPrefab.Localize,
-                OnClubMailSettlement, CloseCommunicationPage);
+                OnClubMailSettlement, CloseCommunicationPage, InspectCommunicationMood);
             communication.Show(league, currentDate, offerId);
             communicationNav.SetSelected(true);
         }
@@ -116,6 +153,7 @@ namespace ESportsClub.Club
 
         private void CloseSocialPanels()
         {
+            relationsFromCommunication = false;
             communicationFromMail = false;
             teamRelations?.Close();
             pregame?.InspectRelations(false);

@@ -143,6 +143,12 @@ namespace ESportsClub.Club
             if (!CanBrowsePages || target < -1 || target >= pageHistory.Count ||
                 CurrentHistoryPage != VisiblePage())
                 return;
+            if (target >= 0 && BrowseCommunicationRelations(pageHistory[target]))
+            {
+                historyPosition = target;
+                UpdatePageHistory();
+                return;
+            }
             LeaveHistoryPage(CurrentHistoryPage);
             historyPosition = target;
             ReopenHistoryPage(CurrentHistoryPage);
