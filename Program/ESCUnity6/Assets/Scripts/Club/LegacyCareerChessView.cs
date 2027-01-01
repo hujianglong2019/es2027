@@ -568,6 +568,7 @@ namespace ESportsClub.Club
                 foreach (var gauge in gaugeHits)
                     gauge.Clear();
                 stage.Build(frame, board);
+                BindOverheadAttacks();
                 selection = DefaultSelection();
                 nextAutoAt = Time.unscaledTime + AutoTurnDelay;
                 actionClockElapsed = 0f;
@@ -2868,7 +2869,7 @@ namespace ESportsClub.Club
                 attackLanguage = English;
                 var action = Array.Find(LegacyPlayerCareer.ResearchRules.attacks, entry => entry.id == id);
                 attackName.text = action?.DisplayName ?? Localize("普攻", "Attack");
-                attackIcon.sprite = string.IsNullOrEmpty(action?.icon) ? null : Resources.Load<Sprite>(action.icon);
+                attackIcon.sprite = AttackSprite(action?.icon);
                 attackIcon.gameObject.SetActive(attackIcon.sprite != null);
             }
             bool marked = HasBurstMark(combat);

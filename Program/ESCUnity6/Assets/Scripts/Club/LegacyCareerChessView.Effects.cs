@@ -145,6 +145,45 @@ namespace ESportsClub.Club
             }
         }
 
+        private readonly Image[] overheadAttacks = new Image[10];
+        private const float AttackIconSize = 34f;
+        private static readonly Vector2 SkillOffset = new(-60.6f, 4.8f), SkillValueOffset = new(3.3f, -5.9f);
+
+        private static Sprite AttackSprite(string path) => string.IsNullOrEmpty(path) ? null : Resources.Load<Sprite>(path);
+
+        // HeroHud/Item/skill/value in Sim/MobaWarChess displays _skillAttack on both teams.
+        // Its parent image and border are disabled in the prefab. Only the value is visible.
+        private void BindOverheadAttacks()
+        {
+            var attacks = LegacyPlayerCareer.ResearchRules.attacks;
+            for (int index = 0; index < overheadAttacks.Length; index++)
+            {
+                var combat = index < frame.Pieces.Count ? frame.Pieces[index].Participant.Combat : null;
+                var sprite = combat == null ? null : AttackSprite(System.Array.Find(attacks,
+                    attack => attack.id == combat.AttackSkillId)?.icon);
+                var icon = overheadAttacks[index];
+                if (icon == null)
+                {
+                    if (sprite == null)
+                        continue;
+                    var bar = healthBars[index];
+                    var center = Vector2.one * .5f;
+                    var skill = LegacyOpeningScheduleView.Rect("skill", bar, center, center);
+                    skill.gameObject.layer = bar.gameObject.layer;
+                    skill.sizeDelta = Vector2.one * 28;
+                    skill.anchoredPosition = SkillOffset;
+                    var value = LegacyOpeningScheduleView.Rect("value", skill, center, center);
+                    value.gameObject.layer = bar.gameObject.layer;
+                    value.sizeDelta = Vector2.one * AttackIconSize;
+                    value.anchoredPosition = SkillValueOffset;
+                    icon = overheadAttacks[index] = value.gameObject.AddComponent<Image>();
+                    icon.raycastTarget = false;
+                }
+                icon.sprite = sprite;
+                icon.transform.parent.gameObject.SetActive(sprite != null);
+            }
+        }
+
         private struct HealthPlacement
         {
             internal RectTransform Bar;
@@ -159,6 +198,9 @@ namespace ESportsClub.Club
         private void PositionHealthBars()
         {
             Vector2 size = healthContainer.rect.size;
+            var hp = (RectTransform)healthFill[0].transform.parent;
+            var iconMin = SkillOffset + SkillValueOffset - Vector2.one * (AttackIconSize * .5f);
+            float spacing = hp.anchoredPosition.x + hp.rect.xMax - iconMin.x + 8f;
             int count = 0;
             for (int i = 0; i < frame.Pieces.Count; i++)
             {
@@ -179,12 +221,11 @@ namespace ESportsClub.Club
                     placements[at] = placements[at - 1];
                     at--;
                 }
-                placements[at] = new HealthPlacement { Bar = bar, Origin = point, Point = point, Height = top + 16f };
+                placements[at] = new HealthPlacement { Bar = bar, Origin = point, Point = point, Height = top - iconMin.y + 4f };
             }
 
             // The imported HP background is wider than its Item parent. Spread a crowded row
             // about its original centre, preserving the frame, fill, effect icons and label sizes.
-            float spacing = ((RectTransform)healthFill[0].transform.parent).rect.width + 8f;
             for (int pass = 0; pass < count; pass++)
             {
                 bool changed = false;

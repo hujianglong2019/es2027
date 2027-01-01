@@ -185,6 +185,26 @@ namespace ESportsClub.Club
             void Tap(Vector2Int cell, bool inspect = false) => TapChessCell(view, cell, inspect, require);
             Image GaugeHit(int index) => GameObject.Find($"Career Chess Action Gauge {index}")
                 .transform.Find("attack").GetComponent<Image>();
+            void CheckOverheadAttacks(LegacyCareerChessFrame frame)
+            {
+                for (int i = 0; i < frame.Pieces.Count; i++)
+                {
+                    var piece = frame.Pieces[i];
+                    if (!piece.IsAlive)
+                        continue;
+                    var bar = GameObject.Find("Career Chess Health " + i).transform;
+                    var icon = bar.Find("skill/value")?.GetComponent<Image>();
+                    uint id = piece.Participant.Combat.AttackSkillId;
+                    var attack = LegacyPlayerCareer.ResearchRules.attacks.Single(item => item.id == id);
+                    require(icon != null && icon.isActiveAndEnabled && !icon.raycastTarget && icon.sprite != null &&
+                        icon.sprite == Resources.Load<Sprite>(attack.icon) && icon.rectTransform.rect.size == Vector2.one * 34,
+                        $"Expected the non-blocking attack icon {id} on chess participant {i}.");
+                    var skill = RectTransformUtility.CalculateRelativeRectTransformBounds(bar, icon.transform);
+                    var hp = RectTransformUtility.CalculateRelativeRectTransformBounds(bar, bar.Find("HP"));
+                    require(skill.center.x < hp.min.x && Mathf.Abs(skill.center.y - hp.center.y) < 1,
+                        $"The attack icon must sit on the left edge of health bar {i}.");
+                }
+            }
 
             var board = new LegacyCareerChessBoard(new Random(1729), Gank(true));
             IEnumerable AwaitActorCard()
@@ -217,6 +237,7 @@ namespace ESportsClub.Club
                 .Where(t => t.name.StartsWith("Career Chess Health Value", StringComparison.Ordinal)).ToArray();
             require(health.Length == 5 && health.All(t => t.cachedTextGenerator.vertexCount > 0 &&
                 t.cachedTextGenerator.lineCount == 1), "Five visible health counters in the first encounter.");
+            CheckOverheadAttacks(board.Capture());
             var effects = GameObject.Find("Original Chess Effects");
             var sound = effects.GetComponent<AudioSource>();
             bool Has(string name) => effects.GetComponentsInChildren<ParticleSystem>()
@@ -398,7 +419,9 @@ namespace ESportsClub.Club
                     var bar = number.transform.parent;
                     var border = RectTransformUtility.CalculateRelativeRectTransformBounds(bar.parent, bar.Find("HP/kuang"));
                     var label = RectTransformUtility.CalculateRelativeRectTransformBounds(bar.parent, number.transform);
-                    areas[i] = Rect.MinMaxRect(border.min.x, border.min.y, border.max.x, label.max.y);
+                    var icon = RectTransformUtility.CalculateRelativeRectTransformBounds(bar.parent, bar.Find("skill/value"));
+                    areas[i] = Rect.MinMaxRect(Mathf.Min(icon.min.x, border.min.x), Mathf.Min(icon.min.y, border.min.y),
+                        border.max.x, Mathf.Max(label.max.y, icon.max.y));
                     require(number.isActiveAndEnabled && number.cachedTextGenerator.vertexCount > 0 &&
                         label.center.y > border.max.y && areas[i].width > 0, "Hidden health or invalid frame: " + number.name);
                     for (int j = 0; j < i; j++)
@@ -530,6 +553,8 @@ namespace ESportsClub.Club
                 var a = RectTransformUtility.CalculateRelativeRectTransformBounds(bar, healthValue);
                 var b = RectTransformUtility.CalculateRelativeRectTransformBounds(bar, strip);
                 require(a.min.y >= b.max.y, "Health text overlaps battle icons.");
+                var skill = RectTransformUtility.CalculateRelativeRectTransformBounds(bar, bar.Find("skill/value"));
+                require(skill.max.x <= b.min.x, "The attack icon overlaps the status strip.");
             }
             require(view.ChargingTalent, "The cast must not land halfway through the charge.");
             foreach (var item in WaitForScreen(snapshot("ChessTalent"))) yield return item;
@@ -1338,6 +1363,7 @@ namespace ESportsClub.Club
             EnterTowerRange(1);
             Show(board);
             var lastBar = GameObject.Find("Career Chess Health 1");
+            var lastSkill = lastBar.transform.Find("skill/value").GetComponent<Image>();
             var lastOverlay = GaugeHit(1);
             var lastBadge = lastOverlay.transform.parent.GetComponent<CanvasGroup>();
             while (board.LastAttack == null) yield return null;
@@ -1348,12 +1374,12 @@ namespace ESportsClub.Club
             string lethal = snapshot("ChessTowerLastShot");
             while (Has("BulletBlue"))
             {
-                require(lastBar.activeInHierarchy && !Sheet() && !Has("Hit") && !Has("Die_Red") &&
+                require(lastBar.activeInHierarchy && lastSkill.isActiveAndEnabled && !Sheet() && !Has("Hit") && !Has("Die_Red") &&
                     towerCaption.text.Length == 0 && !Floating(),
                     "The defeated unit or outcome revealed a future tower hit.");
                 yield return null;
             }
-            require(!lastBar.activeInHierarchy && Has("Hit") && Has("Die_Red") && !Sheet() &&
+            require(!lastBar.activeInHierarchy && !lastSkill.isActiveAndEnabled && Has("Hit") && Has("Die_Red") && !Sheet() &&
                 lastOverlay.gameObject.activeInHierarchy && lastBadge.alpha == 1 &&
                 view.TryBack() && returns == 1, "The tower kill must play before returning or showing results.");
             double impactAt = Time.unscaledTimeAsDouble;
@@ -1415,6 +1441,7 @@ namespace ESportsClub.Club
                 var row = button("Player Career Chess Attack");
                 Canvas.ForceUpdateCanvases();
                 var commandFrame = board.Capture();
+                CheckOverheadAttacks(commandFrame);
                 CheckChessAttack(row.transform, commandFrame.ActivePiece.Participant.Combat, require);
                 require(commandFrame.ActivePiece.Participant.Combat.AttackSkillId == (mode == "Normal" ? 901u : 101u) &&
                     board.InspectAttack(commandFrame.ActiveIndex).Power > 0, "Compare the same physical attacker at nonzero power.");
