@@ -2761,3 +2761,11 @@ Player Register 改为 Player Registration，增加与同屏其他未开放服�
 ## L224　战棋视角和缩放提示（2027 年 1 月 2 日）
 
 区分右键点击、拖动与滚轮。悬停视角按钮时同时提示拉近跟随行动者，以及旋转 90° 和查看全盘会重置缩放。简中按分句换行，英文分开写两种操作和共同结果，避免小窗孤字。[战棋实测](unity6-chess-feedback.md)包含简英双尺寸。
+
+## L225　研发替换时的容量说明（2027 年 1 月 2 日）
+
+[腾出容量](unity6-fps-research-native.md)分别显示已选项数、领取后用量、还需腾出的点数或剩余容量。英文用 Selected、Usage after claim、Free after claim。选中一项技巧可释放多点，分别计数。
+
+## L226　没有商品时的商店标题（2027 年 1 月 2 日）
+
+卖出页用“没有可出售的食品。”和 No food to sell.，计划商人用“本月计划已全部解锁。”和 All plans unlocked this month.，普通店铺用“本店商品已售罄。”和 Sold out.。不再询问要买卖什么。见[商店验收](unity6-city-shops.md)。

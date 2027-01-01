@@ -1,5 +1,11 @@
 # 美食街与购物广场
 
+## 1 月 2 日　空货架和售罄
+
+`c199aa31` 对照原 UICareerStorePanel.Show 与 _showPanel 绑定。没有食品可卖、商品售罄、当月计划全部解锁用不同标题，收起整块商品详情和加减键。保留买卖切换和背包，关掉背包回原页，有商品时恢复数量和操作。
+
+[合批证据](unity6-research-rank-store-stock.sha256)输入 2002033b7e94fc13。PlanStore 简中 720p、PlanJuneStore 英文 1080p 核售罄和背包返回。PlanAprilFans 英文 720p、PlanFans 简中 1080p 核仍有库存，Restaurant 简中 720p 和英文 1080p 复查买卖。连同四组 MOBA 研发共 10 段、422 次指针、188 图。
+
 ## 1 月 1 日　餐馆选购和出售数量
 
 `32edddfa` 对照 UICareerStoreItem 的 _currentCount 和 UICareerStorePanel.SelectIndex / ShowGood。原版按商品行保留数量，余额或存货不足时退回 1。修复重选商品就丢失数量。现在同一次进店分别保存买价和卖价对应的数量，交易结束清掉该项。进背包使用食品时仍只交付一份，回到上一单重新检查剩余库存。没有改存档结构。
