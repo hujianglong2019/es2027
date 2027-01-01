@@ -102,13 +102,6 @@ namespace ESportsClub.Club
             Tint(root, MarketShade);
             panel = MarketProfile.ComparisonShell("Contract Market Panel", root, root, font);
             panel.sizeDelta = new Vector2(1095, 795);
-            void Return()
-            {
-                if (!panel.gameObject.activeInHierarchy)
-                    return;
-                Close();
-                returned();
-            }
             LegacyOpeningCareerMenu.Bind(panel, "Btn_Close", "Dismiss Contract Market", Return);
             marketTabs = (RectTransform)panel.Find("TabsBg");
             void SwitchTab(bool tasks)
@@ -175,7 +168,7 @@ namespace ESportsClub.Club
             startPurchase = Button("Choose Purchased Slot", body, "", ChoosePurchasedSlot, 0.44f, 0.415f, 0.975f, 0.50f);
             costs = Label("Contract Costs", body, "", 17, 0.44f, 0.265f, 0.975f, 0.39f);
             feedback = Label("Contract Status", body, "", 17, 0.44f, 0.055f, 0.975f, 0.18f);
-            offer = Button("Submit Renewal Offer", body, "续约谈判", OpenRenewalContract, 0.44f, 0.18f, 0.68f, 0.255f);
+            offer = Button("Submit Renewal Offer", body, "续约谈判", () => BeginRenewal(false), 0.44f, 0.18f, 0.68f, 0.255f);
             reviewPurchase = Button("Review Transfer Terms", body, "", OpenTransferReview, .44f, .18f, .68f, .255f);
             confirm = Button("Confirm Contract Transaction", body, "确认", Confirm, 0.705f, 0.18f, 0.975f, 0.255f);
 
@@ -314,7 +307,7 @@ namespace ESportsClub.Club
             filterStatus.gameObject.SetActive(!renew);
             directListing = false;
             ResetTermination();
-            outsideMarket = false;
+            outsideMarket = fromRenewalMail = false;
             backLabel.text = squadRequester == null ? Localize("返回市场", "Back to market") : Localize("自由市场", "Free agents");
             saleReview?.gameObject.SetActive(false);
             panel.gameObject.SetActive(true);
@@ -390,7 +383,7 @@ namespace ESportsClub.Club
 
         internal void ShowMailReturn()
         {
-            outsideMarket = true;
+            outsideMarket = fromRenewalMail = true;
             backLabel.text = Localize("返回邮箱", "Back to mail");
         }
 
@@ -427,6 +420,14 @@ namespace ESportsClub.Club
             outsideMarket = true;
             marketTabs.gameObject.SetActive(false);
             backLabel.text = Localize("返回资料", "Back to profile");
+        }
+
+        private void Return()
+        {
+            if (!panel.gameObject.activeInHierarchy)
+                return;
+            Close();
+            returned();
         }
 
         internal void Close()
@@ -1344,7 +1345,8 @@ namespace ESportsClub.Club
             starter = player != null && league.PlayerTeam.Members.Contains(player);
             accepted = false;
             Array.Clear(choice, 0, choice.Length);
-            if (renewing && player != null && league.ContractMarket.LastRefusal(player, date) is { } previousOffer)
+            if (renewing && player != null && (league.ContractMarket.PausedRenewal(player, date)?.Offer ??
+                league.ContractMarket.LastRefusal(player, date)) is { } previousOffer)
             {
                 starter = previousOffer.Starter;
                 for (int i = 0; i < choice.Length; i++)

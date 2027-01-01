@@ -150,13 +150,11 @@ namespace ESportsClub.Club
             ClickStandalone(renewal);
             foreach (var step in Capture("RelationRenewal")) yield return step;
             if (button("Cancel Player Contract") != null)
-            {
                 press("Cancel Player Contract");
-                yield return null;
-            }
-            press("Close Contract Market");
+            else press("Close Contract Market");
             foreach (var step in Capture("RelationReturn")) yield return step;
-            require(SideFor(0) && league.Balance == balance && priorContract.Equals(league.ContractAt(players[0], day)),
+            require(button("Close Contract Market") == null && SideFor(0) && league.Balance == balance &&
+                priorContract.Equals(league.ContractAt(players[0], day)),
                 "Returning to the relationship graph must not commit changes to the player's contract.");
             press("Close Relation Sidebar");
             foreach (var step in Capture("RelationClosed")) yield return step;

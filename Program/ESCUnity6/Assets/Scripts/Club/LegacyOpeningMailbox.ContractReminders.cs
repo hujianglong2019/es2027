@@ -101,6 +101,12 @@ namespace ESportsClub.Club
             else if (league.ContractMarket.PendingContract(player, currentDate) is { } next)
                 reminderDetails.text = Localize($"已续约，新合同至 {FormatDate(next.EndDate)}。",
                     $"Renewed through {FormatDate(next.EndDate)}.");
+            else if (currentDate.Date <= current.EndDate && league.ContractMarket.RenewalPausedUntil(player, currentDate) is { } resume)
+            {
+                caption.text = Localize("查看报价", "View offer");
+                reminderDetails.text = Localize($"已取消付款，未扣费。{FormatDate(resume)} 前暂停续约。",
+                    $"No payment made. Renewal talks paused until {FormatDate(resume)}.");
+            }
             else
             {
                 caption.text = Localize("续签合同", "Renew contract");

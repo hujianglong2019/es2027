@@ -676,13 +676,11 @@ namespace ESportsClub.Club
             foreach (var step in capture("Terms")) yield return step;
             require(testListing || button("Cancel Player Contract") != null, "Open renewal terms inside the actual window.");
             if (button("Cancel Player Contract") != null)
-            {
                 press("Cancel Player Contract");
-                yield return null;
-            }
-            press("Close Contract Market");
+            else press("Close Contract Market");
             yield return null;
-            require(league.ContractAt(player, day).EndDate == contract.EndDate, "Inspection preserves the contract.");
+            require(button("Close Contract Market") == null && league.ContractAt(player, day).EndDate == contract.EndDate,
+                "Inspection returns to the endorser without changing the contract.");
             foreach (var step in Reveal("ContractReturn")) yield return step;
             if (!testListing) yield break;
             require(ActionFor("btnSell").IsInteractable() && league.ActiveListing(player.Id) == null,

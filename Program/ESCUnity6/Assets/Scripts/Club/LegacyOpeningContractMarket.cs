@@ -704,10 +704,11 @@ namespace ESportsClub.Club
                 entry.dayTicks >= reset.Ticks && entry.dayTicks <= day.Date.Ticks);
         }
 
+        private static Choice RecordedOffer(Record row) => new(row.wage, row.length, row.penalty, row.signingFee,
+            row.matchBonus, row.starter, row.seasonBonus);
+
         private IEnumerable<Choice> RefusedTerms(Member member, DateTime day) =>
-            RenewalRefusals(member, day)
-                .Select(row => new Choice(row.wage, row.length, row.penalty, row.signingFee, row.matchBonus,
-                    row.starter, row.seasonBonus));
+            RenewalRefusals(member, day).Select(RecordedOffer);
 
         internal Choice? LastRefusal(Member member, DateTime day) =>
             RefusedTerms(member, day).Select(terms => (Choice?)terms).LastOrDefault();
@@ -729,15 +730,18 @@ namespace ESportsClub.Club
 
         internal string RenewalBlock(Member member, DateTime day) => RenewalBlock(member, day, restoring: false);
 
-        internal DateTime? RenewalPausedUntil(Member member, DateTime day)
+        internal DateTime? RenewalPausedUntil(Member member, DateTime day) => PausedRenewal(member, day)?.Resume;
+
+        internal (Choice Offer, DateTime OfferedOn, DateTime Resume)? PausedRenewal(Member member, DateTime day)
         {
             // EMTeamMemberContract.ContinueContract decrements CanceledNegotiation once per
             // calendar day, independently of the transfer window and refusal patience.
             var last = records.LastOrDefault(entry => entry.operation == Operation.CancelRenewal &&
                 entry.memberId == member.Id && entry.dayTicks <= day.Date.Ticks);
             if (last.operation != Operation.CancelRenewal) return null;
-            var resume = new DateTime(last.dayTicks).AddDays(CancelledRenewalDays);
-            return day.Date < resume ? resume : null;
+            var offeredOn = new DateTime(last.dayTicks);
+            var resume = offeredOn.AddDays(CancelledRenewalDays);
+            return day.Date < resume ? (RecordedOffer(last), offeredOn, resume) : null;
         }
 
         private string RenewalBlock(Member member, DateTime day, bool restoring)
@@ -1093,8 +1097,7 @@ namespace ESportsClub.Club
                 else
                 {
                     var player = league.AllPlayerMembers.FirstOrDefault(member => member.Id == entry.memberId);
-                    var choice = new Choice(entry.wage, entry.length, entry.penalty, entry.signingFee, entry.matchBonus,
-                        entry.starter, entry.seasonBonus);
+                    var choice = RecordedOffer(entry);
                     applied = !entry.useDailyTransferCost && player != null && (entry.operation switch
                     {
                         Operation.Renew => TryRenew(player, changed, choice, entry.starter, restoring: true, entry.renewalAbilities, receiptName),

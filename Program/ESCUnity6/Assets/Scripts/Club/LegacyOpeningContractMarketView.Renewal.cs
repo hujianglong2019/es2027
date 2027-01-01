@@ -10,27 +10,66 @@ namespace ESportsClub.Club
     internal sealed partial class LegacyOpeningContractMarketView
     {
         private LegacyOpeningPlayerContractSheet renewalSheet;
+        private CanvasGroup renewalControls;
+        private bool fromRenewalMail, returnFromRenewal;
         private Member renewalPlayer;
         private Text renewalSchedule;
         private GameObject renewalExpense, renewalCancelled;
         private Action<bool> renewalDecision;
 
-        internal void OpenRenewalContract()
+        internal void OpenRenewalContract() => BeginRenewal(outsideMarket);
+
+        private void BeginRenewal(bool direct)
         {
-            if (renewalSheet != null || !renewing || member == null || !offer.isActiveAndEnabled || !offer.IsInteractable() ||
-                viewingCurrent || lineupOnly || league.ContractMarket.RenewalBlock(member, date).Length != 0)
+            if (renewalSheet != null || !renewing || member == null || !offer.isActiveAndEnabled ||
+                viewingCurrent || lineupOnly || renewalDecision != null)
                 return;
+            var market = league.ContractMarket;
+            bool paused = direct && market.PausedRenewal(member, date).HasValue &&
+                date <= league.ContractAt(member, date).EndDate && !market.PendingContract(member, date).HasValue;
+            if (!paused && (!offer.IsInteractable() || market.RenewalBlock(member, date).Length != 0))
+                return;
+            CreateRenewalSheet(direct);
+        }
+
+        private void CreateRenewalSheet(bool direct)
+        {
             var current = league.ContractAt(member, date);
             renewalPlayer = member;
+            returnFromRenewal = direct;
             string value = Localize("身价 ", "Value ") + Money(league.ContractMarket.SquadPlayerValue(member));
             string until = Money(league.SalaryOn(member, date)) + Localize(" / 月\n到期 ", " / month\nExpires ") +
                 FormatDate(current.EndDate);
             renewalSheet = new LegacyOpeningPlayerContractSheet(root, font, league, date, null, member,
-                CurrentChoice(), value, until, EditRenewalTerm, SendRenewalTerms, SignRenewalTerms, CloseRenewalContract);
+                CurrentChoice(), value, until, EditRenewalTerm, SendRenewalTerms, SignRenewalTerms, DismissRenewal);
+            renewalControls = renewalSheet.Root.gameObject.AddComponent<CanvasGroup>();
+            // The reminder also links to squad planning and budget tools. They stay optional.
+            if (direct && fromRenewalMail && !league.ContractMarket.RenewalPausedUntil(member, date).HasValue)
+            {
+                var center = renewalSheet.Root.Find("Contract Center");
+                var manage = (RectTransform)UnityEngine.Object.Instantiate(renewalSheet.Form.Find("Cancel Player Contract"), center, false);
+                manage.anchorMin = manage.anchorMax = Vector2.one;
+                manage.pivot = new Vector2(1, .5f);
+                manage.anchoredPosition = new Vector2(-102, -33);
+                manage.sizeDelta = new Vector2(195, 30);
+                ContractText(manage, "Text", Localize("续约管理", "Manage renewals"));
+                LegacyOpeningCareerMenu.Bind(center, manage.name, "Open Renewal Management", () =>
+                {
+                    if (manage.gameObject.activeInHierarchy && renewalControls.interactable)
+                        CloseRenewalContract();
+                });
+            }
             BindRenewalSide(current);
             offerControls.alpha = 0;
             offerControls.interactable = offerControls.blocksRaycasts = false;
             RefreshRenewalSheet();
+        }
+
+        private void DismissRenewal()
+        {
+            if (renewalSheet == null || !renewalControls.interactable) return;
+            if (returnFromRenewal) Return();
+            else CloseRenewalContract();
         }
 
         private void BindRenewalSide(LegacyOpeningContracts.Terms current)
@@ -60,6 +99,7 @@ namespace ESportsClub.Club
         private void EditRenewalTerm(int clause, int value)
         {
             if (renewalSheet == null || member != renewalPlayer || accepted || ConcernBlocksOffer ||
+                league.ContractMarket.RenewalPausedUntil(member, date).HasValue ||
                 league.ContractMarket.PatienceRemaining(member, date) == 0)
                 return;
             if (clause == 0)
@@ -75,8 +115,29 @@ namespace ESportsClub.Club
         {
             if (renewalSheet == null || member != renewalPlayer)
                 return;
-            var quote = league.ContractMarket.QuoteRenewal(member, date, CurrentChoice(), starter);
+            var market = league.ContractMarket;
+            var quote = market.QuoteRenewal(member, date, CurrentChoice(), starter);
             string duration = FormatDate(quote.Terms.StartDate) + " – " + FormatDate(quote.Terms.EndDate);
+            if (market.PausedRenewal(member, date) is { } paused)
+            {
+                renewalSheet.Root.Find("Contract Center/Open Renewal Management")?.gameObject.SetActive(false);
+                // Cancelled records preserve option indices. Training and publicity can change later prices.
+                bool later = paused.OfferedOn < date;
+                string heading = later ? Localize("原条款 · 按今日估算", "Previous terms at today's rates") :
+                    Localize("未签约", "Unsigned offer");
+                renewalSchedule.text = heading + "\n" + duration + "\n" + Localize(
+                    $"未扣费 · 余额 {Money(league.Balance)}", $"No charge · Balance {Money(league.Balance)}");
+                if (later)
+                {
+                    ContractText(renewalSheet.Form, "Fee/Text", Localize("预估签字费", "Est. signing fee"));
+                    ContractText(renewalSheet.Form, "Fee/Text (2)", Localize("预估总计", "Est. total"));
+                }
+                string next = FormatDate(paused.Resume);
+                renewalSheet.Refresh(CurrentChoice(), false, false, Localize($"已取消付款，未扣费。{next} 前暂停续约。",
+                    $"Payment cancelled. No charge. Talks paused until {next}."),
+                    Localize("续约暂停", "On hold"), false, paymentCancelled: true);
+                return;
+            }
             renewalSchedule.text = Localize(
                 $"拟签合同\n{duration}\n签约即付 {Money(quote.SigningFee)} · 余额 {Money(league.Balance)}\n约定定位不会自动调整阵容。",
                 $"Proposed contract\n{duration}\nDue now {Money(quote.SigningFee)} · Balance {Money(league.Balance)}\nThe promised role does not change the lineup.");
@@ -102,8 +163,8 @@ namespace ESportsClub.Club
 
         private void SignRenewalTerms()
         {
-            if (renewalSheet == null || !accepted || member != renewalPlayer || !confirm.interactable) return;
-            CloseRenewalContract();
+            if (renewalSheet == null || !renewalControls.interactable || !accepted ||
+                member != renewalPlayer || !confirm.interactable) return;
             Confirm();
         }
 
@@ -155,6 +216,7 @@ namespace ESportsClub.Club
                 quote.Equals(market.QuoteRenewal(player, date, terms, terms.Starter));
             void Invalid()
             {
+                CloseRenewalContract();
                 accepted = false;
                 feedback.text = Localize("续约未完成，请重新报价。未扣费。", "Renewal failed. No charge. Submit a new offer.");
                 Refresh();
@@ -164,6 +226,9 @@ namespace ESportsClub.Club
                 Invalid();
                 return;
             }
+            // Reopen the accepted terms if payment was requested from the management list.
+            if (renewalSheet == null) CreateRenewalSheet(false);
+            renewalSheet.Form.Find("ResultPanel").gameObject.SetActive(false);
             if (renewalExpense == null) CreateRenewalExpense();
             var pane = renewalExpense.transform.Find("Panel");
             var list = pane.Find("detailMultiple/Scroll View").GetComponent<ScrollRect>();
@@ -197,10 +262,15 @@ namespace ESportsClub.Club
                     string fee = Money(quote.SigningFee);
                     feedback.text = Localize($"续约成功，已付签字费 {fee}。当前阵容不变。", $"Renewed. Signing fee paid: {fee}. Lineup unchanged.");
                 }
-                else ShowCancelledRenewal();
+                else
+                {
+                    RefreshRenewalSheet();
+                    ShowCancelledRenewal();
+                }
                 changed();
+                if (pay) DismissRenewal();
             };
-            offerControls.interactable = false;
+            renewalControls.interactable = renewalControls.blocksRaycasts = false;
             LegacyOpeningExpenseDialog.Show(pane);
         }
 
@@ -214,14 +284,17 @@ namespace ESportsClub.Club
                 shade.color = new Color(0, 0, 0, .6f);
                 var panel = renewalCancelled.transform.Find("Animation");
                 panel.Find("btn/btnCancel").gameObject.SetActive(false);
-                var ok = LegacyOpeningCareerMenu.Bind(panel, "btn/btnConfirm", "Acknowledge Cancelled Renewal", CloseRenewalPayment);
+                var ok = LegacyOpeningCareerMenu.Bind(panel, "btn/btnConfirm", "Acknowledge Cancelled Renewal", () =>
+                {
+                    if (renewalCancelled.activeInHierarchy) CloseRenewalPayment();
+                });
                 ((RectTransform)ok.transform).anchoredPosition = Vector2.zero;
             }
             var box = renewalCancelled.transform.Find("Animation");
             ContractText(box, "title", Localize("续约未完成", "Renewal cancelled"));
             ContractText(box, "content", feedback.text);
             ContractText(box, "btn/Acknowledge Cancelled Renewal/Text", Localize("知道了", "OK"));
-            offerControls.interactable = false;
+            renewalControls.interactable = renewalControls.blocksRaycasts = false;
             renewalCancelled.transform.SetAsLastSibling();
             renewalCancelled.SetActive(true);
         }
@@ -232,7 +305,7 @@ namespace ESportsClub.Club
             renewalDecision = null;
             renewalExpense?.SetActive(false);
             renewalCancelled?.SetActive(false);
-            offerControls.interactable = true;
+            renewalControls.interactable = renewalControls.blocksRaycasts = true;
         }
 
         private void CloseRenewalContract()
@@ -241,6 +314,8 @@ namespace ESportsClub.Club
             if (renewalSheet == null) return;
             renewalSheet.Close();
             renewalSheet = null;
+            renewalControls = null;
+            returnFromRenewal = false;
             renewalPlayer = null;
             renewalSchedule = null;
             offerControls.alpha = 1;

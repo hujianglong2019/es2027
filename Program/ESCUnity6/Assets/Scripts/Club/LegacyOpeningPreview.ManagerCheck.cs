@@ -207,6 +207,18 @@ namespace ESportsClub.Club
             int attempts = market.PatienceRemaining(reserve, day);
             var previous = league.ContractAt(reserve, day);
             bool fromRelations = phase is "MobaRelationRenew" or "FpsRelationRenew";
+            IEnumerable OpenFromRelations()
+            {
+                var side = GameObject.Find("Relation Sidebar");
+                require(side != null && side.transform.Find("Title/Relation Member Name").GetComponent<Text>().text ==
+                    LegacyOpeningCommunicationView.MemberName(reserve), "Renewal must preserve the same profile.");
+                var action = side.GetComponentsInChildren<Button>().Single(b =>
+                    b.name == "btnRenewal" && b.transform.parent.name == "contractSelf");
+                ScrollTo((RectTransform)action.transform);
+                yield return null;
+                ClickStandalone(action);
+            }
+            Text ReminderMessage() => button("ButtonRenewal").transform.parent.parent.parent.Find("msg").GetComponent<Text>();
             if (fromRelations)
             {
                 ClickStandalone(home.GetComponentsInChildren<LegacyOpeningHomeNav>().Single(n =>
@@ -215,15 +227,7 @@ namespace ESportsClub.Club
                 int index = league.AllPlayerMembers.Select(member => member.Id).ToList().IndexOf(reserve.Id);
                 press("Team Relation Member " + index);
                 foreach (var step in capture("Reserve")) yield return step;
-                var side = GameObject.Find("Relation Sidebar");
-                var action = side.GetComponentsInChildren<Button>().Single(b =>
-                    b.name == "btnRenewal" && b.transform.parent.name == "contractSelf");
-                ScrollTo((RectTransform)action.transform);
-                yield return null;
-                ClickStandalone(action);
-                yield return null;
-                if (button("Submit Renewal Offer") != null && button("Cancel Player Contract") == null)
-                    press("Submit Renewal Offer");
+                foreach (var step in OpenFromRelations()) yield return step;
             }
             else if (phase == "PlayerRenew")
             {
@@ -255,6 +259,17 @@ namespace ESportsClub.Club
                 press("Submit Renewal Offer");
             }
             foreach (var step in capture("Opened")) yield return step;
+            if (phase == "PlayerRenew")
+            {
+                press("Open Renewal Management");
+                yield return null;
+                require(button("Cancel Player Contract") == null && button("Submit Renewal Offer").IsInteractable(),
+                    "The reminder can explicitly open renewal management.");
+                press("Close Contract Market");
+                yield return null;
+                press("ButtonRenewal");
+                yield return null;
+            }
             var claims = home.GetComponentsInChildren<RectTransform>()
                 .Where(r => r.name.StartsWith("Player Claim ")).ToArray();
             for (int i = 0; i < claims.Length; i++)
@@ -288,7 +303,16 @@ namespace ESportsClub.Club
             require(rejected.ContractMarket.PatienceRemaining(other, day) == attempts - 1 &&
                 rejected.ContractMarket.LastRefusal(other, day).HasValue && rejected.Balance == cash,
                 "Recovery lost a renewal refusal.");
-            press("Submit Renewal Offer");
+            if (fromRelations || phase == "PlayerRenew")
+            {
+                require(button("Close Contract Market") == null, "Closing renewal must return directly to its source.");
+                if (fromRelations)
+                {
+                    foreach (var step in OpenFromRelations()) yield return step;
+                }
+                else press("ButtonRenewal");
+            }
+            else press("Submit Renewal Offer");
             yield return null;
             press("Toggle Player Claims");
             yield return null;
@@ -309,6 +333,8 @@ namespace ESportsClub.Club
             var warning = charges.Find("Renewal Cancellation Warning").GetComponent<Text>();
             var debit = LegacyTitleGameSettings.FormatMoney(-quote.SigningFee);
             require(league.Balance == cash && !market.PendingContract(reserve, day).HasValue &&
+                button("Confirm Player Terms") == null && !button("Cancel Player Contract").IsInteractable() &&
+                !button("Renewal Player Ability").IsInteractable() && !button("Close Contract Market").IsInteractable() &&
                 charges.Find("detailDouble/cost").GetComponent<Text>().text == debit &&
                 charges.Find("Renewal Transfer Fee/cost").GetComponent<Text>().text == LegacyTitleGameSettings.FormatMoney(0) &&
                 pane.Find("total/cost").GetComponent<Text>().text == debit &&
@@ -333,7 +359,7 @@ namespace ESportsClub.Club
                 "Renewal must retain the current bench and contract, charge once and save the next starter deal.");
             if (fromRelations)
             {
-                if (button("Close Contract Market") != null) press("Close Contract Market");
+                require(button("Close Contract Market") == null, "Signing must return directly to the relationship graph.");
                 foreach (var step in capture("Return")) yield return step;
                 var side = GameObject.Find("Relation Sidebar");
                 require(side != null && side.transform.Find("Title/Relation Member Name").GetComponent<Text>().text ==
@@ -342,6 +368,13 @@ namespace ESportsClub.Club
             }
             if (phase == "PlayerRenew")
             {
+                require(button("Close Contract Market") == null && button("ButtonRenewal") != null &&
+                    ReminderMessage().text.Contains(LegacyTitleGameSettings.FormatDate(quote.Terms.EndDate)),
+                    "Signing must refresh the same reminder and show the new expiry.");
+                press("ButtonRenewal");
+                yield return null;
+                require(button("Cancel Player Contract") == null && !button("Submit Renewal Offer").IsInteractable() &&
+                    Valid(league), "A signed reminder may be inspected but cannot offer or charge twice.");
                 // Use the earlier refusal checkpoint for an independent cancellation in the market.
                 press("Close Contract Market");
                 yield return null;
@@ -368,13 +401,30 @@ namespace ESportsClub.Club
                 var cancelled = recoverySave.Load().Restore().League;
                 var player = cancelled.Reserves.Single();
                 var reopen = day.AddDays(15);
+                var form = button("Send Player Terms").transform.parent;
+                var status = form.Find("Player/attitude/communicate/msg").GetComponent<Text>();
+                var opinions = cancelled.Recruitment.Rules.KnownReactions(player.Draft, improved, new[] { improved });
                 require(cancelled.Balance == cash && cancelled.ContractMarket.PendingContract(player, day) == null &&
                     cancelled.ContractMarket.PatienceRemaining(player, day) == attempts - 1 &&
                     cancelled.ContractMarket.RenewalPausedUntil(player, day.AddDays(14)) == reopen &&
                     !cancelled.ContractMarket.RenewalPausedUntil(player, reopen).HasValue &&
-                    !button("Submit Renewal Offer").IsInteractable() &&
-                    home.GetComponentsInChildren<Text>().Single(t => t.name == "Contract Status").text.Contains(
-                        LegacyTitleGameSettings.FormatDate(reopen)), "Declining payment must save the exact 15-day pause without a charge.");
+                    !button("Submit Renewal Offer").IsInteractable() && !button("Send Player Terms").IsInteractable() &&
+                    status.text.Contains(LegacyTitleGameSettings.FormatDate(reopen)) &&
+                    status.cachedTextGenerator.characterCountVisible >= status.text.Length && !status.canvasRenderer.cull &&
+                    form.Find("Fee/TotalFee").GetComponent<Text>().text == LegacyTitleGameSettings.FormatMoney(quote.SigningFee) &&
+                    Enumerable.Range(0, 7).All(i => !menu(i).IsInteractable() && menu(i).value == improved.Option(i) &&
+                        menu(i).transform.Find("Image (1)").gameObject.activeInHierarchy &&
+                        menu(i).transform.Find("Image (1)").GetComponent<Image>().sprite == LegacyPlayerOfferReactions.Face(opinions[i].Value)),
+                    "Declining payment must preserve the original offer, every reaction and the exact 15-day pause.");
+                press("Renewal Player Ability");
+                foreach (var step in capture("PausedAbility")) yield return step;
+                press("Renewal Player Overview");
+                yield return null;
+                press("Cancel Player Contract");
+                yield return null;
+                require(button("Cancel Player Contract") == null && button("Close Contract Market").IsInteractable() &&
+                    !button("Submit Renewal Offer").IsInteractable() && league.Balance == cash,
+                    "Market renewals return to the selected player, still paused and unpaid.");
             }
             Debug.Log($"Standalone renewal passed: {phase}, {reserve.Draft.PlayerIdentity.Nickname}, patience {attempts}, fee {quote.SigningFee}.");
         }

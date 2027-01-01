@@ -3467,7 +3467,7 @@ namespace ESportsClub.Editor
         }
 
         private static void OpenTeammateReminder(LegacyOpeningHomeView home, LegacyOpeningLeague league, DateTime date,
-            Member requester)
+            Member requester, bool manage = true)
         {
             Invoke(home, "Show", league, date);
             Invoke(home, "OpenEmail");
@@ -3475,8 +3475,8 @@ namespace ESportsClub.Editor
             var groups = (IDictionary)Read(mailbox, "contractReminderGroups");
             Invoke(groups[(requester.Id, date.Ticks)], "Open");
             ((Button)Read(mailbox, "renewReminder")).onClick.Invoke();
-            if (home.GetComponentsInChildren<Button>().Any(b => b.name == "Cancel Player Contract"))
-                Click(home, "Cancel Player Contract");
+            if (manage && home.GetComponentsInChildren<Button>().Any(b => b.name == "Cancel Player Contract"))
+                Click(home, "Open Renewal Management");
         }
 
         private static void ValidateSquadListings(LegacyOpeningHomeView home, LegacyOpeningLeague league, bool planStart)
@@ -4092,23 +4092,48 @@ namespace ESportsClub.Editor
             Click(home, "Submit Renewal Offer");
             Click(home, "Send Player Terms");
             var terms = Invoke(Read(home, "contractMarketView"), "CurrentChoice");
+            var sheet = ButtonByName(home, "Cancel Player Contract");
+            var profile = ButtonByName(home, "Renewal Player Ability");
             Click(home, "Confirm Player Terms");
             var pay = ButtonByName(home, "Confirm Renewal Payment");
             var cancel = ButtonByName(home, "Cancel Renewal Payment");
             Check(state.Balance == balance && Invoke(market, "PendingContract", player, date) == null &&
+                sheet.gameObject.activeInHierarchy && !sheet.IsInteractable() && !profile.IsInteractable() &&
+                !home.GetComponentsInChildren<Button>().Any(b => b.name == "Confirm Player Terms") &&
                 Control<Text>(home, "Renewal Cancellation Warning").text.Contains("15"), "Review before committing the renewal.");
+            sheet.onClick.Invoke();
             Click(home, "Cancel Renewal Payment");
             cancel.onClick.Invoke();
             pay.onClick.Invoke();
             Click(home, "Acknowledge Cancelled Renewal");
-            Check(state.Balance == balance && !ButtonByName(home, "Submit Renewal Offer").IsInteractable() &&
+            bool ReadOnlyOffer() => !ButtonByName(home, "Send Player Terms").IsInteractable() &&
+                Enumerable.Range(0, 7).All(i =>
+                {
+                    var drop = Control<Dropdown>(home, "Player Clause " + i);
+                    return !drop.IsInteractable() && drop.value == (int)Invoke(terms, "Option", i) &&
+                        drop.transform.Find("Image (1)").gameObject.activeInHierarchy;
+                });
+            Check(state.Balance == balance && ReadOnlyOffer() && sheet.IsInteractable() && profile.IsInteractable() &&
+                !ButtonByName(home, "Submit Renewal Offer").IsInteractable() &&
                 !ButtonByName(home, "Confirm Contract Transaction").IsInteractable() &&
                 !ButtonByName(home, "Next Renewal Clause 1").IsInteractable() &&
                 Control<Text>(home, "Contract Status").text.Contains("未扣费"),
                 "Only cancelling the expense locks further offers. Repeated payment callbacks cannot sign.");
+            Click(home, "Cancel Player Contract");
+            Check(ButtonByName(home, "Close Contract Market").IsInteractable() &&
+                !ButtonByName(home, "Submit Renewal Offer").IsInteractable(), "Return to the paused player in the market.");
 
             var saved = Restore(state, date);
             var restored = Reserves(saved).Single();
+            OpenTeammateReminder(home, saved, date, restored, manage: false);
+            Check(ReadOnlyOffer() && !home.GetComponentsInChildren<Button>().Any(b => b.name == "Open Renewal Management"),
+                "The reminder must recover the cancelled terms with no new offer or management step.");
+            Click(home, "Dismiss Player Contract");
+            var mailbox = Read(home, "mailbox");
+            Check(((Button)Read(mailbox, "renewReminder")).gameObject.activeInHierarchy &&
+                ((Text)Read(mailbox, "reminderDetails")).text.Contains("未扣费") &&
+                !home.GetComponentsInChildren<Button>().Any(b => b.name == "Close Contract Market"),
+                "A paused offer returns directly to the same reminder.");
             market = Read(saved, "ContractMarket");
             var last = date.AddDays(14);
             var next = date.AddDays(15);
@@ -4232,6 +4257,10 @@ namespace ESportsClub.Editor
             Check(ButtonByName(home, "Send Player Terms").IsInteractable(),
                 "An eligible player must negotiate directly from the reminder.");
             Click(home, "Cancel Player Contract");
+            Check(action.gameObject.activeInHierarchy && !home.GetComponentsInChildren<Button>().Any(b => b.name == "Close Contract Market"),
+                "Closing a direct negotiation must return to its original mail.");
+            action.onClick.Invoke();
+            Click(home, "Open Renewal Management");
             Check((bool)Read(home, "HasOpenPanel") && Control<Text>(home, "Contract Details").text.Contains(recruit.Draft.PlayerIdentity.Nickname) &&
                 ButtonByName(home, "Close Contract Market").GetComponentInChildren<Text>().text == "返回邮箱",
                 "Mail opens the right contract even without a free market underneath.");
@@ -4674,9 +4703,15 @@ namespace ESportsClub.Editor
             fee.value++;
             Click(home, "Send Player Terms");
             Click(home, "Confirm Player Terms");
+            var transaction = ButtonByName(home, "Confirm Contract Transaction");
+            var payment = ButtonByName(home, "Confirm Renewal Payment");
             Click(home, "Confirm Renewal Payment");
-            ButtonByName(home, "Confirm Contract Transaction").onClick.Invoke();
-            Click(home, "Dismiss Contract Market");
+            // A successful direct signing has already returned to the original player. Replay queued clicks.
+            transaction.onClick.Invoke();
+            payment.onClick.Invoke();
+            Check(!transaction.gameObject.activeInHierarchy && !payment.gameObject.activeInHierarchy &&
+                renew.isActiveAndEnabled && renew.IsInteractable(),
+                "Signing returns directly to the endorser and stale confirmations cannot reopen payment.");
             bool english = PlayerPrefs.GetInt("ESC2027.Language", 0) == 1;
             Check((int)Read(detail, "displayedMemberId") == reserve.Id && league.Balance == expectedBalance &&
                 renew.GetComponentInChildren<Text>().text == (english ? "New contract" : "查看新合同") &&

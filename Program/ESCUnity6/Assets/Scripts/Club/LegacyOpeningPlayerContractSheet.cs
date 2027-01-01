@@ -225,12 +225,15 @@ namespace ESportsClub.Club
             string Bonus(long value) => value == 0 ? Localize("无", "None") : FormatMoney(value);
         }
 
-        internal void Refresh(Choice choice, bool negotiated, bool editable, string message, string action, bool canSend)
+        internal void Refresh(Choice choice, bool negotiated, bool editable, string message, string action, bool canSend,
+            bool paymentCancelled = false)
         {
             int remaining = member == null ? league.Recruitment.OffersLeft(candidate, date) :
                 league.ContractMarket.PatienceRemaining(member, date);
             var quote = Quote(choice);
-            var reactions = member == null ? league.Recruitment.KnownReactions(candidate, date, choice) :
+            // UIContractPlayerNew.SelectValue reveals each selected option after a cancelled payment.
+            var reactions = paymentCancelled ? league.Recruitment.Rules.KnownReactions(draft, choice, new[] { choice }) :
+                member == null ? league.Recruitment.KnownReactions(candidate, date, choice) :
                 league.ContractMarket.KnownReactions(member, date, choice);
             for (int i = 0; i < playerTerms.Length; i++)
             {
@@ -260,12 +263,14 @@ namespace ESportsClub.Club
                     ? new Color32(216, 0, 0, 255) : new Color32(35, 38, 47, 255);
             }
             playerForm.Find("Player/attitude/Image").GetComponent<Image>().sprite =
-                LegacyPlayerOfferReactions.Face(negotiated ? 1 : remaining < patience ? -1 : 0);
+                LegacyPlayerOfferReactions.Face(negotiated ? 1 : paymentCancelled || remaining < patience ? -1 : 0);
             offerMessage.text = !string.IsNullOrEmpty(message) ? message :
                 Localize("请在报价前仔细考虑，我的耐心有限。", "Think it over before you make an offer. My patience is limited.");
             ContractText(playerForm, "Fee/SignFee", FormatMoney(quote.SigningFee));
             ContractText(playerForm, "Fee/TotalFee", FormatMoney(quote.SigningFee));
             ContractText(sendTerms.transform, "Text", negotiated ? ConfirmLabel : action);
+            if (paymentCancelled)
+                ContractText(playerForm, "Cancel Player Contract/Text", Localize("关闭", "Close"));
             sendTerms.interactable = canSend;
         }
 

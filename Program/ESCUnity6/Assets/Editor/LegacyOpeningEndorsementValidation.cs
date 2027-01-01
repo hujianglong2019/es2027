@@ -542,11 +542,15 @@ namespace ESportsClub.Editor
             {
                 Require(renew.GetComponentInChildren<Text>().text == "协商续约", "Show renewal within the final ten days.");
                 renew.onClick.Invoke();
-                var back = SaleButton(home, "Close Contract Market");
+                bool eligible = SaleButton(home, "Submit Renewal Offer").interactable;
+                var back = SaleButton(home, eligible ? "Cancel Player Contract" : "Close Contract Market");
                 Require(ReadRegionalCup(ReadRegionalCup(home, "contractMarketView"), "member") == player &&
-                    back.GetComponentInChildren<Text>().text == "返回资料", "Negotiate with the intended endorser.");
+                    back.IsInteractable() && (eligible || back.GetComponentInChildren<Text>().text == "返回资料"),
+                    "Negotiate directly with an eligible endorser, or inspect the reason for a blocked renewal.");
                 back.onClick.Invoke();
                 back.onClick.Invoke();
+                Require(!home.GetComponentsInChildren<Button>().Any(button => button.name == "Close Contract Market"),
+                    "A duplicate close must still return to the original endorser.");
             }
             Require((int)ReadRegionalCup(detail, "displayedMemberId") == player.Id && !start.gameObject.activeInHierarchy,
                 "Closing a contract keeps the original profile in front of the plan.");
