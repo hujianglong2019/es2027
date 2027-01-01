@@ -2707,12 +2707,16 @@ namespace ESportsClub.Club
                 yield break;
             }
 
-            if (phase is "MentorTrain" or "MentorLimit" or "MentorNear" or "MentorOver" or "PlanTrain")
+            if (phase is "MentorTrain" or "MentorLimit" or "MentorNear" or "MentorOver" or "PlanTrain" or "PlanJune")
             {
-                bool earned = phase != "PlanTrain";
-                int plan = earned ? 20105 : 20106;
-                int cost = earned ? 5 : 12, understanding = earned ? 13 : 16;
-                require(career.Node.action == "TrainingPlan", "Expected a Monday training session.");
+                bool fanPlan = phase == "PlanJune", earned = !fanPlan && phase != "PlanTrain";
+                int plan = fanPlan ? 30201 : earned ? 20105 : 20106;
+                int cost = fanPlan ? 0 : earned ? 5 : 12, understanding = fanPlan ? 30 : earned ? 13 : 16;
+                int fansBefore = career.CareerFans, fansAfter = fansBefore - (fanPlan ? 50 : 0);
+                require(career.Node.action == "TrainingPlan", "Expected a morning training session.");
+                if (fanPlan)
+                    require(career.Date == new DateTime(2017, 6, 15) && career.IsTrainingOfferSold(12113) &&
+                        fansBefore >= 50 && career.Stamina == 90, "Resume the day after buying the June fighter plan.");
                 if (earned)
                     require(new[] { 20104, 20105, 20204, 20604, 40201 }.All(id =>
                         career.AvailableCareerTrainingPlans.Count(choice => choice.id == id) == 1) &&
@@ -2741,6 +2745,16 @@ namespace ESportsClub.Club
                 const string proceed = "Confirm Player Career Training Plan";
                 var panel = button(proceed).GetComponentsInParent<RectTransform>()
                     .Select(t => t.Find("Right/Detail")).First(t => t != null);
+                if (fanPlan)
+                {
+                    var quote = panel.Find("Fans/Info").GetComponent<Text>();
+                    require(quote.isActiveAndEnabled && quote.text == LegacyTitleGameSettings.Localize(
+                        $"粉丝（现有 {fansBefore}）", $"Fans ({fansBefore} available)") &&
+                        quote.cachedTextGenerator.characterCountVisible >= quote.text.Length &&
+                        panel.Find("Fans/Value").GetComponent<Text>().text == "- 50" &&
+                        !panel.Find("Character").gameObject.activeSelf && File.ReadAllText(save) == original,
+                        "Quote the repeat cost and current balance before committing to a hero.");
+                }
                 var warning = panel.Find("Stress/Warning").GetComponentInChildren<Text>(true);
                 bool blocked = phase is "MentorLimit" or "MentorOver";
                 require(warning.isActiveAndEnabled == blocked && button(proceed).interactable != blocked,
@@ -2784,6 +2798,7 @@ namespace ESportsClub.Club
                     return window;
                 }
                 var poolHint = TrainingHint(hero);
+                require(career.CareerFans == fansBefore && career.Stamina == 90, "Previewing a training plan must be free.");
                 foreach (var step in Capture("PoolHint")) yield return step;
                 ExecuteEvents.Execute(button(hero).gameObject, trainingCursor, ExecuteEvents.pointerExitHandler);
                 require(!poolHint.gameObject.activeSelf && button("Confirm Player Career Training Hero") == null,
@@ -2832,6 +2847,7 @@ namespace ESportsClub.Club
                     yield return null;
                 }
                 var growth = career.TeamMembers().ToDictionary(id => id, id => career.MemberProgress(id, career.AprilTrainingReward(id)));
+                bool expectsLevel = growth[0].Level > career.LadderMemberProgress(0).Level;
                 foreach (var step in WaitForCareerReceipt(career, "Training Receipt", career.AprilTrainingReward, require))
                     yield return step;
                 foreach (var step in Capture("Reward")) yield return step;
@@ -2842,10 +2858,12 @@ namespace ESportsClub.Club
                 require(scroll.viewport.rect.Contains(scroll.viewport.InverseTransformPoint(last.position)),
                     "The last teammate must be visible after scrolling to the end of training.");
                 string costs = GetComponentsInChildren<Text>().Single(t => t.name == "Career Training Costs Paid").text;
+                string expense = fanPlan ? LegacyTitleGameSettings.Localize($"粉丝 -50（剩余 {fansAfter}）",
+                    $"Fans -50 ({fansAfter} left)") : career.StatusTrait(0).Name + " -" + cost;
                 require(career.Node.action == "TrainingResult" && career.Stamina == 0 && career.OutingTrait(0) == trait - cost &&
                     Mathf.Approximately(career.Stress, expectedStress) && costs.Contains(career.ActiveCareerTrainingPlan.DisplayName) &&
-                    costs.Contains(career.StatusTrait(0).Name + " -" + cost) && (!earned || costs.Contains("+5")),
-                    "Charge and display the selected plan's stamina, stress and trait costs only when training.");
+                    costs.Contains(expense) && career.CareerFans == fansAfter && (!earned || costs.Contains("+5")),
+                    "Only training may charge and display the selected plan's cost.");
                 float reward = career.AprilTrainingReward(0);
                 press("Confirm Player Career Training Result");
                 yield return null;
@@ -2869,28 +2887,67 @@ namespace ESportsClub.Club
                 if (costSpeech.Printing) press(costAdvance);
                 foreach (var step in Capture("Stamina")) yield return step;
                 press(costAdvance);
-                string traitLabel = $"<color=#FFCF39>[{career.StatusTrait(0).Name}]</color>";
-                require(ValueCard() == "-90" && costText.supportRichText && costText.text == LegacyTitleGameSettings.Localize(
-                    $"社会属性{traitLabel}减少：{cost}。", $"{traitLabel} decreased by {cost}.") &&
-                    File.ReadAllText(save) == settledPlan, "Display the paid trait after stamina without writing a second receipt.");
-                if (costSpeech.Printing) press(costAdvance);
-                foreach (var step in Capture("Trait")) yield return step;
-                press(costAdvance);
-                var ability = GameObject.Find(receiptName)?.transform.Find("Ability");
-                var from = LegacyPlayerCareer.TraitBar(trait);
-                require(career.Node.id == "calendar:train:end03" && ability != null && ability.gameObject.activeInHierarchy &&
-                    !ability.parent.Find("Value").gameObject.activeSelf &&
-                    ability.Find("ProgressText").GetComponent<Text>().text == $"{from.Available}/{from.Span}",
-                    "Start the original attribute animation from the pre-payment balance, even before a level-up.");
-                var balance = career.StatusTrait(0);
-                var progressText = ability.Find("ProgressText").GetComponent<Text>();
-                string finalBalance = $"{balance.Available}/{balance.Span}";
-                float timeout = Time.realtimeSinceStartup + 4f;
-                while (progressText.text != finalBalance && Time.realtimeSinceStartup < timeout)
-                    yield return null;
-                require(ability.gameObject.activeInHierarchy && progressText.text == finalBalance,
-                    "The attribute bar must decrease to the actual saved balance.");
-                foreach (var step in Capture("TraitSpent")) yield return step;
+                if (fanPlan)
+                {
+                    require(ValueCard() == "-90" && costText.text == LegacyTitleGameSettings.Localize(
+                        $"本次训练消耗了 50 名粉丝，还剩 {fansAfter} 名。", $"This session cost 50 fans. You have {fansAfter} left.") &&
+                        File.ReadAllText(save) == settledPlan, "The fan cost is a separate subtitle, not another charge.");
+                    if (costSpeech.Printing) press(costAdvance);
+                    foreach (var step in Capture("Fans")) yield return step;
+                    require(costText.cachedTextGenerator.characterCountVisible >= costText.text.Length,
+                        "The cost and remaining fan balance must be readable before the subtitle is dismissed.");
+                    press(costAdvance);
+                    Canvas.ForceUpdateCanvases();
+                    var fanCard = GameObject.Find(receiptName)?.transform.Find("Value");
+                    require(career.Node.id == "calendar:train:end03" && fanCard != null && fanCard.gameObject.activeInHierarchy &&
+                        fanCard.Find("Title").GetComponent<Text>().text == LegacyTitleGameSettings.Localize("粉丝减少", "Fans lost") &&
+                        ValueCard() == "-50" && fanCard.Find("Value").GetComponent<Text>().cachedTextGenerator.characterCountVisible >= 3 &&
+                        career.CareerFans == fansAfter && career.HasPendingSettlementAllocation == expectsLevel,
+                        "After stamina, show the signed fan cost over the level-up or training end.");
+                    foreach (var step in Capture("FansSpent")) yield return step;
+                    if (expectsLevel)
+                    {
+                        press("Advance Player Career Settlement Level Up");
+                        foreach (var step in Capture("Points")) yield return step;
+                        press("Confirm Player Career Qualifier Ability Points");
+                        yield return null;
+                    }
+                    require(!career.HasPendingSettlementAllocation && career.Node.id == "calendar:train:end03" &&
+                        costText.text == LegacyTitleGameSettings.Localize("战队日常训练结束了。", "Daily training is over."),
+                        "Return to the original closing line after any earned level-up.");
+                    if (costSpeech.Printing) press(costAdvance);
+                    foreach (var step in Capture("End")) yield return step;
+                    press(costAdvance);
+                    for (int i = 0; i < 900 && career.Node.action == "CareerCalendarTransition"; i++) yield return null;
+                    require(career.IsNoonFreeTime && career.CareerFans == fansAfter && GameObject.Find(receiptName) == null,
+                        "Lunch must dismiss the result and retain the single charge.");
+                    foreach (var step in Capture("Noon")) yield return step;
+                }
+                else
+                {
+                    string traitLabel = $"<color=#FFCF39>[{career.StatusTrait(0).Name}]</color>";
+                    require(ValueCard() == "-90" && costText.supportRichText && costText.text == LegacyTitleGameSettings.Localize(
+                        $"社会属性{traitLabel}减少：{cost}。", $"{traitLabel} decreased by {cost}.") &&
+                        File.ReadAllText(save) == settledPlan, "Display the paid trait after stamina without writing a second receipt.");
+                    if (costSpeech.Printing) press(costAdvance);
+                    foreach (var step in Capture("Trait")) yield return step;
+                    press(costAdvance);
+                    var ability = GameObject.Find(receiptName)?.transform.Find("Ability");
+                    var from = LegacyPlayerCareer.TraitBar(trait);
+                    require(career.Node.id == "calendar:train:end03" && ability != null && ability.gameObject.activeInHierarchy &&
+                        !ability.parent.Find("Value").gameObject.activeSelf &&
+                        ability.Find("ProgressText").GetComponent<Text>().text == $"{from.Available}/{from.Span}",
+                        "Start the original attribute animation from the pre-payment balance, even before a level-up.");
+                    var balance = career.StatusTrait(0);
+                    var progressText = ability.Find("ProgressText").GetComponent<Text>();
+                    string finalBalance = $"{balance.Available}/{balance.Span}";
+                    float timeout = Time.realtimeSinceStartup + 4f;
+                    while (progressText.text != finalBalance && Time.realtimeSinceStartup < timeout)
+                        yield return null;
+                    require(ability.gameObject.activeInHierarchy && progressText.text == finalBalance,
+                        "The attribute bar must decrease to the actual saved balance.");
+                    foreach (var step in Capture("TraitSpent")) yield return step;
+                }
                 var file = LegacyPlayerCareerStore.Discover(Application.persistentDataPath)
                     .Single(entry => entry.Store.FileName == Path.GetFileName(save));
                 var loaded = new LegacyPlayerCareer(file.Store, file.Store.Load());
@@ -2899,9 +2956,10 @@ namespace ESportsClub.Club
                 require(loaded.HeroUnderstanding(1) == before + understanding && reward > 0 &&
                     Mathf.Approximately(loaded.AccumulatedExperience(0), xp + reward) &&
                     Mathf.Approximately(loaded.Stress, expectedStress) && loaded.OutingTrait(0) == trait - cost &&
-                    loaded.Stamina == 0 && !loaded.SettleTraining(),
+                    loaded.Stamina == 0 && loaded.CareerFans == fansAfter && (!fanPlan || loaded.IsNoonFreeTime) &&
+                    !loaded.SettleTraining(),
                     "The next morning's reward must survive reloading without a second payment or claim.");
-                Debug.Log($"Standalone May training {plan} passed: XP {xp} to {loaded.AccumulatedExperience(0)}, hero +{understanding}.");
+                Debug.Log($"Standalone {phase} training {plan} passed: XP {xp} to {loaded.AccumulatedExperience(0)}, hero +{understanding}, fans {fansBefore} to {loaded.CareerFans}.");
                 yield break;
             }
             if (phase is "LadderAuto" or "LadderResume" or "LadderTeam" or "LadderPlayer")
@@ -2949,7 +3007,7 @@ namespace ESportsClub.Club
                 string file = snapshot(phase + page);
                 foreach (var step in WaitForScreen(file)) yield return step;
                 if (LegacyTitleGameSettings.English && phase is "MentorTrain" or "MentorLimit" or "MentorNear" or
-                    "MentorOver" or "PlanTrain")
+                    "MentorOver" or "PlanTrain" or "PlanJune")
                 {
                     var untranslated = GetComponentsInChildren<Text>().FirstOrDefault(t => t.isActiveAndEnabled &&
                         !t.canvasRenderer.cull && t.canvasRenderer.GetInheritedAlpha() > .01f &&

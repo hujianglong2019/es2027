@@ -1710,6 +1710,7 @@ namespace ESportsClub.Editor
 
                     var nextDay = june.AddDays(1);
                     LegacyPlayerCareerJuneValidation.Reach(path, ref career, nextDay, "calendar:train:plan");
+                    ExportScene(path, "PlanJune");
                     string morning = File.ReadAllText(path);
                     object training = Activator.CreateInstance(assembly.GetType("ESportsClub.Club.LegacyPlayerCareerTrainingView", true),
                         Members, null, new object[]

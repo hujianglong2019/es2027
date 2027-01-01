@@ -171,7 +171,9 @@ namespace ESportsClub.Club
                     RewardTitle(false, false), plan.stress, -1));
             trainingCosts.Enqueue((staminaLine, LegacyTitleGameSettings.Localize("行动值减少", "Stamina spent"), -plan.stamina, -1));
             if (plan.fans != 0)
-                trainingCosts.Enqueue((LegacyTitleGameSettings.Localize("粉丝减少了。", "You lost fans."),
+                trainingCosts.Enqueue((LegacyTitleGameSettings.Localize(
+                    $"本次训练消耗了 {plan.fans} 名粉丝，还剩 {career.CareerFans} 名。",
+                    $"This session cost {plan.fans} fans. You have {career.CareerFans} left."),
                     LegacyTitleGameSettings.Localize("粉丝减少", "Fans lost"), -plan.fans, -1));
             if (plan.roleCharacterAbility != 0)
             {
