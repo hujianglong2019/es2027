@@ -49,8 +49,8 @@ foreach ($mode in $modes) {
     foreach ($operation in $operations) {
         $phase = "$mode-$operation"
         $log = Join-Path $evidence.FullName "$phase.log"
-        # Use a rendered player at a known resolution for the pointer hit tests.
-        $arguments = "-screen-fullscreen 0 -force-d3d11 -screen-width $ScreenWidth -screen-height $ScreenHeight -es2027Check $phase -logFile `"$log`""
+        # Exercise the shipping graphics settings. Forcing D3D11 masked a D3D12 failure on window close.
+        $arguments = "-screen-fullscreen 0 -screen-width $ScreenWidth -screen-height $ScreenHeight -es2027Check $phase -logFile `"$log`""
         $process = Start-Process -FilePath $exe -WorkingDirectory $player -ArgumentList $arguments -WindowStyle Hidden -PassThru
         $timer = [System.Diagnostics.Stopwatch]::StartNew()
         $volumeVerified = $false
@@ -72,6 +72,9 @@ foreach ($mode in $modes) {
         if ($process.ExitCode -ne 0 -or !(Select-String -LiteralPath $log -SimpleMatch "Standalone phase passed: $phase" -Quiet) -or
             (Select-String -LiteralPath $log -Pattern '^\w+(\.\w+)*Exception:|^Non-Legacy animations cannot be sampled|^Career slot could not be resumed:' -Quiet)) {
             throw "Standalone exit $($process.ExitCode) or invalid log. See $log"
+        }
+        if (!(Select-String -LiteralPath $log -Pattern '^\s*Version:\s+Direct3D 11\.' -Quiet)) {
+            throw "Unexpected Windows graphics backend in $phase. See $log"
         }
         if ($UtilityReplay -and $phase -eq 'FPS-reload' -and
                 (!(Select-String -LiteralPath $log -SimpleMatch 'Train V3 replay passed:' -Quiet) -or
