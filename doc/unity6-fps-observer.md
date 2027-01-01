@@ -1,5 +1,11 @@
 # FPS 实况与录像对照
 
+## 1 月 2 日　回看载入和取消
+
+`9812d577`。04:37 版打开长录像的索引时只显示深色底和“正在核对录像”，见 [tr29](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0437/screens/tr29.jpg)。现在回看早前回合或整理录像索引时，复用原版 UILoadingMatch 的 GameBoard 队徽、两队十名选手、图名和进度条。取消回看使用 UIFpsTeamTacticVS 的原按钮。原版没有完全相同的独立回看等待页面。进度按实际已处理步数推进，不为显示而延长等待。
+
+[350 项校验](unity6-fps-replay-load.sha256)相对 `Builds/Session-20261226`。原版 FpsLabMatchLoad30C 四组 28 图仅作组件参考。Review-02-0454 输入 `3c50e4b4e9f93715`，Win64 FpsPeriods 简中和英文各 720p、1080p，另 FpsCupDecider 简中 720p、英文 1080p，合计 6 段、754 次指针、308 图。FpsPeriodsPrepare16、Cancel16、Replay16 核实从局间回看第 16 局，取消保留原回合与固定选手，不提前结算。重试成功才切换。早前的普通版实屏和本次专项分开记录。
+
 ## 1 月 1 日　回合榜查当局 MVP
 
 05ef3fef。[22:06 普通包](unity6-jun24-candidate.md) fps14–15 和 mir13–14 显示了迁移版扩展面板。原 UIFpsSimMain 只有战况文本和回合胜因，GameEndResult 提供赛后统计。保留逐回合及事件表，使用原赛后 Statistics/dk、team1/player1、原对局的两个队徽、CT 与 T 五种胜因图、翻页箭头和结束键配色。回合、击杀、采购、武器、投掷、携带与 C4 日志均复用表头和行样式。它们仍是扩展，不计作原版同名整页。

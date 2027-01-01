@@ -2825,3 +2825,7 @@ Player Register 改为 Player Registration，增加与同屏其他未开放服�
 ## L240　约训练赛后选择对手（2027 年 1 月 2 日）
 
 原版 PRACTICE.DIALOG.START01 的“一只战队”改为“一支战队”，英文保留“Choose a team as a training opponent.”。这是[约赛成功后的独立旁白](unity6-career-schedule.md)，不显示教练名或头像。
+
+## L241　回看和录像核对（2027 年 1 月 2 日）
+
+[回看较早回合](unity6-fps-observer.md)时显示回合号与实际百分比。核对整场录像时只报整体进度。取消动作写作“取消载入并返回 / Cancel and return”，避免误以为要退出整场比赛。

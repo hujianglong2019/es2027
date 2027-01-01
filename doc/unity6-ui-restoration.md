@@ -164,6 +164,7 @@
 | UI137 | 生涯 | 4 月 10 日晚赵峰 → 选训练赛 → 确认结果 → 疲劳旁白 → 4 月 11 日 | UICareerDialogue | LegacyPlayerCareerQualifierView、LegacyPlayerCareerView | CalendarFriendlyClose + calendar:friendly:close + @PlayerCareer/Room/dialogue#SubtitlesGroup | 已验 | [约赛后的选择对手旁白](unity6-career-schedule.md)补齐。 [原版 END02 及 Win64 简中、英文 720p 与 1080p](unity6-career-schedule.md)保留无姓名无立绘和原版继续提示。 |
 | UI138 | 人员 | 自由市场签约 → 安排首发 → 选人比较 → 取消或换人 | UITeamInit,UITeamTacticMOBA,UICenter | LegacyOpeningFreeMarketView.Slots、LegacyOpeningMobaTacticsRow | ShowSlots + @UI/Club/team_init#Player/Players/Player + @UI/Club/moba_tactics#Player/Item | 已验 | [原版组件对照和 Win64 简中、英文 720p 及 1080p](unity6-transfer-screens.md)。 |
 | UI139 | 人员 | 自由市场 → 选手资料 → 阵容与合同 → 修改月薪 → 预选首发 → 改回替补 | UITransfers,UIContractPlayer,UITeamTacticMOBA | LegacyOpeningFreeMarketView.Squad、LegacyOpeningFreeMarketView、LegacyOpeningPlayerContractSheet | SquadClause + ClauseOffers + ContractHeader + @UI/Club/player_contract#Player/head + @UI/Club/moba_tactics#Player/Item/person/Head | 已验 | [原版组件对照及 Win64 简中、英文 720p 与 1080p](unity6-transfer-screens.md)。 |
+| UI140 | FPS | 局间选半场 → 回看第 16 局 → 查看双方与加载进度 → 取消后保留当前回合和固定选手 → 重试成功 | UILoadingMatch,UIFpsTeamTacticVS | LegacyOpeningFpsSpectatorView | ReplayProgress + PrepareClip + @UI/Club/match_loading#GameBoard/players_team1 + @UI/Club/fps_tactic_comparison#Btn_Finish | 已验 | [原版组件对照及 Win64 简中、英文 720p 与 1080p 回看](unity6-fps-observer.md)。 |
 
 ### 23 时专项反馈
 
