@@ -197,6 +197,22 @@ namespace ESportsClub.Club
             throw new InvalidOperationException("No negotiable reserve found.");
         }
 
+        private static bool MatchesSignedTerms(Button manage, LegacyOpeningContracts.Terms agreement)
+        {
+            if (manage == null || !manage.IsInteractable()) return false;
+            var readOnly = manage.transform.parent.GetComponentsInChildren<Dropdown>(true)
+                .Where(menu => menu.name.StartsWith("Player Clause ", StringComparison.Ordinal)).OrderBy(menu => menu.name).ToArray();
+            return readOnly.Length == 7 && readOnly.All(menu => !menu.IsInteractable() && menu.options.Count == 1) &&
+                readOnly[0].captionText.text == (agreement.IsStarting ? LegacyTitleGameSettings.Localize("首发", "Starter") :
+                    LegacyTitleGameSettings.Localize("替补", "Bench")) &&
+                readOnly[1].captionText.text == LegacyTitleGameSettings.FormatMoney(agreement.MonthlySalary) &&
+                readOnly[2].captionText.text == LegacyTitleGameSettings.FormatContractSeasons(agreement.Seasons) &&
+                readOnly[3].captionText.text == LegacyTitleGameSettings.FormatMoney(agreement.Penalty) &&
+                readOnly[4].captionText.text == LegacyTitleGameSettings.FormatDate(agreement.StartDate) &&
+                readOnly[5].captionText.text == LegacyTitleGameSettings.FormatMoney(agreement.MatchBonus) &&
+                readOnly[6].captionText.text == LegacyTitleGameSettings.FormatMoney(agreement.SeasonBonus);
+        }
+
         private IEnumerator InspectRenewalTerms(string phase, Action<string> press, Func<string, Button> button,
             Action<bool, string> require, Func<string, IEnumerable> capture, Func<int, Dropdown> menu, Func<int, int, IEnumerable> set)
         {
@@ -365,6 +381,39 @@ namespace ESportsClub.Club
                 require(side != null && side.transform.Find("Title/Relation Member Name").GetComponent<Text>().text ==
                     LegacyOpeningCommunicationView.MemberName(reserve) && button("Close Team Relations") != null &&
                     Valid(league), "Return to the same player with one signed renewal.");
+                foreach (var step in OpenFromRelations()) yield return step;
+                foreach (var step in capture("NextDeal")) yield return step;
+                var next = market.PendingContract(reserve, day).Value;
+                require(MatchesSignedTerms(button("Manage Signed Contract"), next) &&
+                    button("Send Player Terms") == null && !button("Close Contract Market").IsInteractable() &&
+                    home.GetComponentsInChildren<Text>().Single(t => t.name == "Renewal Schedule").text.Contains(
+                        LegacyTitleGameSettings.FormatDate(next.PayrollStartAfter(previous))) && Valid(league),
+                    "Check the newly signed deal and actual payroll date without replacing the current contract.");
+                press("Manage Signed Contract");
+                yield return null;
+                press("Toggle Current Contract");
+                foreach (var step in capture("CurrentRow")) yield return step;
+                press("Review Signed Contract");
+                foreach (var step in capture("CurrentDeal")) yield return step;
+                require(MatchesSignedTerms(button("Manage Signed Contract"), previous) &&
+                    button("Send Player Terms") == null && Valid(league),
+                    "The existing bench deal must still be available from its portrait.");
+                press("Cancel Player Contract");
+                yield return null;
+                press("Toggle Current Contract");
+                yield return null;
+                press("Review Signed Contract");
+                foreach (var step in capture("NextAgain")) yield return step;
+                require(MatchesSignedTerms(button("Manage Signed Contract"), next) && Valid(league),
+                    "Return to the future deal with no second fee or change to the active roster.");
+                press("Cancel Player Contract");
+                yield return null;
+                press("Close Contract Market");
+                foreach (var step in capture("Reviewed")) yield return step;
+                require(button("Close Contract Market") == null && button("Close Team Relations") != null &&
+                    side.transform.Find("Title/Relation Member Name").GetComponent<Text>().text ==
+                    LegacyOpeningCommunicationView.MemberName(reserve) && Valid(league) && Valid(recoverySave.Load().Restore().League),
+                    "Reading both signed agreements should return to the same reserve and keep a single renewal.");
             }
             if (phase == "PlayerRenew")
             {
@@ -771,18 +820,9 @@ namespace ESportsClub.Club
             ClickStandalone(terms);
             foreach (var step in Capture("ArrivalContract")) yield return step;
             var agreement = league.ContractAt(signed, day);
-            var readOnly = button("Manage Signed Contract").transform.parent.GetComponentsInChildren<Dropdown>(true)
-                .Where(menu => menu.name.StartsWith("Player Clause ", StringComparison.Ordinal)).OrderBy(menu => menu.name).ToArray();
             require(!inbox.gameObject.activeInHierarchy && button("Cancel Player Contract").IsInteractable() &&
                     !button("Close Contract Market").IsInteractable() && button("Send Player Terms") == null &&
-                    readOnly.Length == 7 && readOnly.All(menu => !menu.IsInteractable() && menu.options.Count == 1) &&
-                    readOnly[0].captionText.text == (agreement.IsStarting ? LegacyTitleGameSettings.Localize("首发", "Starter") :
-                        LegacyTitleGameSettings.Localize("替补", "Bench")) &&
-                    readOnly[1].captionText.text == LegacyTitleGameSettings.FormatMoney(agreement.MonthlySalary) &&
-                    readOnly[3].captionText.text == LegacyTitleGameSettings.FormatMoney(agreement.Penalty) &&
-                    readOnly[4].captionText.text == LegacyTitleGameSettings.FormatDate(agreement.StartDate) &&
-                    readOnly[5].captionText.text == LegacyTitleGameSettings.FormatMoney(agreement.MatchBonus) &&
-                    readOnly[6].captionText.text == LegacyTitleGameSettings.FormatMoney(agreement.SeasonBonus),
+                    MatchesSignedTerms(button("Manage Signed Contract"), agreement),
                 "Inspect all signed terms with no new offer, speculative signing fee or active market underneath.");
             if (phase == "FpsTerms")
             {
