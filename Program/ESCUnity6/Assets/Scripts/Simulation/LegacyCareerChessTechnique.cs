@@ -63,7 +63,7 @@ namespace ESportsClub.Simulation
         {
             public ChangeKind type;
             public int championAbility, championAbilityTemp, selfChampionAbilityPercentTemp, targetChampionAbilityPercentTemp;
-            public int entry, duration;
+            public int entry, duration, transferAbility;
             public Value[] values;
         }
 

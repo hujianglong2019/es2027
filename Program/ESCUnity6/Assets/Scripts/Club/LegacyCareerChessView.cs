@@ -424,11 +424,9 @@ namespace ESportsClub.Club
             {
                 var effect = rules.effects.First(item => item.id == combat.Technique.id);
                 effectName = Localize($"装备效果：{effect.DisplayName}", $"Equipped effect: {effect.DisplayName}");
-                // The live attack card explains the equipped action trigger even before it rolls.
-                bool actionTrigger = board != null && combat.Technique.timing == LegacyCareerChessTechnique.Phase.AfterAttack &&
-                    combat.Technique.changes.Any(change => change.type is LegacyCareerChessTechnique.ChangeKind.TargetAction
-                        or LegacyCareerChessTechnique.ChangeKind.ResetAction);
-                if (actionTrigger || (combat.Technique.timing == LegacyCareerChessTechnique.Phase.Simulation &&
+                // Show the trigger before rolling it, including temporary buffs and ally transfers.
+                bool afterAttack = board != null && combat.Technique.timing == LegacyCareerChessTechnique.Phase.AfterAttack;
+                if (afterAttack || (combat.Technique.timing == LegacyCareerChessTechnique.Phase.Simulation &&
                     combat.Technique.changes.All(change => change.type is LegacyCareerChessTechnique.ChangeKind.PassiveAttribute
                         or LegacyCareerChessTechnique.ChangeKind.PassiveScale)))
                     notes = effect.DisplayDescription;
@@ -2552,6 +2550,11 @@ namespace ESportsClub.Club
                 string percent = value.ToString("+0.##%;-0.##%;0%");
                 switch (kind)
                 {
+                    case EffectKind.PlayerTransfer:
+                        string transfer = value.ToString("+0.##;-0.##;0");
+                        return ability == 1
+                            ? Localize($"单杀转移 {transfer}（仅标记）", $"Solo Kill transfer {transfer} (display only)")
+                            : Localize($"团战转移 {transfer}（仅标记）", $"Teamfight transfer {transfer} (display only)");
                     case EffectKind.ActionReset: return Localize($"回合结束行动值设为 {amount}", $"End-of-turn action set to {amount}");
                     case EffectKind.MoveLock: return Localize("无法移动", "Cannot move");
                     case EffectKind.Shield: return Localize($"通用护盾 {amount}", $"Universal shield {amount}");

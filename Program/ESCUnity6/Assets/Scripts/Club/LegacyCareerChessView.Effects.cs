@@ -139,7 +139,7 @@ namespace ESportsClub.Club
             {
                 EffectKind.Shield or EffectKind.PhysicalShield or EffectKind.MagicShield => "buff_hp",
                 EffectKind.ActionReset or EffectKind.Speed => "buff_move",
-                EffectKind.MoveLock => "buff_qita",
+                EffectKind.MoveLock or EffectKind.PlayerTransfer => "buff_qita",
                 _ => ability switch
                 {
                     0 => "buff_hp", 1 => "buff_wg", 2 => "buff_mg", 3 => "buff_wk",

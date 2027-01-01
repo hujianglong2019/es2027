@@ -70,9 +70,16 @@ namespace ESportsClub.Simulation
                     case Technique.ChangeKind.TargetScale when change.entry != 0 && target.IsAlive:
                         AddTechniqueBuff(target, change, change.targetChampionAbilityPercentTemp, value);
                         break;
-                    // Instant temporary scales and transfer entries register no active modifier in the original runtime.
+                    case Technique.ChangeKind.TransferPlayerAbility when change.entry != 0 && target.IsAlive:
+                        // The shipping game registers two ChangeTargetAbilityValue markers.
+                        // GetBuffPlayerAbility only reads Percent effects, so the values stay visual.
+                        float transfer = value * (change.transferAbility == 1
+                            ? actor.Participant.Combat.Solo : actor.Participant.Combat.Teamfight);
+                        AddTechniqueBuff(actor, change, change.transferAbility, -transfer);
+                        AddTechniqueBuff(target, change, change.transferAbility, transfer);
+                        break;
+                    // Instant temporary scales register no active modifier in the original runtime.
                     case Technique.ChangeKind.SelfScale:
-                    case Technique.ChangeKind.TransferPlayerAbility:
                         break;
                 }
             }
@@ -136,7 +143,7 @@ namespace ESportsClub.Simulation
                 return;
             foreach (var buff in buffs)
             {
-                if (buff.Ability != ability)
+                if (buff.Kind == Technique.ChangeKind.TransferPlayerAbility || buff.Ability != ability)
                     continue;
                 if (buff.Kind == Technique.ChangeKind.FlatAttribute)
                     delta += buff.Value;

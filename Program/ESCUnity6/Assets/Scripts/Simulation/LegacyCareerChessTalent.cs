@@ -89,7 +89,7 @@ namespace ESportsClub.Simulation
         }
 
         private readonly Dictionary<Actor, List<TalentBuff>> talentBuffs = new();
-        internal enum TalentBuffKind { Attribute, AttributeScale, ActionReset, MoveLock, Shield, PhysicalShield, MagicShield, Speed }
+        internal enum TalentBuffKind { Attribute, AttributeScale, ActionReset, MoveLock, Shield, PhysicalShield, MagicShield, Speed, PlayerTransfer }
         private sealed class TalentBuff
         {
             internal readonly int Ability;
@@ -510,6 +510,7 @@ namespace ESportsClub.Simulation
                     {
                         Technique.ChangeKind.ResetAction => TalentBuffKind.ActionReset,
                         Technique.ChangeKind.FlatAttribute => TalentBuffKind.Attribute,
+                        Technique.ChangeKind.TransferPlayerAbility => TalentBuffKind.PlayerTransfer,
                         _ => TalentBuffKind.AttributeScale
                     };
                     effects.Add((kind, buff.Ability, buff.Value, buff.Turns, EffectSource.Temporary, 0));

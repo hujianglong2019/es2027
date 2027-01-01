@@ -150,7 +150,7 @@ namespace ESportsClub.Club
             var view = new LegacyCareerChessView(transform, status.font, () => returns++);
             string commandSample = null;
             LegacyCareerChessParticipant Player(int member, int hero, int slot, uint skill, int stars, float solo,
-                float team, float awareness, float judgement, int[] duties, bool manual, uint talent = 0, uint technique = 0)
+                float team, float awareness, float judgement, int[] duties, bool manual, uint talent = 0, uint technique = 0, float? health = null)
             {
                 if (commandSample != null)
                 {
@@ -159,7 +159,7 @@ namespace ESportsClub.Club
                 }
                 var combat = LegacyCareerChessCombatStats.LoadOriginal(hero, 1, skill, solo, team, effectId: technique);
                 return new LegacyCareerChessParticipant(member, hero, slot, duties, stars, 0, awareness, judgement,
-                    30 + judgement / 5, combat.MoveRange, combat.MaximumHealth, manual, combat, talent, 50);
+                    30 + judgement / 5, combat.MoveRange, health ?? combat.MaximumHealth, manual, combat, talent, 50);
             }
             LegacyCareerChessEventInput Gank(bool manual, bool skip = false, uint ability = 30001)
             {
@@ -675,6 +675,83 @@ namespace ESportsClub.Club
             Show(board);
             require(Silent(), "Resuming replayed damage or a death.");
 
+            foreach (uint transferId in new[] { 40404012u, 40404013u })
+            {
+                view.Hide();
+                int stat = transferId == 40404012 ? 1 : 2;
+                var donors = new[]
+                {
+                    Player(1, 18, 4, 401, 1, 6, 4, 18, 6, new[] { 0, 4, 0, 100, 0, 6 }, true, 0, transferId),
+                    Player(2, 4, 1, 301, 1, 4, 6, 5, 6, new[] { 0, 0, 0, 104, 6, 0 }, true)
+                };
+                var rivals = new[] { Player(3, 23, 3, 201, 0, 8, 8, 10, 6, new[] { 0, 0, 9, 100, 0, 1 }, true) };
+                board = new LegacyCareerChessBoard(new Random(1729), new LegacyCareerChessEventInput(
+                    LegacyCareerChessEventKind.Gank, 1, 0, donors, rivals));
+                Show(board);
+                while (board.Capture().ActivePiece == null) yield return null;
+                yield return null;
+                Canvas.ForceUpdateCanvases();
+                var setup = board.Capture();
+                var partner = setup.Pieces[1].Location;
+                require(setup.ActiveIndex == 0 && board.GetLegalAttackTargets().Contains(partner),
+                    $"Cannot reach partner: {setup.ActiveIndex} {setup.Pieces[0].Location} -> {partner}.");
+                var initialStats = setup.Pieces.Select(board.InspectCombat).ToArray();
+                bool IsTransfer(int index, float expected) => board.InspectEffects(index).Any(effect =>
+                    effect.Kind == LegacyCareerChessBoard.TalentBuffKind.PlayerTransfer &&
+                    effect.Ability == stat && effect.Value == expected && effect.Turns == 1);
+                int amount = stat == 1 ? 3 : 2;
+                var transferButton = GameObject.Find("Player Career Chess Attack");
+                ExecuteEvents.Execute(transferButton, cursor, ExecuteEvents.pointerEnterHandler);
+                yield return null;
+                var description = LegacyPlayerCareer.ResearchRules.effects.Single(e => e.id == transferId);
+                require(condition.text == description.DisplayDescription &&
+                    condition.cachedTextGenerator.characterCountVisible >= condition.text.Length,
+                    "The skill should disclose the marker-only effect.");
+                string suffix = stat == 1 ? "Solo" : "Team";
+                foreach (var item in WaitForScreen(snapshot("ChessTransferHint" + suffix))) yield return item;
+                ExecuteEvents.Execute(transferButton, cursor, ExecuteEvents.pointerExitHandler);
+                Command("Attack");
+                yield return null;
+                Tap(partner);
+                require(board.LastAttack != null && IsTransfer(0, -amount) && IsTransfer(1, amount) &&
+                    board.Capture().Pieces.Select(board.InspectCombat).SequenceEqual(initialStats),
+                    "A transfer must mark both players without changing the hero stats.");
+                yield return new WaitForSecondsRealtime(.7f);
+                foreach (int index in new[] { 0, 1 })
+                {
+                    CheckMarkers(index, "buff_qita");
+                    var strip = GameObject.Find("Career Chess Health " + index).transform.Find("buffers");
+                    var marker = strip.Cast<Transform>().Single(slot => slot.gameObject.activeInHierarchy &&
+                        slot.Find("Icon").GetComponent<Image>().sprite.name == "buff_qita");
+                    var border = marker.Find("IconBg/Kuang").GetComponent<Image>().color;
+                    require(index == 0 ? border.r > border.g : border.g > border.r, "Wrong transfer polarity.");
+                }
+                foreach (var item in WaitForScreen(snapshot("ChessTransfer" + suffix))) yield return item;
+                Tap(partner, true);
+                yield return null;
+                var note = GameObject.Find("Career Combatant Sheet").GetComponentsInChildren<Text>()
+                    .Single(label => label.text.Contains("+" + amount) &&
+                        (label.text.Contains("仅标记") || label.text.Contains("display only")));
+                require(note.cachedTextGenerator.characterCountVisible >= note.text.Length,
+                    "Transfer effect detail clipped.");
+                foreach (var item in WaitForScreen(snapshot("ChessTransferDetail" + suffix))) yield return item;
+                press("Back from Career Hero Catalog");
+                view.Hide();
+                bool donorExpired = false, partnerExpired = false;
+                for (int tick = 0; tick < 500 && !(donorExpired && partnerExpired); tick++)
+                {
+                    board.Advance(.02f);
+                    int acting = board.Capture().ActiveIndex;
+                    if (acting < 0) continue;
+                    donorExpired |= acting == 0;
+                    partnerExpired |= acting == 1;
+                    require(IsTransfer(0, -amount) == !donorExpired && IsTransfer(1, amount) == !partnerExpired,
+                        "Each marker must expire at the start of its owner's next turn.");
+                    board.EndTurn();
+                }
+                require(donorExpired && partnerExpired, "Incomplete transfer turn cycle.");
+            }
+
             var attacker = Player(1, 4, 1, 301, 1, 6, 4, 5, 6, new[] { 0, 0, 0, 104, 6, 0 }, true);
             var defender = Player(2, 23, 3, 201, 0, 10, 10, 10, 20, new[] { 0, 0, 9, 100, 0, 1 }, true);
             var solo = new LegacyCareerChessBoard(new Random(1729), new LegacyCareerChessEventInput(
@@ -714,19 +791,25 @@ namespace ESportsClub.Club
             view.Hide();
             board = new LegacyCareerChessBoard(new Random(1729), new LegacyCareerChessEventInput(
                 LegacyCareerChessEventKind.Duel, 0, 0, new[] { attacker }, new[] { defender }, defenderHasTower: true));
-            for (int step = 0; step < 3000 && board.TowerTargetIndex < 0; ++step)
+            void EnterTowerRange(int side)
             {
-                board.Advance(.02f);
-                var turn = board.Capture().ActivePiece;
-                if (turn == null) continue;
-                if (turn.Side == 0)
+                var map = board.Capture();
+                Vector2 center = new Vector2(side == 0 ? map.Width - 2.5f : 2.5f, map.Height / 2 + .5f);
+                for (int step = 0; step < 3000 && board.TowerTargetIndex < 0; ++step)
                 {
-                    var target = board.GetLegalMoves().OrderBy(cell => ((Vector2)cell - new Vector2(9.5f, 3.5f)).sqrMagnitude).First();
-                    require(board.TryMove(target), "Tower approach failed.");
+                    board.Advance(.02f);
+                    var turn = board.Capture().ActivePiece;
+                    if (turn == null) continue;
+                    if (turn.Side == side)
+                    {
+                        var target = board.GetLegalMoves().OrderBy(cell => ((Vector2)cell - center).sqrMagnitude).First();
+                        require(board.TryMove(target), "Tower approach failed.");
+                    }
+                    board.EndTurn();
                 }
-                board.EndTurn();
+                require(board.LastAttack == null && board.TowerTargetIndex >= 0, "Tower must still be charged.");
             }
-            require(board.LastAttack == null && board.TowerTargetIndex >= 0, "Tower must still be charged.");
+            EnterTowerRange(0);
             Show(board);
             var targetHealth = GameObject.Find("Career Chess Health " + board.TowerTargetIndex)
                 .transform.Find("HP/value").GetComponent<Image>();
@@ -804,6 +887,40 @@ namespace ESportsClub.Club
             Show(board);
             require(Sheet() && Opacity(0, 3) == 0 && Silent(), "A recorded retreat must not play the departure again.");
             view.Hide();
+            var wounded = Player(3, 4, 1, 301, 1, 6, 4, 5, 6, new[] { 0, 0, 0, 104, 6, 0 }, true, health: 30);
+            board = new LegacyCareerChessBoard(new Random(1729), new LegacyCareerChessEventInput(
+                LegacyCareerChessEventKind.Duel, 1, 0, new[] { defender }, new[] { wounded }, defenderHasTower: true));
+            EnterTowerRange(1);
+            Show(board);
+            var lastBar = GameObject.Find("Career Chess Health 1");
+            while (board.LastAttack == null) yield return null;
+            require(board.LastAttack is { IsTower: true, Killed: true, AttackerSide: 0 } &&
+                board.Outcome is { WinnerSide: 0 } && Has("BulletBlue"), "Expected a lethal allied tower shot.");
+            require(view.TryBack() && returns == 1, "Escape skipped a lethal tower shot.");
+            string lethal = snapshot("ChessTowerLastShot");
+            while (Has("BulletBlue"))
+            {
+                require(lastBar.activeInHierarchy && !Sheet() && !Has("Hit") && !Has("Die_Red"),
+                    "The defeated unit or outcome revealed a future tower hit.");
+                yield return null;
+            }
+            require(!lastBar.activeInHierarchy && Has("Hit") && Has("Die_Red"),
+                "The tower kill must remove the health bar and play the red death once.");
+            foreach (var item in WaitForScreen(lethal)) yield return item;
+            double resultDeadline = Time.realtimeSinceStartupAsDouble + 5;
+            while (!Sheet() && Time.realtimeSinceStartupAsDouble < resultDeadline) yield return null;
+            require(Sheet(), "Missing tower victory.");
+            yield return new WaitForSecondsRealtime(.75f);
+            foreach (var item in WaitForScreen(snapshot("ChessTowerVictory"))) yield return item;
+            require(view.TryBack() && returns == 2, "Return exactly once after the tower victory.");
+            view.Hide();
+            require(!view.TryBack() && returns == 2, "Dismissed victory consumed a second Escape.");
+            Show(board);
+            yield return null;
+            require(Sheet() && Silent() && !Has("BulletBlue") && !Has("Die_Red"),
+                "Resuming the victory sheet replayed a tower kill.");
+            view.Hide();
+
             board = new LegacyCareerChessBoard(new Random(1729), Gank(false, true));
             Show(board);
             while (!board.IsComplete) yield return null;
