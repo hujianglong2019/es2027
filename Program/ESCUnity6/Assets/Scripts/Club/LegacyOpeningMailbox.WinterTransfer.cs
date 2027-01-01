@@ -2,7 +2,6 @@ using System;
 using System.Globalization;
 using UnityEngine;
 using UnityEngine.UI;
-using static ESportsClub.Club.LegacyOpeningScheduleView;
 using static ESportsClub.Club.LegacyTitleGameSettings;
 
 namespace ESportsClub.Club
@@ -12,7 +11,8 @@ namespace ESportsClub.Club
         private const int TransferCategory = 5;
         private LegacyOpeningMailGroup winterTransferGroup;
         private RectTransform winterTransferPanel;
-        private Text winterTransferDates, winterTransferTitle;
+        private ScrollRect winterTransferScroll;
+        private Text winterTransferBody, winterTransferDates, winterTransferTitle;
         private static string WinterSubject => Localize("冬季转会窗口已开放", "Winter transfer window open");
         private Button acknowledgeWinterTransfer, openWinterMarket;
         private LegacyOpeningWinterTransfer showingWinterTransfer;
@@ -40,7 +40,7 @@ namespace ESportsClub.Club
             string date = notice.OpensOn == currentDate.Date ? todayLabel :
                 string.Format(CultureInfo.InvariantCulture, daysAgoFormat, (currentDate - notice.OpensOn).Days);
             winterTransferGroup.SetCategoryLabel(category.options[TransferCategory].text);
-            winterTransferGroup.Show(true, date, WinterSubject, LegacyOpeningLeague.WelcomeLetter.Sender);
+            winterTransferGroup.Show(true, date, WinterSubject, SecretaryName, SecretaryPortrait);
             winterTransferGroup.SetReadState(notice.Acknowledged, showingWinterTransfer == notice);
             return notice;
         }
@@ -81,25 +81,33 @@ namespace ESportsClub.Club
             showingWinterTransfer = notice;
             DateTime closes = league.ContractMarket.WindowCloses(notice.OpensOn).Value;
             winterTransferTitle.text = WinterSubject;
+            winterTransferBody.text = Localize("冬季转会期内，可在转会中心买入选手或将队员挂牌出售。",
+                "During the winter transfer window, you can buy players or list them for sale.");
             winterTransferDates.text = Localize("挂牌转会开放日期", "Listed transfer dates") +
                 $"\n{FormatDate(notice.OpensOn)} – {FormatDate(closes)}";
-            acknowledgeWinterTransfer.GetComponentInChildren<Text>(true).text = Localize("确认", "Confirm");
-            openWinterMarket.GetComponentInChildren<Text>(true).text = Localize("去转会中心", "Transfer center");
             UpdateWinterTransferPanel();
+            ResetFinanceMailScroll(winterTransferScroll);
         }
 
         private void UpdateWinterTransferPanel()
         {
-            winterTransferGroup.SetReadState(showingWinterTransfer.Acknowledged, selected: true);
+            bool pending = !showingWinterTransfer.Acknowledged;
+            winterTransferGroup.SetReadState(!pending, selected: true);
             winterTransferPanel.gameObject.SetActive(true);
-            acknowledgeWinterTransfer.gameObject.SetActive(!showingWinterTransfer.Acknowledged);
-            openWinterMarket.interactable = league.ContractMarket.WindowOpen(currentDate);
+            SetFinanceMailConfirmation(acknowledgeWinterTransfer, pending);
+            acknowledgeWinterTransfer.gameObject.SetActive(pending);
+            openWinterMarket.interactable = league.ContractMarket.WindowStart(currentDate) == showingWinterTransfer.OpensOn;
+            openWinterMarket.GetComponentInChildren<Text>(true).text = openWinterMarket.interactable
+                ? Localize("去转会中心", "Transfer center") : Localize("本期已结束", "Window closed");
             RefreshUnreadCount();
         }
 
         private void AcknowledgeWinterTransfer(bool openMarket)
         {
-            if (showingWinterTransfer == null)
+            var action = openMarket ? openWinterMarket : acknowledgeWinterTransfer;
+            if (showingWinterTransfer == null || !action.isActiveAndEnabled || !action.IsInteractable() ||
+                league.GetWinterTransferNotice(currentDate) != showingWinterTransfer ||
+                openMarket && league.ContractMarket.WindowStart(currentDate) != showingWinterTransfer.OpensOn)
                 return;
             bool changed = showingWinterTransfer.TryAcknowledge();
             UpdateWinterTransferPanel();
@@ -111,30 +119,21 @@ namespace ESportsClub.Club
 
         private void CreateWinterTransferPanel()
         {
-            var original = (RectTransform)message.transform;
-            winterTransferPanel = Rect("Winter Transfer Notice", original.parent, original.anchorMin, original.anchorMax);
-            winterTransferPanel.pivot = original.pivot;
-            winterTransferPanel.sizeDelta = original.sizeDelta;
-            winterTransferPanel.anchoredPosition = original.anchoredPosition;
-            winterTransferPanel.gameObject.AddComponent<Image>().color = new Color(0.12f, 0.17f, 0.24f, 0.98f);
-            winterTransferTitle = Label("Winter Window Heading", winterTransferPanel, sender.font, "", 27,
-                new Vector2(0.07f, 0.77f), new Vector2(0.93f, 0.95f), TextAnchor.MiddleLeft);
-            winterTransferDates = Label("Winter Window Dates", winterTransferPanel, sender.font, "", 22,
-                new Vector2(0.07f, 0.42f), new Vector2(0.93f, 0.74f), TextAnchor.MiddleLeft);
-            acknowledgeWinterTransfer = AddButton("Acknowledge Winter Transfer", 0.44f, 0.65f, false);
-            openWinterMarket = AddButton("Open Winter Transfer Market", 0.67f, 0.93f, true);
-
-            Button AddButton(string name, float left, float right, bool toMarket)
-            {
-                var rect = Rect(name, winterTransferPanel, new Vector2(left, 0.10f), new Vector2(right, 0.25f));
-                var background = rect.gameObject.AddComponent<Image>();
-                background.color = new Color(0.19f, 0.30f, 0.43f, 1f);
-                var button = rect.gameObject.AddComponent<Button>();
-                button.targetGraphic = background;
-                button.onClick.AddListener(() => AcknowledgeWinterTransfer(toMarket));
-                Label("Label", rect, sender.font, "", 20, Vector2.zero, Vector2.one);
-                return button;
-            }
+            // SendTransferWindowOpen uses Content_OnlyText and the common secretary header.
+            winterTransferPanel = CreateMailPaper("Winter Transfer Notice");
+            winterTransferTitle = sharedSubject;
+            winterTransferScroll = CreatePlayerLetter(winterTransferPanel, out winterTransferBody);
+            winterTransferScroll.content.name = "Content_OnlyText";
+            winterTransferDates = Instantiate(winterTransferBody, winterTransferScroll.content, false);
+            winterTransferDates.name = "Winter Window Dates";
+            acknowledgeWinterTransfer = CreateFinanceMailConfirmation(winterTransferPanel,
+                "Acknowledge Winter Transfer", () => AcknowledgeWinterTransfer(false));
+            openWinterMarket = Instantiate(acknowledgeWinterTransfer, acknowledgeWinterTransfer.transform.parent, false);
+            openWinterMarket.name = "Open Winter Transfer Market";
+            ((RectTransform)openWinterMarket.transform).anchoredPosition += Vector2.left * 165;
+            openWinterMarket.transform.GetChild(1).gameObject.SetActive(false);
+            openWinterMarket.onClick = new Button.ButtonClickedEvent();
+            openWinterMarket.onClick.AddListener(() => AcknowledgeWinterTransfer(true));
         }
     }
 }

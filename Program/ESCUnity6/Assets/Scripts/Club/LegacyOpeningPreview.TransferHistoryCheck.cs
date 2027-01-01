@@ -163,6 +163,79 @@ namespace ESportsClub.Club
             press("Close Transfer History");
             yield return null;
             require(button("Open Transfer History")?.IsInteractable() == true, "Return to the transfer centre.");
+            press("Dismiss Free Market");
+            yield return null;
+
+            // The Jan 2019 notice is a separate club. Open its real home and required letter
+            // rather than layering a detached mailbox over the 2017 transfer history.
+            Destroy(home.gameObject);
+            yield return null;
+            var winter = new LegacyOpeningLeague(config, identity, gameSeed: 17729, unitySeed: 38467);
+            winter.SelectLeague(config.LeagueId);
+            winter.Settings.SetEmailEnabled(LegacyOpeningSettings.EmailType.Welcome, false);
+            winter.ConfirmTeam();
+            var january = new DateTime(2019, 1, 1);
+            winter.ProcessWinterTransferWindow(january);
+            var pending = winter.CaptureWinterTransfer();
+            winter.ManagerTutorial.SetEnabled(false);
+            league = winter;
+            home = Instantiate(homePrefab, transform, false);
+            home.Show(winter, january);
+            RefreshFacilityRooms();
+            yield return null;
+            var mail = home.GetComponentInChildren<LegacyOpeningMailbox>();
+            require(mail != null && home.CurrentDate == january && button("Acknowledge Winter Transfer") != null,
+                "Stop on the required winter letter on the first morning of the transfer window.");
+            int changes = 0, requests = 0;
+            mail.WinterTransferChanged += () => changes++;
+            mail.WinterMarketRequested += () => requests++;
+            LegacyOpeningMailGroup letter = null;
+            IEnumerable OpenWindow(DateTime day)
+            {
+                mail.Show(winter, day);
+                yield return null;
+                letter = mail.GetComponentsInChildren<LegacyOpeningMailGroup>(true).Single(g => g.name == "Winter Transfer Mail");
+                ScrollTo(letter.Row);
+                yield return null;
+                ClickStandalone(letter.Row.GetComponent<Button>());
+                yield return null;
+            }
+            letter = mail.GetComponentsInChildren<LegacyOpeningMailGroup>(true).Single(g => g.name == "Winter Transfer Mail");
+            foreach (var step in Capture("WinterWindow")) yield return step;
+            var paper = mail.GetComponentsInChildren<ScrollRect>().Single(s => s.name == "Winter Transfer Notice");
+            var body = paper.content.Find("Text").GetComponent<Text>();
+            var dates = paper.content.Find("Winter Window Dates").GetComponent<Text>();
+            var confirm = button("Acknowledge Winter Transfer");
+            var market = button("Open Winter Transfer Market");
+            require(winter.HasPendingWinterTransfer && !letter.Read && letter.SenderPortrait != null &&
+                paper.content.name == "Content_OnlyText" && Visible(body) && Visible(dates) &&
+                body.text.Contains(LegacyTitleGameSettings.Localize("转会期", "transfer window")) &&
+                dates.text.Contains(LegacyTitleGameSettings.FormatDate(january.AddDays(29))) &&
+                confirm.transform.Find("ShineBG").gameObject.activeInHierarchy && Visible(market.GetComponentInChildren<Text>()),
+                "Opening the secretary's original winter notice must show the dates and wait for a reply.");
+            ClickStandalone(confirm);
+            confirm.onClick.Invoke();
+            winter.RestoreWinterTransfer(winter.CaptureWinterTransfer(), january);
+            foreach (var step in OpenWindow(january)) yield return step;
+            require(changes == 1 && letter.Read && !confirm.gameObject.activeSelf && market.IsInteractable(),
+                "Remember the reply once and keep the transfer centre available on reread.");
+            ClickStandalone(market);
+            foreach (var step in Capture("WinterMarket")) yield return step;
+            require(changes == 1 && requests == 1 && !mail.gameObject.activeInHierarchy &&
+                home.GetComponentsInChildren<Button>().Any(b => b.name == "Contract Candidate" && b.IsInteractable()),
+                "Opening the centre must show live listings without acknowledging the same notice twice.");
+            var later = winter.ContractMarket.WindowsInYear(january.Year).First(w => w.Start > january).Start;
+            winter.RestoreWinterTransfer(pending, later);
+            home.Show(winter, later);
+            yield return null;
+            foreach (var step in OpenWindow(later)) yield return step;
+            foreach (var step in Capture("WinterExpired")) yield return step;
+            require(market.GetComponentInChildren<Text>().text == LegacyTitleGameSettings.Localize("本期已结束", "Window closed"),
+                "Distinguish the old January notice from the next open transfer window.");
+            market.onClick.Invoke();
+            require(winter.HasPendingWinterTransfer && market.isActiveAndEnabled && !market.IsInteractable() &&
+                requests == 1 && changes == 1,
+                "An overdue January notice must not open another transfer window or silently confirm.");
         }
     }
 }
