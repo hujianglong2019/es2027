@@ -41,7 +41,7 @@ namespace ESportsClub.Club
         private Text filterHeading;
         private readonly List<(Text Label, FilterKind Kind, int Ability)> filterShortcuts = new();
         private Dictionary<int, LegacyOpeningConfig> filterDivisions;
-        private Sprite filterCheckmark;
+        private Transform filterItem;
         private Dropdown filterKind, filterComparison, filterOption, filterRegion, filterJoin;
         private string[] regionKeys = Array.Empty<string>();
         private InputField filterFirst, filterLast;
@@ -138,33 +138,32 @@ namespace ESportsClub.Club
             filterHeading = body.Find("Title/Text").GetComponent<Text>();
             filterHeading.name = "Filter Heading";
             LegacyOpeningFreeMarketView.FitLabels(body);
-            Button("New Listed Transfer Condition", body, "新条件", () => { if (CommitEditor()) EditCondition(-1); }, 0.04f, 0.35f, 0.22f, 0.42f);
+            FilterAction("New Listed Transfer Condition", body, "新条件", () => { if (CommitEditor()) EditCondition(-1); }, 0.04f, 0.35f, 0.22f, 0.42f);
             filterRows = Rect("Listed Transfer Conditions", body, 0.04f, 0.44f, 0.96f, 0.82f);
-            previousFilterPage = Button("Previous Filter Page", body, "上一页", () => ChangeFilterPage(-1), 0.62f, 0.35f, 0.73f, 0.42f);
+            previousFilterPage = FilterAction("Previous Filter Page", body, "上一页", () => ChangeFilterPage(-1), 0.62f, 0.35f, 0.73f, 0.42f);
             filterPageText = Label("Filter Pages", body, "", 16, 0.74f, 0.35f, 0.84f, 0.42f, TextAnchor.MiddleCenter);
-            nextFilterPage = Button("Next Filter Page", body, "下一页", () => ChangeFilterPage(1), 0.85f, 0.35f, 0.96f, 0.42f);
-            // UITransfers/Filter uses the same common/select sprite as the settings toggles.
-            filterCheckmark = Resources.Load<GameObject>("UI/Club/title_settings")
-                .GetComponentsInChildren<Image>(true).Select(image => image.sprite)
-                .FirstOrDefault(sprite => sprite != null && sprite.name == "select");
-            filterKind = FilterDropdown(body, "Listed Filter Kind", 0.04f, 0.225f, 0.17f, 0.30f, FilterNames);
-            filterComparison = FilterDropdown(body, "Listed Filter Comparison", 0.18f, 0.225f, 0.32f, 0.30f);
-            filterOption = FilterDropdown(body, "Listed Filter Option", 0.33f, 0.225f, 0.54f, 0.30f);
-            filterRegion = FilterDropdown(body, "Listed Filter Region", 0.55f, 0.225f, 0.76f, 0.30f);
-            filterFirst = FilterInput(body, "Listed Filter First", 0.55f, 0.65f);
-            filterLast = FilterInput(body, "Listed Filter Last", 0.66f, 0.76f);
-            filterJoin = FilterDropdown(body, "Listed Filter Join", 0.40f, 0.35f, 0.60f, 0.42f, "同时满足", "满足其一");
-            filterSaveText = Button("Save Listed Transfer Condition", body, Localize("添加条件", "Add rule"), () =>
+            nextFilterPage = FilterAction("Next Filter Page", body, "下一页", () => ChangeFilterPage(1), 0.85f, 0.35f, 0.96f, 0.42f);
+            // The same item is available when the full transfer market hasn't been opened (squad and free agents).
+            filterItem = Resources.Load<GameObject>("UI/Club/player_market").transform
+                .Find("Filter/Scroll View").GetComponent<ScrollRect>().content.GetChild(0);
+            filterKind = FilterDropdown(body, "FilterType", "Listed Filter Kind", 0.04f, 0.225f, 0.17f, 0.30f, FilterNames);
+            filterComparison = FilterDropdown(body, "FilterOperate", "Listed Filter Comparison", 0.18f, 0.225f, 0.32f, 0.30f);
+            filterOption = FilterDropdown(body, "Content_Text/string_Dropdown1", "Listed Filter Option", 0.33f, 0.225f, 0.54f, 0.30f);
+            filterRegion = FilterDropdown(body, "Content_Text/string_Dropdown2", "Listed Filter Region", 0.55f, 0.225f, 0.76f, 0.30f);
+            filterFirst = FilterInput(body, "Content_Text/Content_InputField1", "Listed Filter First", 0.55f, 0.65f);
+            filterLast = FilterInput(body, "Content_Text/Content_InputField2", "Listed Filter Last", 0.66f, 0.76f);
+            filterJoin = FilterDropdown(body, "AndOr", "Listed Filter Join", 0.40f, 0.35f, 0.60f, 0.42f, "同时满足", "满足其一");
+            filterSaveText = FilterAction("Save Listed Transfer Condition", body, Localize("添加条件", "Add rule"), () =>
             {
                 editorChanged = true;
                 if (CommitEditor())
                     EditCondition(-1);
-            }, 0.78f, 0.225f, 0.96f, 0.30f).GetComponentInChildren<Text>();
+            }, 0.78f, 0.225f, 0.96f, 0.30f, true).GetComponentInChildren<Text>();
             filterUnit = Label("Listed Filter Unit", body, "", 15, 0.04f, 0.16f, 0.96f, 0.21f);
             filterError = Label("Listed Filter Error", body, "", 16, 0.04f, 0.10f, 0.70f, 0.15f);
-            Button("Cancel Listed Transfer Filters", body, "取消", CloseFilters, 0.78f, 0.025f, 0.96f, 0.095f);
+            FilterAction("Cancel Listed Transfer Filters", body, "取消", CloseFilters, 0.78f, 0.025f, 0.96f, 0.095f);
             sharedFilterHint = Label("Shared Market Filters", body, "", 16, .04f, .025f, .515f, .095f);
-            searchFreeAgents = Button("Search Free Agents With Filters", body, "", () =>
+            searchFreeAgents = FilterAction("Search Free Agents With Filters", body, "", () =>
             {
                 HideFilterMenus();
                 if (CommitEditor()) ApplyFilters(findFreeAgents: true);
@@ -266,21 +265,24 @@ namespace ESportsClub.Club
             menuDismiss.gameObject.SetActive(false);
         }
 
-        private Dropdown FilterDropdown(RectTransform parent, string name, float left, float bottom, float right, float top,
-            params string[] options)
+        private Button FilterAction(string name, RectTransform panel, string caption, Action click,
+            float left, float bottom, float right, float top, bool primary = false)
         {
-            var prefab = Resources.Load<GameObject>("UI/Club/transfer_history");
-            var control = Object.Instantiate(prefab.transform.Find("Season").GetComponent<Dropdown>(), parent, false);
+            var button = LegacyOpeningFreeMarketView.FilterAction(panel, font, primary ? "btnSearch" : "btnReset",
+                name, left, right, click);
+            FitMarketRow((RectTransform)button.transform, left, bottom, right, top);
+            button.GetComponentInChildren<Text>().text = caption;
+            return button;
+        }
+
+        private Dropdown FilterDropdown(RectTransform parent, string path, string name, float left, float bottom,
+            float right, float top, params string[] options)
+        {
+            var control = Object.Instantiate(filterItem.Find(path).GetComponent<Dropdown>(), parent, false);
             control.name = name;
-            var rect = (RectTransform)control.transform;
-            rect.anchorMin = new Vector2(left, bottom);
-            rect.anchorMax = new Vector2(right, top);
-            rect.offsetMin = rect.offsetMax = Vector2.zero;
-            control.targetGraphic.color = new Color32(62, 68, 84, 255);
-            rect.Find("Arrow").GetComponent<Image>().color = new Color32(148, 158, 173, 255);
-            control.template.GetComponent<Image>().color = new Color32(23, 25, 35, 212);
-            if (filterCheckmark != null)
-                control.template.Find("Viewport/Content/Item/Item Checkmark").GetComponent<Image>().sprite = filterCheckmark;
+            FitMarketRow((RectTransform)control.transform, left, bottom, right, top);
+            control.captionText.raycastTarget = false;
+            control.GetComponent<Image>().raycastTarget = true;
             foreach (var label in control.GetComponentsInChildren<Text>(true))
             {
                 label.font = font;
@@ -320,13 +322,19 @@ namespace ESportsClub.Club
             control.RefreshShownValue();
         }
 
-        private InputField FilterInput(RectTransform parent, string name, float left, float right)
+        private InputField FilterInput(RectTransform parent, string path, string name, float left, float right)
         {
-            var rect = Rect(name, parent, left, 0.225f, right, 0.30f);
-            var input = rect.gameObject.AddComponent<InputField>();
-            input.targetGraphic = Tint(rect, new Color(0.16f, 0.23f, 0.34f));
-            input.textComponent = Label("Value", rect, "", 18, 0.06f, 0, 0.94f, 1, TextAnchor.MiddleCenter);
+            var input = Object.Instantiate(filterItem.Find(path).GetComponent<InputField>(), parent, false);
+            input.name = name;
+            FitMarketRow((RectTransform)input.transform, left, .225f, right, .30f);
             input.contentType = InputField.ContentType.IntegerNumber;
+            input.characterLimit = 18;
+            input.GetComponent<Image>().raycastTarget = true;
+            input.textComponent.font = font;
+            input.textComponent.raycastTarget = false;
+            input.textComponent.supportRichText = false;
+            input.textComponent.alignment = TextAnchor.MiddleCenter;
+            if (input.placeholder != null) input.placeholder.gameObject.SetActive(false);
             return input;
         }
 
@@ -502,29 +510,50 @@ namespace ESportsClub.Club
                 int index = filterPage * FilterPageSize + i;
                 var condition = draftFilters[index];
                 float top = 1f - i / (float)FilterPageSize, bottom = top - 0.18f;
-                Button("Toggle Listed Filter " + index, filterRows, condition.Disabled ? Localize("已停用", "Off") : Localize("已启用", "On"), () =>
+                var row = Rect("Filter Rule " + index, filterRows, 0, bottom, 1, top);
+
+                // Use the actual player_market Toggle and reorder/delete controls. Keep the editor below the list
+                // so an invalid draft can be corrected without replacing the last successful search.
+                RectTransform Part(string path, float left, float right)
+                {
+                    var part = (RectTransform)Object.Instantiate(filterItem.Find(path), row, false);
+                    FitMarketRow(part, left, .11f, right, .89f);
+                    return part;
+                }
+
+                var toggle = Part("Toggle", .012f, .046f).GetComponent<Toggle>();
+                toggle.name = "Toggle Listed Filter " + index;
+                var background = (RectTransform)toggle.transform.Find("Background");
+                FitMarketRow(background, .06f, .06f, .94f, .94f);
+                background.GetComponent<Image>().raycastTarget = true;
+                toggle.SetIsOnWithoutNotify(!condition.Disabled);
+                toggle.onValueChanged.AddListener(on =>
                 {
                     if (!CommitEditor())
+                    {
+                        toggle.SetIsOnWithoutNotify(!draftFilters[index].Disabled);
                         return;
-                    draftFilters[index].Disabled = !draftFilters[index].Disabled;
+                    }
+                    draftFilters[index].Disabled = !on;
                     DrawConditions();
-                }, 0, bottom, 0.12f, top);
-                Button("Edit Listed Filter " + index, filterRows, Describe(condition, index), () =>
+                });
+                Connect(Part("MoveUp", .073f, .107f), "Move Listed Filter Up " + index,
+                    () => MoveCondition(index, -1)).interactable = index > 0;
+                Connect(Part("MoveDown", .123f, .157f), "Move Listed Filter Down " + index,
+                    () => MoveCondition(index, 1)).interactable = index + 1 < draftFilters.Count;
+                var edit = FilterAction("Edit Listed Filter " + index, row, Describe(condition, index), () =>
                 {
-                    if (CommitEditor())
-                        EditCondition(index);
-                }, 0.13f, bottom, 0.66f, top);
-                Button("Move Listed Filter Up " + index, filterRows, Localize("上移", "Up"), () => MoveCondition(index, -1),
-                    0.67f, bottom, 0.76f, top).interactable = index > 0;
-                Button("Move Listed Filter Down " + index, filterRows, Localize("下移", "Down"), () => MoveCondition(index, 1),
-                    0.77f, bottom, 0.87f, top).interactable = index < draftFilters.Count - 1;
-                Button("Remove Listed Filter " + index, filterRows, Localize("删除", "Delete"), () =>
+                    if (CommitEditor()) EditCondition(index);
+                }, .179f, .09f, .926f, .91f, index == editingFilter);
+                var summary = edit.GetComponentInChildren<Text>();
+                summary.alignment = TextAnchor.MiddleLeft;
+                FitMarketRow(summary.rectTransform, .02f, 0, .98f, 1);
+                Connect(Part("btnDelete", .939f, .991f), "Remove Listed Filter " + index, () =>
                 {
-                    if (!CommitEditor())
-                        return;
+                    if (!CommitEditor()) return;
                     draftFilters.RemoveAt(index);
                     EditCondition(-1);
-                }, 0.88f, bottom, 1, top);
+                });
             }
         }
 

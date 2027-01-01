@@ -493,7 +493,7 @@ namespace ESportsClub.Editor
                 "Ordered conditions combine nationality, ability, league and contract with the first two rules.");
 
             Click(home, "Open Listed Transfer Filters");
-            Click(home, "Toggle Listed Filter 1");
+            Control<Toggle>(home, "Toggle Listed Filter 1").isOn = false;
             Click(home, "Move Listed Filter Down 2");
             Click(home, "Remove Listed Filter 4");
             Click(home, "New Listed Transfer Condition");
@@ -535,7 +535,7 @@ namespace ESportsClub.Editor
             Click(home, "Edit Listed Filter 3");
             Check(NationOptions().SequenceEqual(chineseNations) && Control<Dropdown>(home, "Listed Filter Option").value == nationIndex,
                 "Switching back must preserve the selected nation in both games.");
-            Click(home, "Toggle Listed Filter 1");
+            Control<Toggle>(home, "Toggle Listed Filter 1").isOn = true;
             Click(home, "Cancel Listed Transfer Filters");
             CheckRows(MatchesSavedFilters, "Cancelling an edit preserves the applied search.");
 

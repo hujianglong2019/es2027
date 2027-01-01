@@ -2055,8 +2055,41 @@ namespace ESportsClub.Club
                     int.Parse(b.transform.Find("Age").GetComponent<Text>().text) >= 20), "Only players meeting the age rule.");
             press("Open Listed Transfer Filters");
             foreach (var step in Capture("Editor")) yield return step;
+            Toggle RuleToggle(int index) => home.GetComponentsInChildren<Toggle>()
+                .Single(control => control.name == "Toggle Listed Filter " + index);
+            press("Edit Listed Filter 0");
+            yield return null;
+            var ruleAge = home.GetComponentsInChildren<InputField>().Single(input => input.name == "Listed Filter First");
+            require(ruleAge.text == "20" && RuleToggle(0).isOn, "Age rule should be enabled with the saved minimum.");
+            ruleAge.text = "0";
+            ClickStandalone(RuleToggle(0));
+            yield return null;
+            require(RuleToggle(0).isOn && home.GetComponentsInChildren<Text>().Any(label =>
+                label.name == "Listed Filter Error" && !string.IsNullOrEmpty(label.text)),
+                "An invalid age must not disable the rule.");
+            ruleAge.text = "21";
+            ClickStandalone(RuleToggle(0));
+            yield return null;
+            require(!RuleToggle(0).isOn && button("Edit Listed Filter 0").GetComponentInChildren<Text>().text.Contains("21"),
+                "Disabling a rule should preserve its updated draft.");
+            press("New Listed Transfer Condition");
+            yield return null;
+            press("Save Listed Transfer Condition");
+            yield return null;
+            press("Move Listed Filter Up 1");
+            foreach (var step in Capture("EditorReordered")) yield return step;
+            require(RuleToggle(0).isOn && !RuleToggle(1).isOn &&
+                button("Edit Listed Filter 1").GetComponentInChildren<Text>().text.Contains("21"),
+                "Rule order and the disabled state should move together.");
+            press("Remove Listed Filter 0");
+            yield return null;
+            require(!RuleToggle(0).isOn && !button("Move Listed Filter Down 0").IsInteractable(),
+                "Deleting the other rule must keep the disabled age draft.");
             press("Cancel Listed Transfer Filters");
             yield return null;
+            filters = market.CaptureFilters();
+            require(filters.Length == 1 && !filters[0].Disabled && filters[0].First == 20,
+                "Cancelling must leave the last applied search intact.");
             press("Reset Market Rules");
             yield return null;
             require(market.CaptureFilters().Length == 0 && PlayerName() == name, "Reset must restore the original player order.");
