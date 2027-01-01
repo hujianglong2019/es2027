@@ -156,13 +156,13 @@ namespace ESportsClub.Club
         internal bool InTeamMenu => home != null && (Listing || ShowingStatus);
         internal int CurrentMemberId => team.members[memberIndex].id;
 
-        internal void ShowRival(LegacyPlayerCareer state, LegacyPlayerCareer.PracticeDefinition opponent)
+        internal void ShowRival(LegacyPlayerCareer state, LegacyPlayerCareer.PracticeDefinition opponent, int slot = 0)
         {
             career = state;
-            Show(opponent);
+            Show(opponent, slot);
         }
 
-        internal void Show(LegacyPlayerCareer.PracticeDefinition opponent = null)
+        internal void Show(LegacyPlayerCareer.PracticeDefinition opponent = null, int slot = 0)
         {
             Hide();
             home = null;
@@ -183,7 +183,7 @@ namespace ESportsClub.Club
                     };
                 }).ToArray()
             };
-            OpenRoster(0);
+            OpenRoster(slot);
         }
 
         internal void ShowTeam(LegacyPlayerCareer state, Action<int> showBag, bool startOnStatus)

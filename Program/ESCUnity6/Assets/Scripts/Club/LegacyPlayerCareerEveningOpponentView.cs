@@ -13,6 +13,9 @@ namespace ESportsClub.Club
     {
         private static readonly string[] Positions = { "\u4e0a\u5355", "\u6253\u91ce", "\u4e2d\u5355", "\u5c04\u624b", "\u8f85\u52a9" };
         private readonly GameObject root;
+        private LegacyPlayerCareer career;
+        private RectTransform scoutLayer;
+        private LegacyPlayerCareerCoachRosterView scout;
         private readonly Action refreshCaptions;
         private readonly ScrollRect scroll;
         private readonly Transform template;
@@ -69,10 +72,10 @@ namespace ESportsClub.Club
             Hide();
         }
 
-        internal void Show(IReadOnlyList<Team> availableTeams, Func<int, bool> hasDefeated, int remaining = LegacyPlayerCareer.DailyFriendlyAllowance,
-            bool attemptReserved = false)
+        internal void Show(LegacyPlayerCareer state, int remaining, bool attemptReserved = false)
         {
-            teams = availableTeams;
+            career = state;
+            teams = state.EveningOpponents;
             refreshCaptions();
             root.transform.SetAsLastSibling();
             root.SetActive(true);
@@ -80,7 +83,7 @@ namespace ESportsClub.Club
             {
                 if (index == rows.Count)
                     AddRow(index, teams[index].members.Length);
-                SetTeam(rows[index], teams[index], hasDefeated(teams[index].id));
+                SetTeam(rows[index], teams[index], career.HasDefeatedEveningTeam(teams[index].id));
             }
             for (int index = teams.Count; index < rows.Count; index++)
                 rows[index].gameObject.SetActive(false);
@@ -96,10 +99,39 @@ namespace ESportsClub.Club
             scroll.verticalNormalizedPosition = 1f;
         }
 
-        internal void Hide() => root.SetActive(false);
+        internal void Hide()
+        {
+            scout?.Hide();
+            if (scoutLayer != null)
+                scoutLayer.gameObject.SetActive(false);
+            root.SetActive(false);
+        }
+
+        // The original member callback inspects the selected slot, independently
+        // of the team row that will be confirmed for the friendly.
+        private void Inspect(int index, int slot)
+        {
+            var opponent = career.ScoutFriendlyOpponent(teams[index].id);
+            if (opponent == null || scout?.IsOpen == true)
+                return;
+            if (scout == null)
+            {
+                scoutLayer = LegacyOpeningScheduleView.Rect("Friendly Opponent Overlay", root.transform, Vector2.zero, Vector2.one);
+                scoutLayer.gameObject.AddComponent<Image>().color = Color.clear;
+                scout = new LegacyPlayerCareerCoachRosterView(scoutLayer, times.font, () => scoutLayer.gameObject.SetActive(false));
+            }
+            scoutLayer.SetAsLastSibling();
+            scoutLayer.gameObject.SetActive(true);
+            LegacyOpeningModalBackdrop.Show(scoutLayer, .86f);
+            scout.ShowRival(career, opponent, slot);
+        }
+
+        internal void UpdateShortcuts() => scout?.UpdateShortcuts();
 
         internal bool TryConfirm()
         {
+            if (scout?.IsOpen == true)
+                return true;
             if (!root.activeInHierarchy || !confirm.interactable)
                 return false;
             confirm.onClick.Invoke();
@@ -108,6 +140,8 @@ namespace ESportsClub.Club
 
         internal bool TryBack()
         {
+            if (scout?.TryBack() == true)
+                return true;
             if (!root.activeInHierarchy || back == null)
                 return false;
             back.onClick.Invoke();
@@ -133,7 +167,11 @@ namespace ESportsClub.Club
                 var button = member.GetComponent<Button>();
                 button.onClick.RemoveAllListeners();
                 LegacyPlayerCareerInterfaceAudio.Bind(button, LegacyPlayerCareerInterfaceAudio.Cue.Select);
-                button.onClick.AddListener(() => Select(index, slot));
+                button.onClick.AddListener(() => Inspect(index, slot));
+                var level = TextAt(member, "Level");
+                level.color = new Color32(255, 207, 57, 255);
+                LegacyPlayerCareerHeroCatalogView.Fit(level);
+                LegacyPlayerCareerHeroCatalogView.Fit(TextAt(member, "Position/Text"));
                 member.Find("Icon").GetComponent<Image>().sprite = portrait;
             }
             rows.Add(row);

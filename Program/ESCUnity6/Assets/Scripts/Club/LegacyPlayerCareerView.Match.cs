@@ -46,6 +46,7 @@ namespace ESportsClub.Club
             practice?.UpdateShortcuts();
             eveningLadder?.Tick(animationDelta);
             coachRoster?.UpdateShortcuts();
+            eveningOpponents?.UpdateShortcuts();
             settlement?.Tick(animationDelta);
             qualifierStory?.Tick(delta);
             bedroom?.Tick(delta);

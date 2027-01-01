@@ -52,6 +52,9 @@ namespace ESportsClub.Club
         internal bool CanChooseEveningPracticeOpponent => Node.id == FriendlyOpponentNode && current.calendar.friendlyReserved ||
             CanVisitEveningCoach && DailyPracticeRemaining > 0;
         internal int CompletedEveningPracticeCount => current.eveningPractice.receipts?.Length ?? 0;
+        internal PracticeDefinition ScoutFriendlyOpponent(int teamId) =>
+            EveningOpponents.Any(team => team.id == teamId) ? PracticeOpponentFor(teamId, current.rosterVersion) : null;
+
         internal PracticeDefinition ActivePracticeOpponent => PracticeOpponentFor(current.practice.opponent, current.rosterVersion);
         private IReadOnlyList<EveningPracticeReceipt> EveningPracticeReceipts => current.eveningPractice.receipts ??
             Array.Empty<EveningPracticeReceipt>();

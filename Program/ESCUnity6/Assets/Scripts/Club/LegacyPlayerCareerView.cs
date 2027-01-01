@@ -1111,7 +1111,7 @@ namespace ESportsClub.Club
             SetPanel(null);
             eveningOpponents ??= new LegacyPlayerCareerEveningOpponentView(root, font,
                 id => Progress(() => career.SelectPracticeOpponent(id)), null);
-            eveningOpponents.Show(career.EveningOpponents, career.HasDefeatedEveningTeam, career.DailyPracticeRemaining,
+            eveningOpponents.Show(career, career.DailyPracticeRemaining,
                 attemptReserved: true);
             notice.transform.SetAsLastSibling();
         }

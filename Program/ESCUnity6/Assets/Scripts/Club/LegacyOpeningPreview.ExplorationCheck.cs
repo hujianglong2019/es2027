@@ -1376,8 +1376,72 @@ namespace ESportsClub.Club
             foreach (var step in capture("Shop")) yield return step;
         }
 
+        private IEnumerable InspectFriendlyMembers(LegacyPlayerCareer career, Action<string> press,
+            Func<string, Button> button, Func<string, IEnumerable> capture, Action<bool, string> require)
+        {
+            var teams = career.EveningOpponents;
+            var rival = teams.First(team => team.id != 103);
+            string save = Path.Combine(Application.persistentDataPath, career.SaveFileName);
+            string before = File.ReadAllText(save);
+            int remaining = career.DailyPracticeRemaining;
+            string Card(int id) => $"Inspect Player Career Evening Opponent Member {id}";
+            Text Label(string name) => GetComponentsInChildren<Text>().Single(text => text.name == name);
+            foreach (var team in teams.Take(3))
+            foreach (var member in team.members)
+            {
+                var card = button(Card(member.id)).transform;
+                var level = card.Find("Level").GetComponent<Text>();
+                var position = card.Find("Position/Text").GetComponent<Text>();
+                require(level.text == $"Lv. {member.level}" && !string.IsNullOrWhiteSpace(position.text) &&
+                    new[] { level, position }.All(text => text.cachedTextGenerator.vertexCount > 0 &&
+                        text.cachedTextGenerator.characterCountVisible == text.text.Length),
+                    $"Empty or clipped friendly member card {member.id}.");
+            }
+
+            void CheckSlot(int slot)
+            {
+                var member = rival.members[slot];
+                var position = button(Card(member.id)).transform.Find("Position/Text").GetComponent<Text>();
+                require(Label("Player Career Coach Scout Nickname").text == member.nickname &&
+                    Label("Player Career Coach Scout Club").text == rival.name &&
+                    Label("Player Career Coach Scout Position").text == position.text &&
+                    button("Open Career Member Bag") == null, $"Wrong friendly member at {slot}.");
+            }
+            press(Card(rival.members[4].id));
+            yield return new WaitForSecondsRealtime(.55f);
+            CheckSlot(4);
+            playerCareer.ConfirmPreparationFromKeyboard();
+            yield return null;
+            CheckSlot(4);
+            foreach (var frame in capture("Scout")) yield return frame;
+            press("Next Player Career Coach Scout Member");
+            yield return null;
+            CheckSlot(0);
+            press("Open Player Career Coach Scout Talents");
+            foreach (var frame in capture("ScoutTalents")) yield return frame;
+            press("Previous Player Career Coach Scout Member");
+            yield return null;
+            CheckSlot(4);
+            press("Open Player Career Coach Scout Heroes");
+            yield return null;
+            press(GetComponentsInChildren<Button>().First(b =>
+                b.name.StartsWith("Player Career Coach Scout Hero ", StringComparison.Ordinal)).name);
+            yield return new WaitForSecondsRealtime(.5f);
+            require(button("Manage Career Member Skills") == null && button("Inspect Career Member Hero") != null,
+                "Friendly opponent hero pool should be view-only.");
+            foreach (var frame in capture("ScoutHeroes")) yield return frame;
+            press("Close Career Member Heroes");
+            yield return null;
+            press("Close Player Career Coach Scout");
+            yield return null;
+            require(button("Close Player Career Coach Scout") == null && career.DailyPracticeRemaining == remaining &&
+                button("Select Player Career Evening Opponent 103").transform.Find("Selected").gameObject.activeInHierarchy &&
+                File.ReadAllText(save) == before, "Scouting changed the friendly rival, allowance or save.");
+            foreach (var frame in capture("ScoutReturn")) yield return frame;
+        }
+
         private IEnumerable SelectDraftOpponent(Action<string> press, Func<string, Button> button,
-            Func<string, IEnumerable> capture)
+            Func<string, IEnumerable> capture, Action<bool, string> require, bool inspect = false)
         {
             press("Enter Free Time Activity");
             foreach (var frame in capture("Coach")) yield return frame;
@@ -1391,6 +1455,9 @@ namespace ESportsClub.Club
             foreach (var frame in capture("Opponents")) yield return frame;
             press("Select Player Career Evening Opponent 103");
             yield return null;
+            if (inspect)
+                foreach (var frame in InspectFriendlyMembers(playerCareer.StandaloneCareer, press, button, capture, require))
+                    yield return frame;
             press("Confirm Player Career Evening Opponent");
             yield return null;
         }
@@ -1398,8 +1465,8 @@ namespace ESportsClub.Club
         private IEnumerable InspectDraftBench(LegacyPlayerCareer career, string phase, Action<string> press,
             Func<string, Button> button, Func<string, IEnumerable> capture, Action<bool, string> require)
         {
-            foreach (var step in SelectDraftOpponent(press, button, capture)) yield return step;
             bool equipped = phase == "DraftEquipped", library = phase == "DraftLibrary";
+            foreach (var step in SelectDraftOpponent(press, button, capture, require, equipped || library)) yield return step;
             int slot = library ? Array.IndexOf(career.TeamMembers().ToArray(), 0) : equipped ? 0 : phase[^1] - '0';
             int[] starterPicks = library ? new[] { 5, 6, 22 } : new[] { 1 };
             int[] reservePicks = equipped ? new[] { 9, 27, 28 } : new[] { 2 };
@@ -1594,7 +1661,7 @@ namespace ESportsClub.Club
         private IEnumerable InspectDraftClock(LegacyPlayerCareer career, bool manual, string save,
             Action<string> press, Func<string, Button> button, Func<string, IEnumerable> capture, Action<bool, string> require)
         {
-            foreach (var step in SelectDraftOpponent(press, button, capture)) yield return step;
+            foreach (var step in SelectDraftOpponent(press, button, capture, require)) yield return step;
             press("Confirm Player Career Practice Lineup");
             yield return null;
             press(manual ? "Set Player Career Draft Hand" : "Set Player Career Draft CustomAuto");
