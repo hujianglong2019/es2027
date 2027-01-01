@@ -26,10 +26,15 @@ namespace ESportsClub.Club
         private float elapsed;
         internal bool PauseRequested { get; private set; }
 
-        internal LegacyOpeningCalendarAdvance(Transform parent, Font font, LegacyOpeningLeague state)
+        private readonly LegacyOpeningHomeView home;
+        private Action closeTeam;
+        internal bool ViewingTeam => closeTeam != null;
+
+        internal LegacyOpeningCalendarAdvance(LegacyOpeningHomeView owner, Font font, LegacyOpeningLeague state)
         {
+            home = owner;
             league = state;
-            root = LegacyOpeningCareerMenu.Instantiate("UI/Club/calendar_advance", parent, "UINextDay", font);
+            root = LegacyOpeningCareerMenu.Instantiate("UI/Club/calendar_advance", home.transform.parent, "UINextDay", font);
             root.transform.SetAsLastSibling();
             root.transform.Find("Bg").GetComponent<Image>().raycastTarget = true;
             strip = (RectTransform)root.transform.Find("Continue");
@@ -141,9 +146,15 @@ namespace ESportsClub.Club
                     {
                         var team = league.GetMatchTeam(side == 1 ? fixture.Team1Id : fixture.Team2Id);
                         var club = match.Find($"clubicon{side}");
-                        LegacyClubBadgeView.BindOriginal(club).ShowNamedBadge(team.Name, team.BadgeFigure,
-                            league.IdentityEditConfig.Colors);
-                        club.Find("name").GetComponent<Text>().resizeTextMaxSize = 16;
+                        var teamBadge = LegacyClubBadgeView.BindOriginal(club);
+                        teamBadge.ShowNamedBadge(team.Name, team.BadgeFigure, league.IdentityEditConfig.Colors);
+                        var name = (Text)teamBadge.ClubNameLabel;
+                        name.resizeTextMaxSize = 16;
+                        name.raycastTarget = true;
+                        var link = name.GetComponent<Button>() ?? name.gameObject.AddComponent<Button>();
+                        link.targetGraphic = name;
+                        link.onClick.RemoveAllListeners();
+                        link.onClick.AddListener(() => OpenTeam(link, team.Id));
                     }
                 }
             }
@@ -174,8 +185,18 @@ namespace ESportsClub.Club
             spinner.localRotation = Quaternion.Euler(0, 0, -360 * fraction);
         }
 
+        private void OpenTeam(Button link, int teamId)
+        {
+            if (ViewingTeam || PauseRequested || !link.isActiveAndEnabled || !link.IsInteractable()) return;
+            LegacyTitleSettingsView.PlayClick();
+            closeTeam = LegacyOpeningCupView.OpenClubLink(link, root.transform, "Upcoming Team", league,
+                home.CurrentDate, teamId, home.SavePlayerIdentity, () => closeTeam = null, host: home.transform);
+        }
+
         internal bool Ready()
         {
+            // Don't settle the pending date, move the cards or replace the fixture while inspecting either club.
+            if (ViewingTeam) return false;
             // A paused editor or the first frame after a scene load may have a zero frame delta.
             float delta = Time.unscaledDeltaTime;
             elapsed += Mathf.Min(.05f, delta > 0 ? delta : Time.fixedUnscaledDeltaTime);
@@ -193,6 +214,7 @@ namespace ESportsClub.Club
 
         internal void Close()
         {
+            closeTeam?.Invoke();
             root.SetActive(false);
             Object.Destroy(root);
         }

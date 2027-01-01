@@ -115,7 +115,8 @@ namespace ESportsClub.Club
             pregame.ResumePreparation(saved);
             return true;
         }
-        internal bool BlurFacility => (fpsPregame != null && fpsPregame.activeInHierarchy) || fpsResult != null ||
+        internal bool BlurFacility => calendarAdvance?.ViewingTeam == true ||
+            (fpsPregame != null && fpsPregame.activeInHierarchy) || fpsResult != null ||
             schedule?.IsOpen == true || (pregame != null && pregame.gameObject.activeInHierarchy) || ResearchOpen || training?.IsOpen == true || facility?.IsOpen == true || business?.IsOpen == true || leagueBusiness?.IsOpen == true ||
             publicityView?.IsOpen == true || endorsementView?.IsOpen == true || recruitment?.IsOpen == true ||
             finance?.IsOpen == true || scouting?.IsOpen == true || contractMarketView?.IsOpen == true ||
@@ -480,7 +481,7 @@ namespace ESportsClub.Club
 
         private IEnumerator AdvanceToMatchDay(DateTime matchDay)
         {
-            var strip = calendarAdvance = new LegacyOpeningCalendarAdvance(transform.parent, funds.font, league);
+            var strip = calendarAdvance = new LegacyOpeningCalendarAdvance(this, funds.font, league);
             while (currentDate < matchDay)
             {
                 strip.BeginDay(currentDate.AddDays(1));

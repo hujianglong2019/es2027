@@ -74,11 +74,28 @@ namespace ESportsClub.Club
                 "The next fixture should show its competition and both teams.");
             var file = snapshot(phase + "DayStrip");
             yield return new WaitForEndOfFrame();
+            float fraction = progress.localScale.x;
+            IEnumerable CaptureTeam(string screen)
+            {
+                yield return new WaitForSecondsRealtime(.38f);
+                require(home.BlurFacility && days == 0 && checkpoints == 0 && home.CurrentDate == start &&
+                    !pause.gameObject.activeInHierarchy && Mathf.Approximately(progress.localScale.x, fraction),
+                    "A roster must suspend the date strip without committing the day under the player.");
+                foreach (var step in WaitForScreen(snapshot(phase + screen))) yield return step;
+            }
+            bool own = Screen.width == 1920;
+            var link = card.Find(own ? "clubicon1/name" : "clubicon2/name").GetComponent<Text>();
+            foreach (var step in InspectClubLink(link, own ? fixture.Team1Id : fixture.Team2Id, press, button,
+                CaptureTeam, require, own ? "UpcomingHome" : "UpcomingAway")) yield return step;
+            require(days == 0 && checkpoints == 0 && pause.IsInteractable(), "Return to the same pending day.");
             ClickStandalone(pause);
             foreach (var step in WaitForScreen(file)) yield return step;
-            yield return new WaitForSecondsRealtime(.38f);
+            // The strip is destroyed at the end of the settlement frame, after the date checkpoint.
+            float closeBy = Time.realtimeSinceStartup + 4f;
+            while (Panel() != null && Time.realtimeSinceStartup < closeBy) yield return null;
             require(Panel() == null && home.CurrentDate == start.AddDays(1) && home.CheckContinueButton.interactable &&
-                days == 1 && checkpoints == 1, $"Pause must finish exactly one day. Days {days}, checkpoints {checkpoints}.");
+                days == 1 && checkpoints == 1, $"Pause must finish exactly one day. Days {days}, checkpoints {checkpoints}, " +
+                $"strip {Panel() != null}, date {home.CurrentDate:yyyy-MM-dd}, continue {home.CheckContinueButton.interactable}.");
             foreach (var step in WaitForScreen(snapshot(phase + "Paused"))) yield return step;
             // Both opening sponsor letters are mandatory. A pause cannot bypass either decision.
             require(league.MandatoryClubMailPending && button("Close Mailbox") != null,
