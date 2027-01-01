@@ -1,5 +1,9 @@
 # ES2027 Unity 6 后续验收交接
 
+## 1 月 2 日　00:32 试玩包
+
+[普通程序、ZIP 与 21 段同源测试](unity6-jan02-preview.md)，输入 `0e6520a754c2f6b4`。包含 MOBA 研发排名、FPS 研发交换、售罄提示、[天梯保存和重试](unity6-ladder-goals.md)。隔离测试进程音量为零。最终包 B6/F2 桌面流程与听感尚未签收，不打试玩标签。
+
 ## 1 月 1 日　23:44 试玩包
 
 [23:44 普通包和 41 段同源验收](unity6-jan01-preview.md)，输入 `cfe0ef941387c424`，包括还价菜单、餐馆数量和 FPS 采购。另有[6 次静音跨进程运行](unity6-standalone-validation.md)。听感未验。后续战棋操作按钮不在本版。
