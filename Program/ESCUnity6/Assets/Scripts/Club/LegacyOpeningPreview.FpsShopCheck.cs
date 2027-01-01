@@ -2,6 +2,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using ESportsClub.Simulation;
 using UnityEngine;
@@ -114,22 +115,13 @@ namespace ESportsClub.Club
             Click(panel, "Store/Group/Toggle (6)");
             yield return null;
             var vest = panel.Find("Store/Scroll View/Viewport/Content/Store KevlarVest");
-            void BuyArmor()
-            {
-                Canvas.ForceUpdateCanvases();
-                var pointer = DraftPointerAt(vest);
-                var hit = pointer.pointerCurrentRaycast.gameObject;
-                require(hit != null && ExecuteEvents.GetEventHandler<IPointerClickHandler>(hit) == vest.gameObject,
-                    "The vest's row must be clickable.");
-                ExecuteEvents.Execute(vest.gameObject, pointer, ExecuteEvents.pointerClickHandler);
-            }
             Transform Dialog() => shop.Find("Equipment confirmation/Animation");
-            BuyArmor();
+            ClickFpsStoreItem(vest, require);
             foreach (var step in Page("Budget")) yield return step;
             Click(Dialog(), "btn/Cancel");
             yield return null;
             require(Balances(500, 100, 800, 800, 800) && draft.Wallets[0].Armor == 0, "Discard both changes.");
-            BuyArmor();
+            ClickFpsStoreItem(vest, require);
             yield return null;
             Click(Dialog(), "btn/Next buyer");
             foreach (var step in Page("Alternate")) yield return step;
@@ -156,10 +148,12 @@ namespace ESportsClub.Club
         private IEnumerable InspectReviewShop(LegacyOpeningLeague source, Func<string, IEnumerable> capture,
             Action<bool, string> require)
         {
+            const int seed = 102729, map = LegacyFpsBattlefield.DefaultMapId;
             var fixture = source.GetNextPlayerFixture(source.OpeningDate, _ => false);
             var (first, second) = source.GetFpsLineups(fixture);
+            LegacyFpsMatchFrame final = null;
             var viewer = new LegacyOpeningFpsSpectatorView(transform, source, fixture, first, second,
-                102729, LegacyFpsBattlefield.DefaultMapId, _ => { }, () => { });
+                seed, map, frame => final = frame, () => { });
             var hud = transform.Find("FPS Spectator");
             const string review = "FPS Round Review/", tactics = "FPS Round Tactics/";
             Transform Shop() => hud.Find("FPS Custom Equipment/Panel");
@@ -253,11 +247,175 @@ namespace ESportsClub.Club
                 require(!Control("Player/Player1").interactable && !Control("Switcher/BtnWeapon").interactable &&
                     !Control("Weapons/Toggles/TogglePrimary").interactable && !Control("Store/Group/Toggle (1)").interactable &&
                     Mathf.Abs(Inventory().content.anchoredPosition.y) < .1f, "Reset buyer, filters and scroll position next round.");
+                foreach (var step in InspectArmorRepricing(viewer, hud, capture, require)) yield return step;
+                var armorReceipt = viewer.DisplayedRound.RoundReceipt(0);
+                Click("Btn_Finish");
+                for (int step = 0; step < 220 && final == null; step++)
+                    viewer.Advance(2f);
+                require(final?.WinnerSide != null, "Finish the live match with the two manually purchased loadouts.");
+                var team = source.GetMatchTeam(fixture.Team1Id);
+                var opponent = source.GetMatchTeam(fixture.Team2Id);
+                var recording = viewer.CaptureReplay(team, opponent);
+                require(source.TryRecordFpsMatch(fixture, seed, final.FirstScore, final.SecondScore, map, recording,
+                    LegacyOpeningFpsScorecard.Capture(final, team, opponent)), "Settle the shop fixture with its replay.");
+                CheckShopManagerRestart(source, fixture, recording, armorReceipt, require);
             }
             finally
             {
                 viewer.Dispose();
             }
+        }
+
+        // One FpsSpareShop phase per test process. Keep this slot outside the manager's slot list.
+        private static readonly string ShopProcess = Guid.NewGuid().ToString("N");
+
+        private static void CheckShopManagerRestart(LegacyOpeningLeague source, LegacyOpeningLeague.PlayerFixture fixture,
+            LegacyOpeningFpsReplay recording, LegacyFpsPurchaseReceipt armor, Action<bool, string> require)
+        {
+            const string file = "manager.json", label = "FpsSpareShop-";
+            require(Application.productName.StartsWith("ESCUnity6-Test-", StringComparison.Ordinal) &&
+                Guid.TryParse(Application.buildGUID, out var build) && build != Guid.Empty, "Require an isolated Win64 build.");
+            string directory = Path.Combine(Application.persistentDataPath, label + Application.buildGUID);
+            string path = Path.Combine(directory, file);
+            require(!Directory.Exists(directory) || (File.GetAttributes(directory) & FileAttributes.ReparsePoint) == 0,
+                "The private shop fixture must stay in the test profile.");
+            bool reopening = File.Exists(path);
+            if (!reopening)
+                new LegacyOpeningSave(directory, file).WriteNamed(source.CaptureCheckpoint(fixture.Date), label + ShopProcess);
+            require((File.GetAttributes(path) & FileAttributes.ReparsePoint) == 0, "Reject redirected shop slots.");
+            byte[] original = File.ReadAllBytes(path);
+            var checkpoint = new LegacyOpeningSave(directory, file).Load();
+            require(checkpoint?.saveName != null && checkpoint.saveName.StartsWith(label, StringComparison.Ordinal) &&
+                Guid.TryParseExact(checkpoint.saveName.Substring(label.Length), "N", out _) &&
+                (checkpoint.saveName != label + ShopProcess) == reopening, "Verify the private slot's originating process.");
+            var (league, day) = checkpoint.Restore();
+            // Manager checkpoints store whole calendar days. The friendly itself kicks off at 08:00.
+            require(day == fixture.Date.Date, "Restore the manager's exact calendar day.");
+            var restored = league.FindScheduledPlayerFixture(fixture.Date, fixture.SeasonId, fixture.MatchId);
+            require(restored != null && restored.Date == fixture.Date && restored.Team1Id == fixture.Team1Id &&
+                restored.Team2Id == fixture.Team2Id, "Restore the original fixture kickoff and both clubs.");
+            var result = league.GetFpsMatchResult(restored);
+            var expected = source.GetFpsMatchResult(fixture);
+            require(result?.Replay != null && result.Statistics?.Players.Count == 10 &&
+                result.Seed == expected.Seed && result.MapId == expected.MapId && result.PlayerRounds == expected.PlayerRounds &&
+                result.OpponentRounds == expected.OpponentRounds && result.Replay.FinishedTick == recording.FinishedTick,
+                "Restore the same settled manager fixture, scorecard and full recording.");
+            var commands = result.Replay.Commands;
+            require(commands.Count == recording.Commands.Count && commands.Select((command, index) =>
+            {
+                var live = recording.Commands[index];
+                return command.Tick == live.Tick && command.Round == live.Round && command.Side == live.Side &&
+                    command.IsDefense == live.IsDefense && command.TacticId == live.TacticId &&
+                    command.BuyMode == live.BuyMode && command.Equipment.SequenceEqual(live.Equipment);
+            }).All(ok => ok) && commands.Select(c => c.Round).SequenceEqual(new[] { 2, 3 }),
+                "Restore both manual orders at the exact recorded ticks without an extra order on reopening.");
+            var playback = result.Replay.CreatePlayback(result.PlayerRounds, result.OpponentRounds);
+            for (int tick = 0; tick <= commands[1].Tick; tick++)
+                playback.AdvanceTick();
+            var frame = playback.Capture();
+            var receipt = frame.RoundReceipt(0);
+            require(frame.Round == 3 && frame.RoundTick == 1 && receipt != null && receipt.Orders.SequenceEqual(armor.Orders) &&
+                Enumerable.Range(0, receipt.Orders.Count).All(i => receipt.Cost(i) == armor.Cost(i)) &&
+                Enumerable.Range(0, 5).All(i => receipt.Spent(i) == armor.Spent(i) && receipt.Wallet(i).Money == armor.Wallet(i).Money &&
+                    frame.Players[i].RoundSpend == armor.Spent(i) && frame.Players[i].HasHelmet == armor.Wallet(i).Helmet),
+                "The saved third-round receipt must preserve repricing, recipients, armor and all five balances.");
+            for (int tick = playback.ElapsedTicks; tick < result.Replay.FinishedTick; tick++)
+                playback.AdvanceTick();
+            var end = playback.Capture();
+            require(end.WinnerSide.HasValue && end.FirstScore == result.PlayerRounds && end.SecondScore == result.OpponentRounds &&
+                File.ReadAllBytes(path).SequenceEqual(original), "Finish the recording without rewriting the manager slot.");
+            Debug.Log($"FpsSpareShop manager {(reopening ? "restart" : "seed")} PASS: R2 and R3 orders, " +
+                $"$1000/$650/$350, {end.FirstScore}-{end.SecondScore}, {playback.ElapsedTicks} ticks, unchanged slot.");
+        }
+
+        private static void ClickFpsStoreItem(Transform item, Action<bool, string> require)
+        {
+            Canvas.ForceUpdateCanvases();
+            var pointer = DraftPointerAt(item);
+            var hit = pointer.pointerCurrentRaycast.gameObject;
+            require(hit != null && ExecuteEvents.GetEventHandler<IPointerClickHandler>(hit) == item.gameObject,
+                "The shop pointer must reach " + item.name);
+            ExecuteEvents.Execute(item.gameObject, pointer, ExecuteEvents.pointerClickHandler);
+        }
+
+        private static IEnumerable InspectArmorRepricing(LegacyOpeningFpsSpectatorView viewer, Transform hud,
+            Func<string, IEnumerable> capture, Action<bool, string> require)
+        {
+            var shop = hud.Find("FPS Custom Equipment");
+            var panel = shop.Find("Panel");
+            Transform Item(string name) => panel.Find("Store/Scroll View/Viewport/Content/Store " + name);
+            Transform Review() => shop.Find("Purchase review/Orders");
+            void Click(Transform parent, string path) => ClickStandalone(parent.Find(path).GetComponent<Button>());
+            string Read(Transform parent, string path) => parent.Find(path).GetComponent<Text>().text;
+            int Cash(int slot) => int.Parse(Read(panel, $"Player/Player{slot + 1}/money/money").TrimStart('$'));
+            var before = Enumerable.Range(0, 5).Select(Cash).ToArray();
+            var wearers = Enumerable.Range(0, 5).Where(slot => before[slot] >= 1000 &&
+                viewer.DisplayedRound.Players[slot].Armor < 100).Take(2).ToArray();
+            require(wearers.Length == 2, "Two real buyers must be able to upgrade their armor.");
+            Click(panel, "Switcher/BtnStore");
+            yield return null;
+            Click(panel, "Store/Group/Toggle (6)");
+            yield return null;
+            // Both players buy a vest and then a helmet. Cancel only the first player's vest.
+            foreach (int slot in wearers)
+            {
+                var payer = panel.Find($"Player/Player{slot + 1}").GetComponent<Button>();
+                if (payer.interactable)
+                {
+                    ClickStandalone(payer);
+                    yield return null;
+                }
+                require(Read(Item("KevlarVest"), "Text") == "$650" && Read(Item("KevlarVestHelmet"), "Text") == "$1000",
+                    "Quote the undiscounted armor prices for each buyer.");
+                ClickFpsStoreItem(Item("KevlarVest"), require);
+                yield return null;
+                require(Cash(slot) == before[slot] - 650 && Read(Item("KevlarVestHelmet"), "Text") == "$350",
+                    "A full vest must reduce the helmet bundle to $350.");
+                if (slot == wearers[0])
+                    foreach (var step in capture("HelmetQuote")) yield return step;
+                ClickFpsStoreItem(Item("KevlarVestHelmet"), require);
+                yield return null;
+                require(Cash(slot) == before[slot] - 1000, "Only charge the $350 difference.");
+            }
+            Click(panel, "Review orders");
+            foreach (var step in capture("HelmetOrders")) yield return step;
+            string[] Prices(Transform table) => table.Cast<Transform>().Where(row => row.name.StartsWith("Cost ", StringComparison.Ordinal))
+                .Select(row => row.GetComponent<Text>().text).ToArray();
+            require(Prices(Review()).SequenceEqual(new[] { "$650", "$350", "$650", "$350" }),
+                "Show both original purchases and both upgrades before removal.");
+            Click(Review(), "Remove 0");
+            foreach (var step in capture("HelmetRepriced")) yield return step;
+            var paid = new[] { "$1000", "$650", "$350" };
+            require(Prices(Review()).SequenceEqual(paid) && Read(Review(), "Total").Contains("$2000") &&
+                wearers.All(slot => Cash(slot) == before[slot] - 1000) && !Review().Find("Change buyer 0") &&
+                !Review().Find("Assign 0"), "Removing one vest reprices only its owner's bundle and keeps armor personal.");
+            Click(Review(), "Accept");
+            yield return null;
+            Click(hud, "FPS Round Tactics/Btn_Finish");
+            yield return null;
+            viewer.Advance(.25f);
+            var frame = viewer.DisplayedRound;
+            var receipt = frame.RoundReceipt(0);
+            require(frame.Round == 3 && receipt != null && Enumerable.Range(0, 5).All(slot =>
+            {
+                bool bought = wearers.Contains(slot);
+                int spend = bought ? 1000 : 0;
+                return receipt.Spent(slot) == spend && receipt.Wallet(slot).Money == before[slot] - spend &&
+                    frame.Players[slot].RoundSpend == spend && (!bought || frame.Players[slot].HasHelmet && frame.Players[slot].Armor == 100);
+            }), "Apply the two personal orders once when round three starts.");
+            yield return null;
+            Click(hud, $"Player 1-{wearers[0] + 1}/stat/M/View purchases");
+            yield return null;
+            var sheet = hud.Find("FPS Purchase Receipt/Panel");
+            Click(sheet, "BtnReset");
+            foreach (var step in capture("HelmetReceipt")) yield return step;
+            var lines = sheet.Find("Lines");
+            require(Prices(lines).SequenceEqual(paid) && Read(lines, "Spend").Contains("$2000") &&
+                Enumerable.Range(0, 3).All(index => Read(lines, $"Buyer {index}") == Read(lines, $"Recipient {index}") &&
+                    Read(lines, $"Buyer {index}").StartsWith($"{wearers[index == 0 ? 0 : 1] + 1} · ", StringComparison.Ordinal)),
+                "The live receipt must show the repriced bundle and the other player's $350 upgrade.");
+            Click(sheet, "BtnConfirm");
+            yield return null;
         }
 
         private IEnumerable InspectResumedShop(LegacyOpeningLeague source, Func<string, IEnumerable> capture,
