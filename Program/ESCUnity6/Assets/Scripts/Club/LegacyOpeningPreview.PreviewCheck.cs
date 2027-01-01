@@ -188,6 +188,37 @@ namespace ESportsClub.Club
             finally { Destroy(image); }
         }
 
+        private static bool StreamNameOnPlate(string file, Text speaker)
+        {
+            var ink = speaker.canvasRenderer.GetMesh();
+            if (ink == null || ink.vertexCount < 4 * speaker.text.Count(c => !char.IsWhiteSpace(c))) return false;
+            Vector2 ScreenPoint(Vector3 point) => RectTransformUtility.WorldToScreenPoint(speaker.canvas.worldCamera,
+                speaker.rectTransform.TransformPoint(point));
+            Vector2 min = ScreenPoint(ink.bounds.min), max = ScreenPoint(ink.bounds.max);
+            int left = Mathf.FloorToInt(min.x) - 2, right = Mathf.CeilToInt(max.x) + 2;
+            int bottom = Mathf.FloorToInt(min.y) - 2, top = Mathf.CeilToInt(max.y) + 2;
+            var image = new Texture2D(2, 2, TextureFormat.RGBA32, false);
+            try
+            {
+                if (!image.LoadImage(File.ReadAllBytes(file)) || left < 0 || right >= image.width ||
+                    bottom < 0 || top >= image.height || min.x >= max.x || min.y >= max.y) return false;
+                var pixels = image.GetPixels32();
+                bool Teal(int x, int y)
+                {
+                    Color32 c = pixels[y * image.width + x];
+                    return c.g > 110 && c.b > 105 && c.g > c.r + 65 && c.b > c.r + 50;
+                }
+                // The sloped end and the gap before the two stripes are inside the sprite's rectangle.
+                // Require the rendered plate to surround all four edges of the glyph mesh.
+                for (int x = left; x <= right; x++)
+                    if (!Teal(x, bottom) || !Teal(x, top)) return false;
+                for (int y = bottom; y <= top; y++)
+                    if (!Teal(left, y) || !Teal(right, y)) return false;
+                return true;
+            }
+            finally { Destroy(image); }
+        }
+
         private IEnumerable InspectPreparationGuide(Action<string> press, Action<bool, string> require,
             Func<string, string> snapshot, bool dismiss = false)
         {
@@ -356,6 +387,9 @@ namespace ESportsClub.Club
                 "Preview-resume" or "Preview-draft" => "invite:40",
                 _ => throw new InvalidOperationException("Unknown preview phase.")
             };
+            if (phase is "Preview-stream" or "Preview-loss")
+                require(LegacyTitleGameSettings.English == Environment.GetCommandLineArgs().Contains("-checkEnglish"),
+                    $"{phase} must use the requested language.");
             require(career != null && career.Node.id == expected && saved.node == expected, "Failed to resume the selected node.");
             int money = career.Money, fans = career.CareerFans;
             Debug.Log($"Preview start {career.Date:yyyy-MM-dd} {expected} balance={money} fans={fans}.");
@@ -525,6 +559,26 @@ namespace ESportsClub.Club
                     throw new InvalidOperationException($"The story advanced without input at {node.id}.");
                 Debug.Log($"Preview step {career.Date:MM-dd} {node.id} {node.action}");
                 bool choices = node.choices is { Length: > 0 };
+                if (node.id is "may:june:live:34" or "may:june:live:190")
+                {
+                    bool intro = node.id == "may:june:live:34";
+                    var speech = GetComponentsInChildren<Text>().Single(t => t.name == "Player Career Qualifier Line");
+                    var subtitles = speech.transform.parent;
+                    var speaker = subtitles.Find("NameBG/Name").GetComponent<Text>();
+                    string expectedLine = intro
+                        ? LegacyTitleGameSettings.Localize("那大家准备一下，我让化妆师给大家简单化个妆，一会我们就开始了。",
+                            "Get ready. I'll have the makeup artist give everyone a quick touch-up. We'll start soon.")
+                        : LegacyTitleGameSettings.Localize("感谢你们的支持。期待我们的下次合作。",
+                            "Thanks for your support. We look forward to working with you again.");
+                    string file = snapshot(intro ? "StreamStaffIntro" : "StreamStaffClose");
+                    foreach (var frame in WaitForScreen(file)) yield return frame;
+                    require(speaker.text == LegacyTitleGameSettings.Localize("痘痘音平台工作人员", "Doudouyin staff") &&
+                        speech.text == expectedLine && !subtitles.Find("Portrait").gameObject.activeSelf &&
+                        new[] { speaker, speech }.All(t => t.isActiveAndEnabled && !t.canvasRenderer.cull &&
+                            t.cachedTextGenerator.characterCountVisible >= t.text.Length && t.cachedTextGenerator.vertexCount > 4),
+                        $"Show the full stream line and staff name separately without a portrait at {node.id}.");
+                    require(StreamNameOnPlate(file, speaker), $"Keep every letter of the staff name on the coloured plate at {node.id}.");
+                }
                 if (choices && node.id.StartsWith("may:june:live:", StringComparison.Ordinal) &&
                     node.choices.Any(choice => choice.Contains("{ability:", StringComparison.Ordinal)))
                 {

@@ -37,6 +37,7 @@ namespace ESportsClub.Club
         {
             public int scene, award;
             public bool blackout, stress;
+            public string replacedName;
         }
 
         [Serializable]

@@ -10,11 +10,12 @@ namespace ESportsClub.Club
 {
     internal sealed class LegacyPlayerCareerQualifierView
     {
-        private readonly RectTransform root, options;
+        private readonly RectTransform root, options, namePanel;
+        private readonly float originalNameWidth, namePadding;
         private readonly RawImage backdrop;
         private readonly Image portrait;
         private readonly Text name, text;
-        private readonly GameObject namePanel, arrow, optionPanel, subtitlesPanel, stressReceipt;
+        private readonly GameObject arrow, optionPanel, subtitlesPanel, stressReceipt;
         private readonly CanvasGroup blackout, choiceFade, speechGroup;
         private readonly LegacyPlayerCareerSceneTransition transition;
         private readonly LegacyPlayerCareerDialogueReveal reveal;
@@ -46,8 +47,12 @@ namespace ESportsClub.Club
             transition = Rect("Career Scene Transition", root, Vector2.zero, Vector2.one)
                 .gameObject.AddComponent<LegacyPlayerCareerSceneTransition>();
             transition.Stop();
-            namePanel = subtitles.Find("NameBG").gameObject;
-            name = namePanel.transform.Find("Name").GetComponent<Text>();
+            namePanel = (RectTransform)subtitles.Find("NameBG");
+            name = namePanel.Find("Name").GetComponent<Text>();
+            var plate = namePanel.GetComponent<Image>();
+            originalNameWidth = namePanel.rect.width;
+            // The name is offset left of centre. Keep the rightmost glyph clear of the sliced sloping end.
+            namePadding = 2 * (plate.sprite.border.z / plate.pixelsPerUnit + name.rectTransform.anchoredPosition.x + 2);
             text = subtitles.Find("Speech").GetComponent<Text>();
             reveal = text.gameObject.AddComponent<LegacyPlayerCareerDialogueReveal>();
             text.name = "Player Career Qualifier Line";
@@ -158,8 +163,9 @@ namespace ESportsClub.Club
             backdrop.texture = Resources.Load<Texture2D>(scene);
             backdrop.uvRect = new Rect(0, 0, 1, 1);
             backdrop.color = backdrop.texture == null ? Color.black : Color.white;
-            namePanel.SetActive(node.actor != 0);
-            name.text = node.actor != 0 ? career.ActorName(node.actor) : "";
+            // UICareerDialogue displays the statement's replacement name for a speaker without an NPC.
+            ShowSpeaker(node.actor != 0 ? career.ActorName(node.actor) :
+                string.IsNullOrEmpty(april?.replacedName) ? "" : LegacyPlayerCareerView.StoryLine(node.id, april.replacedName));
             string actorArt = node.actor == 16 ? "PlayerCareer/Coach/portrait" : $"PlayerCareer/Qualifier/actor_{node.actor}";
             portrait.sprite = node.actor == 0 ? null : Resources.Load<Sprite>(actorArt);
             portrait.gameObject.SetActive(portrait.sprite != null);
@@ -261,8 +267,7 @@ namespace ESportsClub.Club
                 "base:32" => 25,
                 _ => node.actor
             };
-            namePanel.SetActive(actor != 0);
-            name.text = actor == 0 ? "" : career.ActorName(actor);
+            ShowSpeaker(actor == 0 ? "" : career.ActorName(actor));
             string art = actor == 16 ? "PlayerCareer/Coach/portrait" : $"PlayerCareer/Qualifier/actor_{actor}";
             portrait.sprite = actor == 0 || choosing ? null : Resources.Load<Sprite>(art);
             portrait.gameObject.SetActive(portrait.sprite != null);
@@ -289,6 +294,15 @@ namespace ESportsClub.Club
                 }
                 reveal.Begin(text, transition.Playing);
             }
+        }
+
+        private void ShowSpeaker(string speaker)
+        {
+            name.text = speaker;
+            namePanel.gameObject.SetActive(!string.IsNullOrEmpty(speaker));
+            // Both stripes are anchored to the right edge of the original left-pivoted plate.
+            namePanel.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal,
+                Mathf.Max(originalNameWidth, Mathf.Ceil(name.preferredWidth + namePadding)));
         }
 
         private void ShowLine(LegacyPlayerCareer career, string copy, bool allowAuthoredColors = false)
