@@ -113,6 +113,16 @@ namespace ESportsClub.Club
             press("Increase Career Goods Quantity");
             press("Increase Career Goods Quantity");
             yield return null;
+            const string firstFood = "Career Food Row 0";
+            press(firstFood);
+            yield return null;
+            require(Copy("Career Goods Quantity").text == "3/3", "Reselecting a row must keep the purchase count.");
+            press("Career Goods Bag Tab");
+            yield return null;
+            press(close);
+            foreach (var step in capture("ReturnToOrder")) yield return step;
+            require(Copy("Career Goods Quantity").text == "3/3" && File.ReadAllText(path) == before,
+                "Visiting the bag must not reset or apply the purchase.");
             press(pay);
             foreach (var step in capture("Buy")) yield return step;
             require(Copy("Career Store Question").text.Contains("300G"), "Show the full price.");
@@ -129,12 +139,18 @@ namespace ESportsClub.Club
             Receipt(start - 300, 3, 0);
             press("Career Goods Sell Tab");
             yield return null;
+            require(Copy("Career Goods Quantity").text == "1/3", "Start a new sale, not the previous purchase.");
             press(pay);
             foreach (var step in capture("Sell")) yield return step;
             foreach (var step in RejectWrite("Sell")) yield return step;
             press(pay);
             yield return null;
             Receipt(start - 250, 2, 0);
+            press("Increase Career Goods Quantity");
+            yield return null;
+            press(firstFood);
+            yield return null;
+            require(Copy("Career Goods Quantity").text == "2/2", "Reselecting the sale must keep its own count.");
             press("Career Goods Bag Tab");
             foreach (var step in capture("Bag")) yield return step;
             Wallet();
@@ -170,7 +186,8 @@ namespace ESportsClub.Club
             yield return null;
             press(close);
             foreach (var step in capture("Restore")) yield return step;
-            require(button("Career Goods Buy Tab") != null, "Return to the previous sell page.");
+            require(button("Career Goods Buy Tab") != null && Copy("Career Goods Quantity").text == "1/1",
+                "After gifting, reset the sale to the remaining stock.");
             press(close);
             yield return null;
             press("Cancel Career Lunch");

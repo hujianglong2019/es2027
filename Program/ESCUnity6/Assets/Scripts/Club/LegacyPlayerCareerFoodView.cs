@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
@@ -42,7 +43,9 @@ namespace ESportsClub.Club
             bag.Find("Bg").gameObject.SetActive(false);
             Open(state, 0, null);
         }
-        private int scene, quantity, recipient, previousQuantity;
+        // UICareerStoreItem keeps a quantity on each row. A sale and a purchase are separate orders.
+        private readonly Dictionary<(Trade trade, int id), int> quantities = new();
+        private int scene, quantity, recipient;
         private bool confirming, tools;
         private int[] slipMonths = Array.Empty<int>();
         private int selectedSlip = -1;
@@ -79,7 +82,6 @@ namespace ESportsClub.Club
             {
                 previousTrade = trade;
                 previousFood = selected;
-                previousQuantity = quantity;
                 ChangePage(Trade.Gift);
             });
             less = Bind(storePanel, "detail/BuyItemPanel/btn_reduce", "Decrease Career Goods Quantity", () => ChangeQuantity(-1));
@@ -285,6 +287,7 @@ namespace ESportsClub.Club
 
         private void Open(LegacyPlayerCareer state, int location, LegacyPlayerCareer.TrainingShop shop, int? target = null)
         {
+            quantities.Clear();
             fixedRecipient = target;
             if (target.HasValue && EventSystem.current is { } events && !events.alreadySelecting)
                 events.SetSelectedGameObject(null);
@@ -379,11 +382,7 @@ namespace ESportsClub.Club
             {
                 ChangePage(previousTrade);
                 if (previousFood != null && VisibleFoods().Contains(previousFood))
-                {
-                    selected = previousFood;
-                    quantity = Mathf.Clamp(previousQuantity, 1, Math.Max(1, MaximumQuantity));
-                    Refresh();
-                }
+                    Select(previousFood);
             }
             else if (InNavigation)
                 closeNavigation();
@@ -409,6 +408,14 @@ namespace ESportsClub.Club
         {
             selected = food;
             quantity = 1;
+            if (food != null && trade != Trade.Gift && quantities.TryGetValue((trade, food.id), out int count))
+            {
+                // Using a serving from the bag can leave too few items for the old order.
+                if (count <= MaximumQuantity)
+                    quantity = count;
+                else
+                    quantities.Remove((trade, food.id));
+            }
             confirming = false;
             feedback.text = "";
             Refresh();
@@ -419,7 +426,10 @@ namespace ESportsClub.Club
 
         private void ChangeQuantity(int change)
         {
+            if (selected == null || confirming || trade == Trade.Gift)
+                return;
             quantity = Mathf.Clamp(quantity + change, 1, Math.Max(1, MaximumQuantity));
+            quantities[(trade, selected.id)] = quantity;
             Refresh();
         }
 
@@ -848,6 +858,7 @@ namespace ESportsClub.Club
                 _ => career.TryGiftFood(selected.id, recipient)
             };
 
+            quantities.Remove((trade, selected.id));
             var remaining = VisibleFoods();
             var next = remaining.Contains(selected) ? selected : remaining.FirstOrDefault();
             if (!applied)
