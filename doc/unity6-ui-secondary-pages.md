@@ -37,6 +37,12 @@
 - [图鉴 219 项](unity6-hero-catalog-effects.sha256)。对照 CatalogB30 的 Detail 和旧 HeroCatalogGold。代码 `7140aaae`，1838 输入 `2612c7799d3162cc`，HeroCatalog 四组合及 ChessFX 简中 720p、英文 1080p，共 6 段、314 次指针记录、204 图。Detail、Talent、LevelReturn、Gold 在图鉴核对橙色加成、红色敌方效果、圆点及头像间距和图标热区。棋盘内的 SoloAttributes 同用此页，1852 相同输入补英文 720p、简中 1080p [138 项](unity6-hero-catalog-board.sha256)，2 段、194 次指针、132 图。四种组合均核对过当前等级和金钱、敌我颜色、加成与侧栏。
 - [FPS 采购 165 项](unity6-fps-order-player-cards.sha256)。原 FpsLabShop30 的 Store。代码 `5e28d5c6`，1846 输入 `b3ff871be3af70f0`，FpsSpareShop 四组合加 640×480 英文、2560×1080 简中，共 6 段、546 次指针记录、150 图。Partners、OrderName、CardBuyer、CardRecipient、CardAssigned、HelmetOrders、Repriced 实点五人装备栏，核对付款、接收、撤单、换枪与护甲重新计价。核对页为扩展，原版入口是局间自定义采购。640×480 下长昵称压缩，悬停可见全名。
 
+## 19:02 后续分支
+
+- 旧图的蓝底候选按入口逐一复验。18:48 同源包重走续约进账、宣传结算、联赛冠军奖和跨季流水。1907 的 MobaRenewalMail、MobaCampaignResult、FpsTitlePay 和 WorldEntry 在原先出现蓝底的英文尺寸和互补简中尺寸均打开财务框。共 8 段、148 次指针、76 图，[88 项核验](unity6-finance-return-paths.sha256)。此处仅指上述八组，未把颜色采样当成通过依据。
+- 天赋装备格 `db0eea2e`。原版参照为四张 Duel01/PreTalent，技能槽、空槽、选手行和职责页签沿用原版，搭档交换预览是扩展。1902 的输入 `c2c862bd9527aa27`，MOBA-save 后 Preview-draft 简英各 720p 与 1080p，关引导再拍 DraftTalents、DraftTalentPartner、DraftTalentEquipped，5 段、583 次指针、188 图。指针悬停恢复已装备组合，未写盘。Editor 输入 `a7afb0287733fc78` 验天赋 10003、30003、换装、卸下和重载，商人付款及重试回单核对解锁后余额与晨训消耗。[203 项核验](unity6-preparation-slot.sha256)。
+- [405 到队信](unity6-transfer-screens.md)复看原版 Joined 后发现右侧少本队操作。已补资料编辑、挂牌、续约和解约的原按钮，1905 简英 720p、1080p 打开编辑取消、切信和查合同。由此继续查到查阅现合同时直接落在合同管理页，原版直达 UIContractPlayer。该分支分开核对。
+
 ## 核验方法
 
 先沿玩家路径核对构建源、普通入口与实际打开的子窗口，再核对原工程挂载、模板、字号、语言、前后状态和点击区域。复用单个素材、只有顶层截图、仅编译通过、脚本可调用均不替代子页实屏。新增页面须标明扩展范围。未齐部分留在[界面逐项清单](unity6-offline-checklist.md)。

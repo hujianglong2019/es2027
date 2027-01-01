@@ -2717,3 +2717,7 @@ Player Register 改为 Player Registration，增加与同屏其他未开放服�
 ## L213　原版研发页的未翻译键名（2027 年 1 月 1 日）
 
 原版隔离副本 FpsLabCoach01 的四组画面已校验语言，仍可见 UIFPSSKILLRESEARCH 和 WORD 开头的键名。该现象限于这组参照。迁移版显示技巧研发、选择教练、取消及对应英文。对照教练资料打开和关闭，不复制该异常。[实屏依据](unity6-secondary-ui-reference.sha256)。
+
+## L214　到队、离队和退役来信（2027 年 1 月 1 日）
+
+新选手加入对应 New Player Joined，Transfer 类别，发件人及正文按同一选手姓名。触发于正式入队，不用待签约或转会申请的口气。原版英文 Joined 左上仍显示中文的「邮件」「邮件类型」，迁移版使用 Mail、Mail type。此前已有必回邮件时，底栏可能显示 Must respond，与本封是否必回分开判断。[简英对照和重开](unity6-transfer-screens.md)。

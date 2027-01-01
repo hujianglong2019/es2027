@@ -1,5 +1,12 @@
 # 转会中心与自由市场还原
 
+## 1 月 1 日　转会和自由签入后的 405 信
+
+`c4a7d1aa` 接 EMEmail.SendMemberJoined 的非必回转会来信。签约和交割完成触发，重复签约、关闭通知或加载没有该字段的旧档不回补。按现有 30 天时限展示。第一次阅读只减一条未读，保留同时存在的必回任务。对照 UIEmailContentPlayerEmail.ShowContentCustom 和两类签入脚本。NativeUI/Test 的 Arrive01 八组以原版现有队员调用原发送方法，只用作界面参照。真实签约由迁移版验证。
+
+- [1849 的 277 项](unity6-player-arrival-mail.sha256)。Win64 `c7acd64b77bf05d4`，10 段、420 次指针、219 图。两项目 PlayerTerms / FpsTerms 各四组和两组球探签人。Editor TransferScreens 输入 `67635405efa53a18`。校验先开最新信、筛转会、点同一封、切信、重载、首发和余额。该版未显示本队合同操作。
+- [1905 的 369 项](unity6-player-arrival-profile.sha256)。`98335379`，输入 `99e33947fe8e641d`，12 段、664 次指针、353 图，含 MobaWorldDecider 简中 720p 和 FpsCupDecider 英文 1080p。当前归本队才使用到队卡，编辑取消、关闭侧栏、再打开和现合同入口实点。离队及退役按当前归属显示，未从来信实际发起挂牌交易或解约。此处 ArrivalContract 仍是旧合同管理页。
+
 ## 1 月 1 日　离队和退役的选手来信
 
 `68827fbb`。参考 EMEmail.SendContractOver、SendMemberRetired 和 UIEmailContentPlayerEmail，单人 405 信恢复资料侧栏。可关闭、从原信重开，换信按身份重新绑定。已回收的资料不虚构，年度退役汇总独立保留。[隔离实测](unity6-former-player-mail.sha256)输入 `a3fcdd6f2b101d37`，MobaWorldDecider / FpsCupDecider 简英 720p、1080p，8 段、880 次指针、472 图。新增签入选手的 SendMemberJoined 通知待独立核对。
