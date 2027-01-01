@@ -4,6 +4,7 @@ using System.Collections;
 using System.Linq;
 using ESportsClub.Simulation;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 using System.Reflection;
 using Relations = ESportsClub.Club.LegacyOpeningTeamRelations;
@@ -276,6 +277,82 @@ namespace ESportsClub.Club
             }
         }
 
+        private IEnumerable InspectSeasonDigest(Action<string> press, Func<string, Button> button,
+            Func<string, IEnumerable> capture, Action<bool, string> require)
+        {
+            // Follow the completed spring playoff into its next-day 902 letter after a reload.
+            var delivery = home.CurrentDate.AddDays(1);
+            league.Settings.SetEmailEnabled(LegacyOpeningSettings.EmailType.LeagueSeasonResult, true);
+            league.AdvanceLeagueResultMail(delivery);
+            league = ReloadTeam(league, delivery);
+            Destroy(home.gameObject);
+            yield return null;
+            home = Instantiate(homePrefab, transform, false);
+            home.Show(league, delivery);
+            RefreshFacilityRooms();
+            yield return null;
+            if (button("Close Mailbox") == null)
+            {
+                ClickStandalone(home.GetComponentsInChildren<LegacyOpeningHomeNav>().Single(n => n.name == "email")
+                    .GetComponentInChildren<Button>());
+                yield return null;
+            }
+            string subject = LegacyTitleGameSettings.Localize("赛季总结", "Season summary");
+            var mail = home.GetComponentsInChildren<LegacyOpeningMailGroup>(true).Single(item =>
+                item.Row != null && item.Row.gameObject.activeInHierarchy && item.Subject == subject);
+            ScrollTo(mail.Row);
+            yield return null;
+            ClickStandalone(mail.Row.GetComponent<Button>());
+            yield return null;
+            var link = button("Open Season League Details");
+            var scroll = link.GetComponentInParent<ScrollRect>();
+            var body = scroll.content;
+            ScrollTo((RectTransform)link.transform);
+            foreach (var step in capture("Digest")) yield return step;
+            float before = scroll.verticalNormalizedPosition;
+            long balance = league.Balance;
+            ClickStandalone(link);
+            foreach (var step in capture("DigestOverview")) yield return step;
+            var overlay = home.GetComponentInChildren<LegacyOpeningMailbox>().transform.Find("Season League Details");
+            var page = overlay.Find("Season Competition/League Standings");
+            Text Field(string path) => page.Find(path).GetComponent<Text>();
+            var hits = new System.Collections.Generic.List<RaycastResult>();
+            EventSystem.current.RaycastAll(new PointerEventData(EventSystem.current)
+                { position = new Vector2(Screen.width * .05f, Screen.height * .5f) }, hits);
+            require(hits.Count > 0 && hits[0].gameObject == overlay.gameObject, "Mask clicks outside the season panel.");
+            var club = Field("Home/TeamRank/Rank/Viewport/Content/Standing 2/clubicon/Team");
+            require(Field("Home/Name/cpDate").text.StartsWith("2017, S1") && club.text == league.PlayerClub.Name &&
+                club.isActiveAndEnabled && !club.canvasRenderer.cull && club.cachedTextGenerator.characterCountVisible >= club.text.Length,
+                "Show the complete runner-up name in the spring archive: " + club.text);
+            press("Competition Schedule");
+            foreach (var step in capture("DigestSchedule")) yield return step;
+            var rounds = page.Find("Schedule/Dropdown_round").GetComponent<Dropdown>();
+            require(rounds.isActiveAndEnabled && rounds.options.Count == 22 && rounds.value == 21, "Open the final spring round.");
+            press("Competition Stat");
+            yield return null;
+            var kills = page.Find("Stat/personalStat/League Metric 1").GetComponent<Toggle>();
+            ClickStandalone(kills);
+            foreach (var step in capture("DigestStats")) yield return step;
+            var leader = Field("Stat/personalStat/stat/bg/Scroll View/Viewport/Content/League Leader 1/value");
+            require(kills.isOn && leader.isActiveAndEnabled && int.TryParse(leader.text, out int score) && score > 0,
+                "Display a recorded kills leader.");
+            press("Competition About");
+            foreach (var step in capture("DigestRules")) yield return step;
+            var rules = Field("About/rules/bg/Text");
+            require(rules.isActiveAndEnabled && rules.text.Contains(LegacyTitleGameSettings.Localize("晋级", "Promotion")),
+                "Show the spring league promotion rules.");
+            press("Competition Home");
+            yield return null;
+            press("Close Season League Details");
+            foreach (var step in capture("DigestReturn")) yield return step;
+            require(!overlay.gameObject.activeSelf && mail.Read && scroll.content == body && body.gameObject.activeInHierarchy &&
+                Mathf.Abs(scroll.verticalNormalizedPosition - before) < .01f && league.Balance == balance,
+                "Return to the same read letter at its original scroll position without a payout.");
+            press("Open Season Mail Standings");
+            yield return null;
+            require(body.Find("Season Mail Standings").gameObject.activeInHierarchy, "Restore clicks on the inline standings link.");
+        }
+
         private IEnumerator InspectLeagueTable(string phase, Action<string> press, Func<string, Button> button,
             Func<string, string> snapshot, Action<bool, string> require)
         {
@@ -376,6 +453,8 @@ namespace ESportsClub.Club
                     yield return step;
                 foreach (var step in InspectDecidedPromotion(press, button, Capture, require, winter))
                     yield return step;
+                if (phase == "MobaTableEnd")
+                    foreach (var step in InspectSeasonDigest(press, button, Capture, require)) yield return step;
                 yield break;
             }
             press("Next League Round");
