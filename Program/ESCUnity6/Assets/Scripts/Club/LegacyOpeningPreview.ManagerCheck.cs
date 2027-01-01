@@ -779,6 +779,28 @@ namespace ESportsClub.Club
             foreach (var step in Capture("Contract")) yield return step;
             require(home.GetComponentsInChildren<Text>().Single(t => t.name == "Contract Details").text.Contains(nickname),
                 "The signed player's actual contract must open, not the next candidate's.");
+            var initialStarters = league.PlayerTeam.Members.ToArray();
+            press("Adjust Renewed Lineup");
+            foreach (var step in Capture("ContractLineup")) yield return step;
+            var sheet = GameObject.Find("Contract Lineup Sheet").transform;
+            require(sheet.Find("Incoming Reserve Card/Name").GetComponent<Text>().text == nickname &&
+                sheet.GetComponentsInChildren<LegacyOpeningMobaTacticsRow>().Length == initialStarters.Length &&
+                sheet.GetComponentsInChildren<LegacyOpeningRoleTags>().Length == 1 + initialStarters.Length &&
+                !button("Close Contract Market").IsInteractable() && button("Compare Renewal Swap 2").IsInteractable(),
+                "The contract picker should show the reserve and the real starting five, blocking the offer underneath.");
+            ClickStandalone(sheet.Find("Lineup Candidate 2").GetComponent<Button>());
+            foreach (var step in Capture("ContractComparison")) yield return step;
+            require(!button("Renewal Swap 2").IsInteractable() && button("Apply Compared Lineup").IsInteractable() &&
+                GameObject.Find("Proposed Lineup").GetComponent<Text>().text ==
+                    button("Renewal Swap 2").GetComponentInChildren<Text>().text, "Compare the same move without applying it.");
+            press("Back To Substitutions");
+            yield return null;
+            require(button("Renewal Swap 2").IsInteractable(), "Comparison must restore the same contract options.");
+            press("Dismiss Contract Lineup");
+            yield return null;
+            require(league.PlayerTeam.Members.SequenceEqual(initialStarters) && league.Reserves.Contains(signed) &&
+                league.Balance == cash - fee && button("Close Contract Market").IsInteractable(),
+                "Cancelling a proposed move must preserve the signed agreement and the whole roster.");
             press("Close Contract Market");
             yield return null;
             press("Start Signed Player");
@@ -908,6 +930,20 @@ namespace ESportsClub.Club
                         home.GetComponentsInChildren<Button>().Any(b => b.name == "Contract Candidate" &&
                             b.transform.Find("Contract Row Portrait") != null && b.transform.Find("nickName") != null),
                     "Return to the same contract with original roster rows and a selected player portrait.");
+                press("Adjust Renewed Lineup");
+                foreach (var step in Capture("ArrivalLineup")) yield return step;
+                var exchange = GameObject.Find("Contract Lineup Sheet").transform;
+                require(exchange.GetComponentsInChildren<LegacyOpeningMobaTacticsRow>().Length ==
+                    league.AllPlayerMembers.Count() - 1 && button("Renewal Exchange 0").IsInteractable() &&
+                    button("Compare Renewal Swap 0").IsInteractable(), "A starter can exchange roles or move to the bench.");
+                press("Compare Renewal Exchange 0");
+                foreach (var step in Capture("ArrivalExchange")) yield return step;
+                press("Back To Substitutions");
+                yield return null;
+                press("Adjust Renewed Lineup");
+                yield return null;
+                require(league.PlayerTeam.Members[1] == signed && league.Reserves.Contains(outgoing) &&
+                    league.Balance == cash - fee, "Cancelling a role exchange must leave both players in place.");
                 press("Review Signed Contract");
                 foreach (var step in Capture("ArrivalReview")) yield return step;
                 require(button("Manage Signed Contract").IsInteractable() &&
@@ -1479,7 +1515,45 @@ namespace ESportsClub.Club
                 require(league.AllPlayerMembers.Count() == 10 && button("Open Free Player Relationships").IsInteractable() &&
                     button("Open Side Contract").IsInteractable() == canNegotiate && cash == league.Balance && points == league.CupPoints,
                     "Return to the candidate on a full roster without offering a contract.");
-                press("Close Free Player Side");
+                var priorStarters = league.PlayerTeam.Members.ToArray();
+                var priorBench = league.Reserves.ToArray();
+                press("Free Agent Squad Options");
+                yield return null;
+                if (button("Review Market Starter 0") == null)
+                {
+                    press("Switch Market Roster");
+                    yield return null;
+                }
+                press("Review Market Starter 0");
+                yield return null;
+                press("Adjust Renewed Lineup");
+                foreach (var step in Capture("FullLineup")) yield return step;
+                var sheet = GameObject.Find("Contract Lineup Sheet").transform;
+                var lineupRows = sheet.GetComponentsInChildren<LegacyOpeningMobaTacticsRow>();
+                require(lineupRows.Length == 9 && sheet.GetComponentsInChildren<LegacyOpeningRoleTags>().Length == 10 &&
+                    button("Compare Renewal Swap 4").IsInteractable() && !button("Close Contract Market").IsInteractable(),
+                    "A full club must have four role exchanges and five bench options.");
+                foreach (var move in sheet.GetComponentsInChildren<Button>().Where(b =>
+                    b.name.StartsWith("Renewal Exchange ") || b.name.StartsWith("Renewal Swap ")))
+                {
+                    var label = move.GetComponentInChildren<Text>();
+                    var layout = label.cachedTextGenerator;
+                    require(layout.lineCount == 2 && layout.characterCountVisible >= label.text.Length,
+                        "Display each player's destination on its own line: " + label.text);
+                }
+                press("Compare Renewal Swap 4");
+                foreach (var step in Capture("LastBench")) yield return step;
+                require(GameObject.Find("Proposed Lineup").GetComponent<Text>().text.Contains(
+                    priorBench[4].Draft.PlayerIdentity.Nickname), "The bottom row must compare the fifth reserve.");
+                press("Back To Substitutions");
+                yield return null;
+                press("Adjust Renewed Lineup");
+                yield return null;
+                press("Dismiss Contract Market");
+                yield return null;
+                require(priorStarters.SequenceEqual(league.PlayerTeam.Members) && priorBench.SequenceEqual(league.Reserves) &&
+                    cash == league.Balance && points == league.CupPoints, "Preview and cancel preserve both rosters and funds.");
+                press("Free Market Tab");
                 yield return null;
                 press("Open Listed Transfers");
                 yield return null;
@@ -2129,6 +2203,32 @@ namespace ESportsClub.Club
                 var caption = quoteSide.Find("Contract/Bg/" + term + "Label").GetComponent<Text>();
                 require(new[] { caption, amount }.All(t => t.text.Length > 0 &&
                     t.cachedTextGenerator.characterCountVisible >= t.text.Length), "Render both fields of " + term);
+            }
+            if (button("Plan Transfer Lineup")?.IsInteractable() == true)
+            {
+                var startersBeforePlan = league.PlayerTeam.Members.ToArray();
+                press("Plan Transfer Lineup");
+                foreach (var step in Capture("TransferLineup")) yield return step;
+                var plan = GameObject.Find("Contract Lineup Sheet").transform;
+                require(plan.GetComponentsInChildren<LegacyOpeningMobaTacticsRow>().Length == startersBeforePlan.Length &&
+                    !plan.Find("Incoming Reserve Card/Overall").gameObject.activeSelf &&
+                    !button("Confirm Contract Transaction").IsInteractable() &&
+                    button("Plan Transfer Slot 2").GetComponentInChildren<Text>().text.Contains(
+                        startersBeforePlan[2].Draft.PlayerIdentity.Nickname), "Show the proposed replacement and block payment.");
+                press("Plan Transfer Slot 2");
+                foreach (var step in Capture("TransferPlanned")) yield return step;
+                press("Plan Transfer Lineup");
+                yield return null;
+                press("Cancel Transfer Plan");
+                yield return null;
+                require(GameObject.Find("Contract Costs").GetComponent<Text>().text.Contains(
+                    startersBeforePlan[2].Draft.PlayerIdentity.Nickname), "Keep the planned starter after cancelling the picker.");
+                press("Plan Transfer Lineup");
+                yield return null;
+                press("Plan Transfer Bench");
+                yield return null;
+                require(startersBeforePlan.SequenceEqual(league.PlayerTeam.Members) && league.Balance == cash &&
+                    league.CupPoints == points && PlayerName() == name, "Planning does not move players or pay a transfer fee.");
             }
             press("Review Transfer Terms");
             foreach (var step in Capture("TransferTerms")) yield return step;

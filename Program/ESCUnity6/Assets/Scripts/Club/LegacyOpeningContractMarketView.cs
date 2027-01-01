@@ -88,6 +88,7 @@ namespace ESportsClub.Club
         private long? squadRenewalFee;
         private bool viewingCurrent, outsideMarket;
         private readonly RectTransform swaps;
+        private readonly CanvasGroup lineupControls;
         private RectTransform lineupComparison;
         private readonly Text signedTerms;
         private Member purchasedPlayer;
@@ -251,7 +252,9 @@ namespace ESportsClub.Club
                 }
             });
             viewRelations = ConcernButton("Renewal Team Relations", .705f, .975f, () => RelationsRequested?.Invoke(member.Id));
-            swaps = Rect("Renewal Substitutions", body, 0.44f, 0.45f, 0.975f, 0.88f);
+            swaps = Rect("Renewal Substitutions", root, 0, 0, 1, 1);
+            lineupControls = swaps.gameObject.AddComponent<CanvasGroup>();
+            swaps.gameObject.SetActive(false);
             signedTerms = Label("Renewal Agreement", body, "", 18, 0.44f, 0.46f, 0.975f, 0.70f);
             clauses = Rect("Renewal Clauses", body, 0.44f, 0.445f, 0.975f, 0.70f);
             string[] labels = { "阵容承诺", "月薪", "合同长度", "违约金", "签字费", "胜场奖金" };
@@ -438,6 +441,7 @@ namespace ESportsClub.Club
             reactions.CloseRefusal();
             CloseTransferReview();
             CloseLineupComparison();
+            CloseLineupSheet();
             budget.Close();
             CloseListedProfile();
             teammateMarket?.Close();
@@ -785,46 +789,28 @@ namespace ESportsClub.Club
             if (listing == null || !planPurchase.isActiveAndEnabled || !planPurchase.interactable)
                 return;
             var quote = listing;
-            if (quoteSide != null && quoteSide.gameObject.activeSelf)
-                quoteTerms.gameObject.SetActive(false);
-            details.gameObject.SetActive(false);
-            reportDetails.gameObject.SetActive(false);
-            compareListed.gameObject.SetActive(false);
-            scoutPlayer.gameObject.SetActive(false);
-            planPurchase.gameObject.SetActive(false);
-            reviewPurchase.gameObject.SetActive(false);
-            confirm.interactable = false;
-            swaps.gameObject.SetActive(true);
-            feedback.text = Localize("选择新援去向。确认转会时才扣费并调整阵容。",
-                "Choose where the signing will play. Payment and lineup changes happen on confirmation.");
-            void Option(string key, int row, string text, Action choose)
+            void Choose(int slot, Member outgoing)
             {
-                float top = 1f - row / 7f;
-                ContractAction(key, swaps, text, () =>
-                {
-                    if (listing != quote || !swaps.gameObject.activeInHierarchy)
-                        return;
-                    choose();
-                    Refresh();
-                }, 0, top - 0.13f, 1, top);
+                if (listing != quote || !swaps.gameObject.activeInHierarchy) return;
+                purchaseSlot = slot;
+                displacedStarter = outgoing;
+                Refresh();
             }
-            for (int i = 0; i < league.PlayerTeam.Members.Count; i++)
+
+            var sheet = OpenLineupSheet(true, Refresh);
+            int count = league.PlayerTeam.Members.Count;
+            for (int i = 0; i < count; i++)
             {
                 int slot = i;
                 var outgoing = league.PlayerTeam.Members[slot];
-                Option("Plan Transfer Slot " + slot, slot, Assignment(member, slot) + " · " +
-                    outgoing.Draft.PlayerIdentity.Nickname + Localize(" 转替补", " to bench"), () =>
-                {
-                    purchaseSlot = slot;
-                    displacedStarter = outgoing;
-                });
+                string caption = Assignment(member, slot) + "\n" +
+                    outgoing.Draft.PlayerIdentity.Nickname + Localize(" 转替补", " to bench");
+                AddLineupRow(sheet, "Plan Transfer Slot " + slot, outgoing, slot, i, count, caption,
+                    true, () => Choose(slot, outgoing));
             }
-            Option("Plan Transfer Bench", 5, Localize("新援加入替补", "Sign for the bench"), () =>
-            {
-                purchaseSlot = -1;
-                displacedStarter = null;
-            });
-            Option("Cancel Transfer Plan", 6, Localize("返回，不更改选择", "Back without changes"), () => { });
+            LineupAction(sheet, "Plan Transfer Bench", Localize("新援加入替补", "Sign for the bench"),
+                () => Choose(-1, null), 664, 712, 397, 52);
+            FitLineupSheet(sheet);
         }
 
         private void ChoosePurchasedSlot()
@@ -1098,7 +1084,7 @@ namespace ESportsClub.Club
             $"{player.Draft.PlayerIdentity.Nickname} → {AssignedRole(player, slot)}";
 
         private void CloseLineupComparison() =>
-            DismissComparison(ref lineupComparison, panel.GetComponent<CanvasGroup>());
+            DismissComparison(ref lineupComparison, lineupControls);
 
         internal static void DismissComparison(ref RectTransform lineupComparison, CanvasGroup controls)
         {
@@ -1146,7 +1132,7 @@ namespace ESportsClub.Club
         {
             if (lineupComparison != null || !swaps.gameObject.activeInHierarchy)
                 return;
-            lineupComparison = OpenComparison(root, panel.GetComponent<CanvasGroup>(), font, league, date,
+            lineupComparison = OpenComparison(root, lineupControls, font, league, date,
                 first, second, caption, enabled, CloseLineupComparison, commit);
         }
 
@@ -1233,25 +1219,17 @@ namespace ESportsClub.Club
         {
             if (!renewing || member == null || !adjustLineup.isActiveAndEnabled || !adjustLineup.interactable)
                 return;
-            if (swaps.gameObject.activeSelf)
-            {
-                feedback.text = "";
-                Refresh();
-                return;
-            }
-            signedTerms.gameObject.SetActive(false);
-            details.gameObject.SetActive(false);
-            swaps.gameObject.SetActive(true);
-            feedback.text = Localize("点位置立即调整，点比较先看双方资料。合同不变。", "Select a role to swap now or compare players first. Contracts stay unchanged.");
-            adjustLineup.GetComponentInChildren<Text>().text = Localize("取消调整", "Cancel changes");
             var selected = member;
             var starters = league.PlayerTeam.Members.ToArray();
             int currentSlot = Array.IndexOf(starters, selected);
+            var options = currentSlot < 0 ? starters : league.Reserves.ToArray();
+            int count = options.Length + (currentSlot < 0 ? 0 : starters.Length - 1);
+            if (count == 0) return;
+            adjustLineup.gameObject.SetActive(false);
+            var sheet = OpenLineupSheet(false, Refresh);
             int row = 0;
             void AddOption(string key, Member first, Member second, string caption, bool enabled, Func<bool> apply)
             {
-                // At most four other starters and five reserves.
-                float top = 1f - row++ / 9f;
                 void Commit()
                 {
                     if (member != selected || lineupComparison != null || !swaps.gameObject.activeInHierarchy)
@@ -1265,18 +1243,17 @@ namespace ESportsClub.Club
                             Localize("换人未完成，请重新选择队员。", "Substitution failed. Select the player again.");
                         return;
                     }
-                    feedback.text = Localize($"阵容已更新。{caption}。合同不变。", $"Lineup updated. {caption}. Contracts unchanged.");
+                    string summary = caption.Replace("\n", " · ");
+                    feedback.text = Localize($"阵容已更新。{summary}。合同不变。", $"Lineup updated. {summary}. Contracts unchanged.");
                     if (league.TeamRelations.PromisedPlayingTime(selected.Id))
                         feedback.text += Localize("\n换人不会改变上月出场记录，续约仍需兑现承诺。",
                             "\nThis change does not affect last month's starts. Renewal remains on hold.");
                     changed();
                 }
-                var option = Button(key, swaps, caption, Commit, 0, top - 0.102f, .833f, top);
-                option.interactable = enabled;
-                LineupButton(font, "Compare " + key, swaps, Localize("比较", "Compare"),
-                    () => CompareLineup(first, second, caption, enabled, Commit), .84f, top - .102f, 1, top);
+                var other = first == selected ? second : first;
+                AddLineupRow(sheet, key, other, Array.IndexOf(starters, other), row++, count, caption, enabled,
+                    Commit, () => CompareLineup(first, second, caption, enabled, Commit));
             }
-
             if (currentSlot >= 0)
             {
                 for (int i = 0; i < starters.Length; i++)
@@ -1285,7 +1262,7 @@ namespace ESportsClub.Club
                         continue;
                     int target = i;
                     var other = starters[target];
-                    string caption = Assignment(selected, target) + "  ·  " + Assignment(other, currentSlot);
+                    string caption = Assignment(selected, target) + "\n" + Assignment(other, currentSlot);
                     AddOption("Renewal Exchange " + target, selected, other, caption, league.SalaryOn(selected, date) > 0 && league.SalaryOn(other, date) > 0, () =>
                     {
                         var live = league.PlayerTeam.Members;
@@ -1299,17 +1276,17 @@ namespace ESportsClub.Club
                 }
             }
 
-            var options = currentSlot < 0 ? starters : league.Reserves.ToArray();
             for (int i = 0; i < options.Length; i++)
             {
                 int slot = currentSlot < 0 ? i : currentSlot;
                 var incoming = currentSlot < 0 ? selected : options[i];
                 var outgoing = starters[slot];
-                string caption = Assignment(incoming, slot) + "  ·  " + outgoing.Draft.PlayerIdentity.Nickname + Localize(" → 替补", " → Bench");
+                string caption = Assignment(incoming, slot) + "\n" + outgoing.Draft.PlayerIdentity.Nickname + Localize(" → 替补", " → Bench");
                 AddOption("Renewal Swap " + i, incoming, outgoing, caption, league.SalaryOn(incoming, date) > 0, () =>
                     league.PlayerTeam.Members.ElementAtOrDefault(slot) == outgoing && league.Reserves.Contains(incoming) &&
                     league.SalaryOn(incoming, date) > 0 && league.TryStartReserve(incoming, slot));
             }
+            FitLineupSheet(sheet);
         }
 
         private void Select(Member player, Listing row, Member signing = null)
@@ -1639,8 +1616,7 @@ namespace ESportsClub.Club
             CloseQuoteSide();
             CloseLineupComparison();
             var market = league.ContractMarket;
-            swaps.gameObject.SetActive(false);
-            Clear(swaps);
+            CloseLineupSheet();
             details.gameObject.SetActive(true);
             RefreshAgreementFace();
             signedTerms.gameObject.SetActive(false);

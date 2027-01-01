@@ -198,7 +198,6 @@ namespace ESportsClub.Club
             Place(startPurchase, 16, 730, 438, 45);
             Place(backLabel.transform.parent, 16, 816, signed ? 438 : 213, 40);
             Place(confirm, 241, 816, 213, 40);
-            Place(swaps, 16, 171, 438, 360);
         }
 
         private void FillTransferTerms(Transform form, Listing quote, long cash)

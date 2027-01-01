@@ -9,6 +9,51 @@ namespace ESportsClub.Club
 {
     internal sealed partial class LegacyOpeningFreeMarketView
     {
+        // Contract management and free signings use the same original roster art.
+        internal static LegacyRosterCard LineupCard(Transform sheet, LegacyOpeningLeague league, DateTime date,
+            LegacyStarterRoster.Starter draft, bool planning, Func<string, string> positionName)
+        {
+            var template = Resources.Load<GameObject>("UI/Club/team_init").transform.Find("Player/Players/Player");
+            var incoming = UnityEngine.Object.Instantiate(template.GetComponent<LegacyRosterCard>(), sheet, false);
+            incoming.name = "Incoming Reserve Card";
+            incoming.Show(draft, date, league.RatingMagnification, positionName);
+            LegacyOpeningRoleTags.Bind(incoming.transform.Find("Position/Position"), draft.Positions, positionName, profile: true);
+            // Signing terms can be opened for an unscouted prospect.
+            if (planning) incoming.transform.Find("Overall").gameObject.SetActive(false);
+            incoming.SelectionButton.gameObject.SetActive(false);
+            incoming.gameObject.SetActive(true);
+            return incoming;
+        }
+
+        internal static LegacyOpeningMobaTacticsRow LineupRow(Transform sheet, string name,
+            LegacyOpeningLeague league, DateTime date, Member outgoing, int slot, string lane,
+            Func<string, string> positionName)
+        {
+            bool fps = league.GameType == LegacyOpeningConfig.Game.FPS;
+            var rowTemplate = Resources.Load<GameObject>("UI/Club/moba_tactics").transform.Find("Player/Item")
+                .GetComponent<LegacyOpeningMobaTacticsRow>();
+            var row = UnityEngine.Object.Instantiate(rowTemplate, sheet, false);
+            row.name = name;
+            row.Change.gameObject.SetActive(false);
+            row.Show(outgoing.Draft, date, league.RatingMagnification, lane, positionName,
+                slot >= 0 && RoleWarning(outgoing.Draft, slot, fps).Length != 0, league.TeamMoraleAdjustment(outgoing.Id));
+            // The MOBA tag wraps "Entry Fragger" behind the endurance bar. Keep the
+            // original badge stack and let secondary roles fan out on hover.
+            var tags = row.transform.Find("person/Position");
+            foreach (RectTransform badge in tags)
+            {
+                badge.sizeDelta = new Vector2(112, 23);
+                badge.anchoredPosition += Vector2.right * 14;
+                badge.Find("Text").GetComponent<Text>().verticalOverflow = VerticalWrapMode.Truncate;
+            }
+            ((RectTransform)row.transform.Find("person/overall")).anchoredPosition += Vector2.right * 26;
+            LegacyOpeningRoleTags.Bind(tags, outgoing.Draft.Positions, positionName, profile: true);
+            var mood = league.GetPlayerCardEmotion(outgoing.Id);
+            row.transform.Find("person/Emotion").GetComponent<Image>().sprite =
+                LegacyOpeningPlayerCardArt.EmotionIcon(mood.Mood, mood.Discontent, mood.Angry);
+            return row;
+        }
+
         // The offer and receipt share the same picker. Only the receipt can change the live lineup.
         private void ShowSlots(LegacyStarterRoster.Starter draft, Member reserve, Action<int, Member> selectSlot)
         {
@@ -33,16 +78,8 @@ namespace ESportsClub.Club
             LegacyOpeningCareerMenu.Bind(sheet, "Btn_Close", "Dismiss Reserve Slot", Cancel);
             string PositionName(string role) => InvestigationRole(league, role);
             string name = draft.PlayerIdentity.Nickname;
-            var template = Resources.Load<GameObject>("UI/Club/team_init").transform.Find("Player/Players/Player");
-            var incoming = UnityEngine.Object.Instantiate(template.GetComponent<LegacyRosterCard>(), sheet, false);
-            incoming.name = "Incoming Reserve Card";
+            var incoming = LineupCard(sheet, league, date, draft, planning, PositionName);
             Layout.Place(incoming.transform, 32, 78, 265, 128);
-            incoming.Show(draft, date, league.RatingMagnification, PositionName);
-            LegacyOpeningRoleTags.Bind(incoming.transform.Find("Position/Position"), draft.Positions, PositionName, profile: true);
-            // Signing terms can be opened for an unscouted prospect.
-            if (planning) incoming.transform.Find("Overall").gameObject.SetActive(false);
-            incoming.SelectionButton.gameObject.SetActive(false);
-            incoming.gameObject.SetActive(true);
             string preferred = Role(draft);
             var title = Label("Reserve Slot Heading", sheet, Localize($"为 {name} 选择首发位置 · 主位置 {preferred}",
                 $"Start {name} · Primary role: {preferred}"), 24, .306f, .824f, .959f, .899f);
@@ -52,8 +89,6 @@ namespace ESportsClub.Club
                     "Select a role to swap now, or compare profiles and win bonuses first."),
                 19, .306f, .734f, .967f, .823f).color = Muted;
 
-            var rowTemplate = Resources.Load<GameObject>("UI/Club/moba_tactics").transform.Find("Player/Item")
-                .GetComponent<LegacyOpeningMobaTacticsRow>();
             bool fps = league.GameType == LegacyOpeningConfig.Game.FPS;
             for (int i = 0; i < league.PlayerTeam.Members.Count; i++)
             {
@@ -75,26 +110,8 @@ namespace ESportsClub.Club
                         league, date, reserve, outgoing, caption, league.SalaryOn(reserve, date) > 0,
                         CloseSlotComparison, ApplySlot);
                 }
-                var row = UnityEngine.Object.Instantiate(rowTemplate, sheet, false);
-                row.name = "Current Starter " + slot;
+                var row = LineupRow(sheet, "Current Starter " + slot, league, date, outgoing, slot, SlotLabel(slot), PositionName);
                 Layout.Place(row.transform, 32, y, 662, 70);
-                row.Change.gameObject.SetActive(false);
-                row.Show(outgoing.Draft, date, league.RatingMagnification, SlotLabel(slot), PositionName,
-                    RoleWarning(outgoing.Draft, slot, fps).Length != 0, league.TeamMoraleAdjustment(outgoing.Id));
-                // The MOBA tag wraps "Entry Fragger" behind the endurance bar. Keep the
-                // original badge stack and let secondary roles fan out on hover.
-                var tags = row.transform.Find("person/Position");
-                foreach (RectTransform badge in tags)
-                {
-                    badge.sizeDelta = new Vector2(112, 23);
-                    badge.anchoredPosition += Vector2.right * 14;
-                    badge.Find("Text").GetComponent<Text>().verticalOverflow = VerticalWrapMode.Truncate;
-                }
-                ((RectTransform)row.transform.Find("person/overall")).anchoredPosition += Vector2.right * 26;
-                LegacyOpeningRoleTags.Bind(tags, outgoing.Draft.Positions, PositionName, profile: true);
-                var mood = league.GetPlayerCardEmotion(outgoing.Id);
-                row.transform.Find("person/Emotion").GetComponent<Image>().sprite =
-                    LegacyOpeningPlayerCardArt.EmotionIcon(mood.Mood, mood.Discontent, mood.Angry);
                 row.BindProfile(() =>
                 {
                     if (planning) ApplySlot();
