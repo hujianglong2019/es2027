@@ -1,5 +1,21 @@
 # 原版队名点击和返回
 
+## 1 月 1 日　正式杯赛公告和经理建议
+
+- [2041 Cups](unity6-cup-podium-club.sha256)，`9c49a223a846c042`。UIEmailContentCupOfficialEnd 78 绑定领奖队伍。公告保留发信时的名称、徽标和最佳五人，点击前三名按举办年、赛事、完赛签表查对应俱乐部，未按当前队名字面匹配。MOBA 与 FPS 全球总决赛另存并读回均跑简英双档，再验继续经营、自动或手动领款，共 12 段、258 次指针、142 图。WorldPodium、WorldPlace1–3、WorldPodiumBack 验证原信位置、状态及奖金只领一次。地区杯采用原有当届名次计算，未另计入本次全球赛实点。
+- [2043 Staff](unity6-advice-club.sha256)，`92bffb71e6ef2713`。UIGameAdviseClub.Show 将建议中的队名交给 UIClubIcon。现在点击经理首页该名字进入本队，卡片其余位置仍是建设或招人。MobaClubMail 和 FpsClubMail 各简英双档，另 MOBA 新存重载、赞助、管理与建议。共 10 段、366 次指针、170 图。点建设卡队名并返回，无建设、扣款或日期变化。
+
+## 1 月 1 日　20:24 试玩之后的队名和人员操作
+
+普通包 20:24 不含本节。每项标明所用隔离版本和阶段。四组均为 Win64 简中、英文各 1280×720 和 1920×1080。
+
+| 位置与原版依据 | 本次核对和通过范围 |
+|---|---|
+| UITransfers 的 UIStaffHead.ShowStaffDetail | [2026 Staff](unity6-market-adviser.sha256) `e05d518c9fd3d10a`，MobaStaffUnlock、FpsStaffUnlock 各四组。姓名打开在职分析师本人、合同和任务，独立搜寻、空位招聘、排序和资金保持。8 段、384 次指针、136 图。 |
+| 赛前分析对手与分局赛果的队名 | [2031 Cups](unity6-receipt-club.sha256) `629297ce0e57947f`。原 UIEmailContentPreGameAnelyze 38 的右侧独立队名曾被隐藏，UIClubMatchResultItem 24–25 绑定双方队名。恢复这些入口，历史信按记录的球队 ID 和当时队名显示。MobaAnalysis、FpsAnalysis、FpsCupDecider、MobaWorldDecider 各四组，三图和五局赛后信均点首末两行。16 段、1168 次指针、600 图，返回滚动、待领、余额和信用币不变。 |
+| 原 UIEmailContentTrainRequest 51 的集训邀请队名 | [2035 Staff](unity6-camp-club.sha256) `41984000b23b8cae`，TrainMail 四组，TradeMail、CampEndMail 各两组。正文队名查发起方，发件人和原来隐藏的交易控件保持原行为。8 段、112 次指针、60 图。 |
+| 原 UIContractTransfer 176 的左上卖方与右侧选手资料 | [2036 Teams](unity6-terms-seller.sha256) `81bdb4ef07f92c65`，PlayerMarket、FpsMarket、MobaScoutMove、FpsScoutMove 各四组。点两处卖方检查名单与转会后新东家，保留报价、能否购买、资金和积分。16 段、1368 次指针、704 图。 |
+
 ## 1 月 1 日　从赛事、邮件和人员页看战队
 
 原版 `UIClubIcon.ShowIcon(EMClub)` 第 71 行写出 ai_club，`UITMPTextSelector` 第 127–131 行打开俱乐部。38 份旧预制件能找到 181 个相关实例，包括重复单元格和停用模板。以下仅记录可达、有队伍标识且实际点过的路径。检查时把名字、比分和队徽分开，保留相邻按钮的行为。开发模式下才显示的列表不计正式入口。

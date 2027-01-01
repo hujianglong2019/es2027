@@ -2729,3 +2729,7 @@ Player Register 改为 Player Registration，增加与同屏其他未开放服�
 ## L216　历史比赛与当前阵容（2027 年 1 月 1 日）
 
 赛季信、对阵和转会历史里的队名打开的是“当前战队 / Current team”，带当前日期。原比分与转会时的金额保留。找不到注册队伍时，转会页提示“该战队当前未注册。 / This team is not currently registered.”。不把今天的选手写成当年出场者，见[简英实屏](unity6-club-links.md)。
+
+## L217　经济局和半强起（2027 年 1 月 1 日）
+
+旧 strings.lua 3334 对半强起承诺不影响下一局，CSPlayerEconomic.GetCanUseMoney 仅对经济局预留资金，CSPlayerWeapon 和 LegacyFpsRoundPurchases 对半强起按条件购入手枪、半甲、投掷物。简中改写为“酌情购买手枪、半甲和投掷物。”，英文为“Consider pistols, Kevlar vests and grenades.”。保留经济局的留钱说明，长枪局也不承诺无条件买齐。此处只调提示，未修改执行策略或金额。[实屏](unity6-fps-shop.md)。

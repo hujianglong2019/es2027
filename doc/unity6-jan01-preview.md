@@ -1,5 +1,14 @@
 # 1 月 1 日 Win64 阶段试玩
 
+## 20:24 版
+
+[程序](../Program/ESCUnity6/Builds/Preview-20270101-2024/Win64/ESportsClub.exe) · [整包 ZIP](../Program/ESCUnity6/Builds/Preview-20270101-2024/ESportsClub-Preview-20270101-2024-Win64.zip) · [244 项校验](unity6-jan01-preview-2024.sha256)
+
+代码 `a98f3468`，输入 `d5ec73f11f2f0731`，4547 项。ZIP 152,972,521 字节，SHA-256 `e86147b2e7cfcfa1a602dbe47a50d2fa4a0f76aa84bafd2bd8eb70ea5ba22241`。普通包保留独立设置，ZIP 在空目录解压并核对 150 个文件。同源 Win64 测试包独立启动 27 段、843 次指针、208 图，清单相对 Builds。测试音量只调隔离应用会话。普通包 B6 和 F2 单独验收。
+
+- 包含 [UI92–96 队名](unity6-club-links.md)的第一批入口、[合同管理与新旧合同](unity6-transfer-screens.md)、FPS 慢放、战棋四向镜头与待机返还、餐馆加成导入。
+- 自由市场分析师、BP 英雄悬停、赛前和赛后邮件队名、采购说明、集训邀请与合同卖方等后续提交尚未收入此包。
+
 ## 19:20 版
 
 [程序](../Program/ESCUnity6/Builds/Preview-20270101-1920/Win64/ESportsClub.exe) · [整包 ZIP](../Program/ESCUnity6/Builds/Preview-20270101-1920/ESportsClub-Preview-20270101-1920-Win64.zip) · [244 项校验](unity6-jan01-preview-1920.sha256)

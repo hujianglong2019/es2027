@@ -1,5 +1,9 @@
 # ES2027 Unity 6 后续验收交接
 
+## 1 月 1 日　20:24 普通试玩和后续
+
+[20:24 试玩](unity6-jan01-preview.md)代码 `a98f3468`，干净解压 150 件和同源 27 段专项通过。之后恢复的[人员、邀请和赛后信队名](unity6-club-links.md)、[BP 英雄资料](unity6-chapter-opening.md)及[FPS 采购悬停](unity6-fps-shop.md)未入 20:24 版。桌面证据和试玩标签按各自版本单列。
+
 ## 1 月 1 日　战队名操作和规则
 
 [UI92–96 路径和证据](unity6-club-links.md)、[FPS 慢放](unity6-fps-observer.md)、[战棋待机返还](unity6-chess-feedback.md)。普通版的 L 实键、全路线及最终桌面验收独立记录。测试限隔离进程，Windows 应用会话音量设到 0，保留系统音量和用户普通版配置，不能据此评为听感通过。

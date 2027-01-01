@@ -1,5 +1,11 @@
 # FPS 采购与回合收据
 
+## 1 月 1 日　战术页的经济指令说明
+
+原版 UIFpsRoundTacticSetting 的 BuyTendency_Setting 下六个 Label 使用 UIHintCustom。还原六项悬停、禁点时查阅，以及暂停时预约与取消、结算后进入配装的不同文案。初跑查出原 UIHint 根节点按全屏拉伸，提示框越界。改为点锚，内层有色背景跟随尺寸。检查四角、全文、选中状态、移开、关闭及更换采购人。说明差异见 [L217](unity6-localization-review.md)。
+
+[2033 实屏](unity6-fps-buy-hint.sha256) Ledger `1bce570d4bdccd02`，FpsMatch 简中、英文各 720p、1080p，FpsOpening 简 1080p、英 720p，共 6 段、728 次指针、354 图。关键图 FpsMatchBuyHint、FpsOpeningBuyHint。
+
 ## 1 月 1 日　核对清单时点五人装备卡
 
 点付款者、接枪者和互换对象可直接更新订单，当前持枪与拟购开销一同显示。[原版参照、Win64 实测和构建证据](unity6-ui-secondary-pages.md)。

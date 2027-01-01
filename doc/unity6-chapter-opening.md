@@ -1,5 +1,11 @@
 # 4 月 8 日开局和第一次报到
 
+## 1 月 1 日　禁选、优先选用和天梯悬停
+
+原版 UICareerHeroSelect、UICareerHeroSelectPanel 的池卡与已选槽挂 UICareerChampionHint。移入显示该英雄图鉴，空位无提示。移除后跟随新顺序，右键详情和重选仍可用。初跑未开通首章导致解锁检查失败。按普通流程先执行 ChapterGrant，再核对英雄操作。
+
+[2032 实屏](unity6-career-pick-hint.sha256) Career `b515d795712274ba`，ChapterAccept 和 LadderAuto 简中、英文各 720p、1080p，PlanTrain 简 720p、英 1080p，含解锁共 11 段、708 次指针、294 图。关键图 ChapterAcceptBanHint、LadderAutoHeroHint、PlanTrainSlotHint。
+
 ## 1 月 1 日　邀请、次日与首次进入训练室的转场
 
 `812a1290`。原版 `DT_SLD_P0001_D01_a` 从卧室进入邀请，`D01_b` 切换次日场景。对照 `EMCareerActionManager`、`EMCareerGame.EnterScene`、`UICareerMainMap` 和 `UICareerScreenEffect.prefab`。预制体覆盖了脚本的默认时长，淡入、收幕各半秒。原版材质以屏幕高度为半径单位。迁移版直接用上一场景的原画和带软边的圆形网格，不需要读回整屏。边缘是近似效果。
