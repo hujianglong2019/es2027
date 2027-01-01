@@ -108,6 +108,7 @@
 | UI85 | 生涯 | 早期训练结算 → 点教练和开发技巧 → 选英雄、等级、类型、效果 → 预览返回 | UICareerTutorialSkill,UICareerResearch | LegacyPlayerCareerResearchLesson、LegacyPlayerCareerResearchView、LegacyPlayerCareerTrainingView | @PlayerCareer/Research/lesson_room#Step2/TargetRect + @PlayerCareer/Research/lesson_skill#Step14/Animation + Player Career Research Tutorial + Advance Player Career Research Tutorial | 已验 | [原版两段及 Win64 简中、英文 720p、1080p 重启八段](unity6-research-lesson.md)，限旧开局。 |
 | UI86 | 经营 | 世界总决赛冠军 → 继续经营或存档并回标题 → 重读领奖 | UIFinal | LegacyOpeningWorldChampionView、LegacyOpeningWorldCupCareer、LegacyOpeningPreview | @UI/Club/world_final#CG + Keep Managing + WonGlobalFinalsOn + SaveWorldTitle | 已验 | [原版对照及 Win64 记录](unity6-world-ending.md)，简中 FPS、英文 MOBA，720p 回标题、1080p 继续。 |
 | UI87 | 经营 | 暂停快速保存 → 另存和确认覆盖 → 保存反馈 | UISaveLoadProgress | LegacyOpeningPreview.SaveProgress、LegacyOpeningTitleSaves、LegacyOpeningHomeView.Career | @UI/Club/save_progress#process/ProcessSaveGame + Manager Save Progress + SaveWithProgress + Save Game | 已验 | [原版对照及 Win64 记录](unity6-world-ending.md)，简中 1080p、英文 720p，含重试与拦截。 |
+| UI88 | 经营 | 中国青年电子竞技大赛首日 → 片头 → 禁选或选图 → 暂停并读回 | UILoadMoive,UIPerGame | LegacyOpeningHomeView.CupIntro、LegacyOpeningHomeView、LegacyOpeningHomeView.Fps | @UI/Club/cup_intro + Youth Cup Intro + OpenPreparedDraft + OpenPreparedVeto | 已验 | [原版及 Win64](unity6-youth-cup-intro.md)，双项目简中 1080p、英文 720p，禁选及地图读回。 |
 
 ### 23 时专项反馈
 
