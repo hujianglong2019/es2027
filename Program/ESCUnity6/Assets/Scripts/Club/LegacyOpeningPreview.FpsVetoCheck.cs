@@ -11,10 +11,44 @@ namespace ESportsClub.Club
 {
     public sealed partial class LegacyOpeningPreview
     {
+        private static void CheckVetoMapNames(Transform page, Action<bool, string> require)
+        {
+            Canvas.ForceUpdateCanvases();
+            var cards = page.Find("MapSelect/Content");
+            var corners = new Vector3[4];
+            Rect Bounds(Transform item)
+            {
+                ((RectTransform)item).GetWorldCorners(corners);
+                return Rect.MinMaxRect(corners[0].x, corners[0].y, corners[2].x, corners[2].y);
+            }
+            foreach (var map in LegacyFpsBattlefield.AvailableMaps)
+            {
+                var card = cards.Find($"Map {map.MapId}");
+                var name = card.Find("name").GetComponent<Text>();
+                var line = Bounds(name.transform);
+                require(name.isActiveAndEnabled && name.text == map.Name &&
+                    name.cachedTextGenerator.characterCountVisible == map.Name.Length &&
+                    name.cachedTextGenerator.lineCount == 1 && line.yMax <= Bounds(card.Find("Image")).yMin &&
+                    line.yMin >= Bounds(card.Find("Text")).yMax,
+                    $"Read the whole map name {map.Name} between its thumbnail and strength bars.");
+                foreach (string key in new[] { "btnBan", "btnPick", "btnVS" })
+                {
+                    var button = card.Find(key).GetComponent<Button>();
+                    if (!button.isActiveAndEnabled)
+                        continue;
+                    var hit = DraftPointerAt(button.transform).pointerCurrentRaycast.gameObject;
+                    require(!line.Overlaps(Bounds(button.transform)) && button.IsInteractable() &&
+                        hit != null && ExecuteEvents.GetEventHandler<IPointerClickHandler>(hit) == button.gameObject,
+                        $"Read {map.Name} and reach {key} independently on its map card.");
+                }
+            }
+        }
+
         private IEnumerable InspectVetoLineup(LegacyOpeningLeague source, LegacyOpeningLeague.PlayerFixture fixture,
             Func<string, IEnumerable> capture, Action<bool, string> require)
         {
             var page = transform.Find("FPS Map Draft");
+            CheckVetoMapNames(page, require);
             var starter = page.Find("Members1/Veto Starter 0").GetComponent<Button>();
             var opponent = page.Find("Members2/Veto Starter 0").GetComponent<Button>();
             var backdrop = page.GetComponent<Image>();

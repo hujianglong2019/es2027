@@ -255,8 +255,7 @@ namespace ESportsClub.Club
                 bool available = assigned < 0;
                 cards[i].ShowAssignment(available ? null : TeamFor(assigned), league, assigned >= bans,
                     !available && IsDecider(assigned));
-                cards[i].Ban.gameObject.SetActive(available && PlayerTurn && !Picking);
-                cards[i].Pick.gameObject.SetActive(available && PlayerTurn && Picking);
+                cards[i].SetChoice(available && PlayerTurn, Picking);
             }
             var choices = veto.Picks;
             for (int i = 0; i < selected.Length; i++)
@@ -583,10 +582,26 @@ namespace ESportsClub.Club
                 Ban = root.Find("btnBan").GetComponent<Button>();
                 Pick = root.Find("btnPick").GetComponent<Button>();
                 Compare = root.Find("btnVS").GetComponent<Button>();
+                // UIFpsBanPick puts both action buttons directly over the map name.
+                // Keep the hit areas intact and leave a separate line under the thumbnail.
+                image.rectTransform.sizeDelta = new Vector2(136, 136);
+                image.rectTransform.anchoredPosition = new Vector2(0, 56);
+                ((RectTransform)Compare.transform).anchoredPosition = new Vector2(63, 0);
+                ((RectTransform)Ban.transform).anchoredPosition = new Vector2(0, -54);
+                ((RectTransform)Pick.transform).anchoredPosition = new Vector2(0, -54);
+                label.raycastTarget = false;
+                label.rectTransform.sizeDelta = new Vector2(180, 24);
                 Label(root, "btnBan/Text").text = Localize("禁用", "Ban");
                 Label(root, "btnPick/Text").text = Localize("选择", "Pick");
                 FitCaption(Label(root, "Ban/Text"), Localize("已禁用", "Banned"), 22);
                 FitCaption(Label(root, "Pick/Text"), Localize("已选定", "Picked"), 22);
+            }
+
+            internal void SetChoice(bool available, bool picking)
+            {
+                Ban.gameObject.SetActive(available && !picking);
+                Pick.gameObject.SetActive(available && picking);
+                label.rectTransform.anchoredPosition = new Vector2(0, available ? -25 : -43);
             }
 
             internal void SetRatings(float player, float opponent)
