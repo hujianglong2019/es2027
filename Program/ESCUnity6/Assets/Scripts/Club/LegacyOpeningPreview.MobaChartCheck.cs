@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace ESportsClub.Club
@@ -78,11 +79,77 @@ namespace ESportsClub.Club
             }
         }
 
+        private IEnumerable InspectSpectatorHeroes(RectTransform hud, Func<string, IEnumerable> capture, Action<bool, string> require)
+        {
+            var draft = home.CaptureCompletedDraft();
+            string before = JsonUtility.ToJson(draft);
+            var ids = draft.playerHeroes.Concat(draft.opponentHeroes).ToArray();
+            require(ids.Length == 10 && draft.liveTick > 0, "Inspect the two complete lineups during the paused game.");
+            var panel = (RectTransform)hud.Find("Spectator Hero Detail");
+            var info = panel.Find("BaseInfo");
+            var board = Resources.Load<LegacyOpeningMobaDraftBoard>("UI/Club/moba_active_draft");
+            var corners = new Vector3[4];
+            Transform Row(int i) => hud.Find((i < 5 ? "PlayerInfo" : "PlayerInfoRed") + (i % 5 == 0 ? "" : $" ({i % 5})"));
+            PointerEventData Hover(int i)
+            {
+                var icon = Row(i).Find(i < 5 ? "champion" : "champion (1)");
+                var pointer = DraftPointerAt(icon);
+                var hit = pointer.pointerCurrentRaycast.gameObject;
+                require(hit && ExecuteEvents.GetEventHandler<IPointerEnterHandler>(hit) == icon.gameObject &&
+                    ExecuteEvents.GetEventHandler<IPointerClickHandler>(hit) == Row(i).gameObject,
+                    $"Hover hero {i} while leaving the click on its player row. Hit {hit?.name}.");
+                ExecuteEvents.Execute(icon.gameObject, pointer, ExecuteEvents.pointerEnterHandler);
+                Canvas.ForceUpdateCanvases();
+                return pointer;
+            }
+            for (int i = 0; i < ids.Length; i++)
+            {
+                var pointer = Hover(i);
+                if (i == 0 || i == 9)
+                    foreach (var step in capture(i == 0 ? "BlueHero" : "RedHero")) yield return step;
+                var hero = league.DevelopmentRules.GetChampion(ids[i]);
+                panel.GetWorldCorners(corners);
+                require(panel.gameObject.activeInHierarchy && panel.Find("Skill") == null &&
+                    corners.All(p => hud.rect.Contains(hud.InverseTransformPoint(p))) &&
+                    !RectTransformUtility.RectangleContainsScreenPoint(panel, pointer.position, pointer.enterEventCamera) &&
+                    !panel.GetComponentsInChildren<Graphic>(true).Any(g => g.raycastTarget),
+                    $"Fit hero {i}'s public profile beside its portrait without intercepting input.");
+                require(DisplayedChampion(info, board).Id == hero.Id &&
+                    Mathf.Approximately(info.Find("ATT1/slider/sVlue").localScale.x, hero.Defense / 10f) &&
+                    Mathf.Approximately(info.Find("ATT2/slider/sVlue").localScale.x, hero.Offense / 10f) &&
+                    info.Find("EquipmentReq/StrongTime (1)").GetComponent<Text>().cachedTextGenerator.characterCountVisible > 0 &&
+                    panel.Find("Collocation/BeRestraint/text").GetComponent<Text>().text == LegacyTitleGameSettings.Localize("劣势英雄", "Weak against"),
+                    $"Show the drafted champion, attributes and matchups for player {i}.");
+                ExecuteEvents.ExecuteHierarchy(pointer.pointerCurrentRaycast.gameObject, pointer, ExecuteEvents.pointerExitHandler);
+                require(!panel.gameObject.activeSelf, "Leaving a spectator portrait hides the hero detail.");
+            }
+            require(JsonUtility.ToJson(home.CaptureCompletedDraft()) == before, "Hovering must not change the paused match or selection.");
+            int other = draft.livePlayer == 9 ? 0 : 9;
+            var click = Hover(other);
+            click.pointerPressRaycast = click.pointerCurrentRaycast;
+            var target = click.pointerCurrentRaycast.gameObject;
+            ExecuteEvents.ExecuteHierarchy(target, click, ExecuteEvents.pointerDownHandler);
+            ExecuteEvents.ExecuteHierarchy(target, click, ExecuteEvents.pointerUpHandler);
+            ExecuteEvents.ExecuteHierarchy(target, click, ExecuteEvents.pointerClickHandler);
+            require(!panel.gameObject.activeSelf && Row(other).Find("selected").gameObject.activeInHierarchy &&
+                home.CaptureCompletedDraft().livePlayer == other, "Click through the portrait to select the actual starter.");
+            ClickStandalone(Row(draft.livePlayer).GetComponent<Button>());
+            require(JsonUtility.ToJson(home.CaptureCompletedDraft()) == before, "Return to the same paused view and game tick.");
+            Hover(draft.livePlayer);
+            require(panel.gameObject.activeSelf, "Leave the profile open as the statistics window takes focus.");
+        }
+
         private IEnumerable InspectLiveCharts(bool saveSamples, Action<string> press, Func<string, Button> button,
             Func<string, IEnumerable> capture, Action<bool, string> require)
         {
+            var hud = (RectTransform)ChartPanel("MOBA Spectator");
+            foreach (var step in InspectSpectatorHeroes(hud, capture, require)) yield return step;
+            var hints = hud.GetComponentsInChildren<LegacyOpeningMobaDraftHeroHint>(true);
+            void CheckHints(bool available) => require(hints.Length == 10 && hints.All(h => h.isActiveAndEnabled == available) &&
+                !hud.Find("Spectator Hero Detail").gameObject.activeSelf, "Only the exposed lineup can show a hero profile.");
             press("Btn_Statistic");
             foreach (var step in capture("Stats")) yield return step;
+            CheckHints(false);
             CheckDamageColumns(true, true, require);
             var stats = ChartPanel("Spectator Statistics");
             ClickStandalone(stats.Find("Touggle/1").GetComponent<Toggle>());
@@ -93,11 +160,14 @@ namespace ESportsClub.Club
             yield return null;
             press("Btn_Economic");
             foreach (var step in capture("Gold")) yield return step;
+            CheckHints(false);
             if (saveSamples) SaveChartSample("MobaGoldResume");
             ClickStandalone(ChartPanel("Spectator Economy").Find("CloseBtn").GetComponent<Button>());
             yield return null;
+            CheckHints(true);
             press("Btn_Tactic");
             foreach (var step in capture("TacticalPause")) yield return step;
+            CheckHints(false);
             var tactics = ChartPanel("Live Tactics");
             var panel = tactics.Find("Tactics Panel");
             var instructions = panel.Find("Early/Gank/Jungle").GetComponentInChildren<Dropdown>();

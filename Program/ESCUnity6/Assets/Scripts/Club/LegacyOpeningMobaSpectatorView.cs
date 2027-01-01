@@ -31,6 +31,7 @@ namespace ESportsClub.Club
         private readonly Font battleFont;
         private readonly Score[] scores;
         private readonly PlayerRow[] rows;
+        private readonly LegacyOpeningMobaDraftHeroHint.Panel heroDetail;
         private readonly BattlefieldMap map;
         private readonly StringBuilder activity = new();
         private readonly string opening;
@@ -90,6 +91,10 @@ namespace ESportsClub.Club
             mastery = starters.Select(starter => starter.HeroSkillLevel).ToArray();
             battleFont = font;
             rows = new PlayerRow[starters.Length];
+            // HeroIconDetail2 in UIMobaSimMain shares one UIHeroMember between the ten
+            // champion portraits. Use the public hero sections, without a member's skills.
+            heroDetail = new LegacyOpeningMobaDraftHeroHint.Panel(overlay, font, "Spectator Hero Detail");
+            var heroHints = new LegacyOpeningMobaDraftHeroHint[starters.Length];
             for (int i = 0; i < starters.Length; i++)
             {
                 int side = i / slots;
@@ -105,8 +110,18 @@ namespace ESportsClub.Club
                 portraits[i] = LegacyRosterPortraits.ResolveHero(league.DevelopmentRules.GetChampion(starter.HeroId).Image);
                 var row = overlay.Find(rowName);
                 row.Find("Head").GetComponent<LegacyRosterFaceView>().Show(starter.Figure, starter.CustomFigure);
-                rows[i] = new PlayerRow(row, side == 0 ? "champion" : "champion (1)", playerNames[i], position, portraits[i],
-                    () => SelectPlayer(side, slot));
+                string champion = side == 0 ? "champion" : "champion (1)";
+                rows[i] = new PlayerRow(row, champion, playerNames[i], position, portraits[i], () => SelectPlayer(side, slot));
+                var icon = row.Find(champion);
+                LegacyOpeningMobaDraftHeroHint.BindSummary(icon, heroDetail, league.DevelopmentRules, starter.HeroId);
+                heroHints[i] = icon.GetComponent<LegacyOpeningMobaDraftHeroHint>();
+            }
+
+            void EnableHeroHints(bool enabled)
+            {
+                heroDetail.Hide();
+                foreach (var hint in heroHints)
+                    hint.enabled = enabled;
             }
 
             var mapArea = Rect("Map Area", overlay, 0.344f, 0.656f, 0.137f, 0.685f);
@@ -153,6 +168,7 @@ namespace ESportsClub.Club
                 controlsSprites ??= Resources.LoadAll<Sprite>("UI/fps").ToDictionary(sprite => sprite.name);
                 pause.image.sprite = controlsSprites[playback.Paused ? "btn_play" : "btn_pause"];
                 speedValue.text = $"X{playback.Speed}";
+                EnableHeroHints(!details.OverlayOpen && !playback.TacticsOpen && !playback.BattleOpen && !playback.FinishTransitionOpen);
                 if (playback.TacticsOpen || playback.FinishTransitionOpen)
                     return;
                 economy.interactable = details.OpenChart != LiveChart.Economy;
@@ -198,6 +214,7 @@ namespace ESportsClub.Club
                 bool restoringOrder = playback.PendingBattle.tick != 0;
                 playback.BattleRequested += battle =>
                 {
+                    EnableHeroHints(false);
                     if (restoringOrder || !Application.isPlaying)
                     {
                         restoringOrder = false;
@@ -219,6 +236,8 @@ namespace ESportsClub.Club
             }
             setPlaybackControls = enabled =>
             {
+                if (!enabled)
+                    EnableHeroHints(false);
                 pause.interactable = speed.interactable = finish.interactable = economy.interactable = statistics.interactable = enabled;
                 if (battleMode != null)
                     battleMode.interactable = enabled;
@@ -633,6 +652,7 @@ namespace ESportsClub.Club
 
         private void SelectPlayer(int side, int slot, bool save = true)
         {
+            heroDetail.Hide();
             int selected = side * LegacyOpeningMobaTactics.StarterCount + slot;
             for (int i = 0; i < rows.Length; i++)
                 rows[i].Selected(i == selected);
