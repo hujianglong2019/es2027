@@ -1,5 +1,17 @@
 # 1 月 2 日 Win64 阶段试玩
 
+## 02:01 版
+
+[普通程序](../Program/ESCUnity6/Builds/Preview-20270102-0201/Win64/ESportsClub.exe) · [完整 ZIP](../Program/ESCUnity6/Builds/Preview-20270102-0201/ESportsClub-Preview-20270102-0201-Win64.zip) · [284 项构建和同源回归校验](unity6-jan02-preview-0201.sha256) · [57 项桌面校验](unity6-jan02-desktop-0201.sha256)
+
+`0adf7ba6`，输入 `089d29f28473271e`，4,549 项。ZIP 152,998,582 字节，SHA-256 `375242306686238f2074b6694a700ae69b61b2be9349c0fef30418d56409c9ca`。普通版无检查入口，干净解压 150 项逐文件比对。另用相同输入的独立检查版，建档和重启、直播、输赢和冠军回退等 15 段，另验 MobaCupReports、FpsYouth、MobaSponsorNext、MobaFinance、FpsSpareShop、MobaDraw 及三天晨训。共 24 段、1,115 次指针操作、248 张图，24 次进程音量回读均为 0。
+
+普通版的 3 个独立档案共启动 4 次，实点 50 张窗口图，文件名相对 `Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0201/screens`。窗口按系统 DPI 缩放。主音量、音乐、音效和测试进程音量都为 0。未改系统音量、用户档案或发行默认值。未验听感，未给本批打标签。另线俱乐部美术不在本次包内。
+
+- 简中 720p，s04–12 实点湖秀科技报价，1 月 23 日签约，7 月 23 日到期，签约款 50,000。点回执到流水和[单笔明细](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0201/screens/s08.jpg)。关窗重开，s13–21 从资金、赛季财务和赞助收入回到[同一入账](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0201/screens/s20.jpg)。手动档不变，续玩余额 350,000，重开前后逐字节一致。
+- 简中 720p，zh01–16 用 23:44 的两季续约档。直接从流水下拉选春季，在合同切换签约和续约款，返回后保留签约款高亮，点右箭头到夏季。每季 58,000，累计 116,000，余额 416,000。
+- 英文 1080p，en01–13 在 01:24 同一份 1 比 0 半决赛回查名次奖励、对阵行、[淘汰签表](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0201/screens/en11.jpg)和概况。旧 en11–14 的赛前按钮透影已消失，退回仍是第二局。两季档和半决赛档的手动及续玩文件逐字节不变。
+
 ## 01:24 版
 
 [普通程序](../Program/ESCUnity6/Builds/Preview-20270102-0124/Win64/ESportsClub.exe) · [完整 ZIP](../Program/ESCUnity6/Builds/Preview-20270102-0124/ESportsClub-Preview-20270102-0124-Win64.zip) · [177 项包和回归校验](unity6-jan02-preview-0124.sha256) · [20 项桌面校验](unity6-jan02-desktop-0124.sha256)
