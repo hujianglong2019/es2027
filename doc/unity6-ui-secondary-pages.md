@@ -43,6 +43,10 @@
 - 天赋装备格 `db0eea2e`。原版参照为四张 Duel01/PreTalent，技能槽、空槽、选手行和职责页签沿用原版，搭档交换预览是扩展。1902 的输入 `c2c862bd9527aa27`，MOBA-save 后 Preview-draft 简英各 720p 与 1080p，关引导再拍 DraftTalents、DraftTalentPartner、DraftTalentEquipped，5 段、583 次指针、188 图。指针悬停恢复已装备组合，未写盘。Editor 输入 `a7afb0287733fc78` 验天赋 10003、30003、换装、卸下和重载，商人付款及重试回单核对解锁后余额与晨训消耗。[203 项核验](unity6-preparation-slot.sha256)。
 - [405 到队信](unity6-transfer-screens.md)复看原版 Joined 后发现右侧少本队操作。已补资料编辑、挂牌、续约和解约的原按钮，1905 简英 720p、1080p 打开编辑取消、切信和查合同。由此继续查到查阅现合同时直接落在合同管理页，原版直达 UIContractPlayer。该分支分开核对。
 
+## FPS 赛前战术的首发资料
+
+`b2ae9e81`。原 UIPerGame、UITeamTacticFPSLineup、UITeamMemberItemBaseinfo 允许从首发资料进入编辑。现在仅本队首发使用该入口，临时换位预览不提供编辑。1912 输入 `96ba4d525f1a73ec`，FpsMatch 四组和 FpsOpening 简中 720p、英文 1080p，6 段、678 次指针、340 图，[350 项](unity6-fps-lineup-profile.sha256)。核对第二张地图上选择第三名首发、编辑取消、实际保存、概况、切回战术等一帧再点击，最后还原昵称。1908 在布局重绘前点到背景，未算入。
+
 ## 核验方法
 
 先沿玩家路径核对构建源、普通入口与实际打开的子窗口，再核对原工程挂载、模板、字号、语言、前后状态和点击区域。复用单个素材、只有顶层截图、仅编译通过、脚本可调用均不替代子页实屏。新增页面须标明扩展范围。未齐部分留在[界面逐项清单](unity6-offline-checklist.md)。
