@@ -11,7 +11,7 @@ namespace ESportsClub.Club
         private RectTransform panel;
         private string description;
         private System.Func<string> describe;
-        private bool showing;
+        private bool showing, preferAbove;
         private Button forwardClick;
         private System.Action fillPlan;
 
@@ -29,11 +29,13 @@ namespace ESportsClub.Club
         internal void Bind(RectTransform popup, bool fps, int index) =>
             BindText(popup, fps ? Fps(index) : Moba(index), null);
 
-        internal void BindText(RectTransform popup, string text, Button click, System.Func<string> onHover = null)
+        internal void BindText(RectTransform popup, string text, Button click, System.Func<string> onHover = null,
+            bool preferAbove = false)
         {
             panel = popup;
             description = text;
             describe = onHover;
+            this.preferAbove = preferAbove;
             forwardClick = click;
             if (showing) Show();
         }
@@ -95,10 +97,11 @@ namespace ESportsClub.Club
                 return;
             }
             DisplayText(panel, (RectTransform)transform, describe?.Invoke() ?? description,
-                describe != null || transform.TryGetComponent<Image>(out _));
+                describe != null || transform.TryGetComponent<Image>(out _), preferAbove);
         }
 
-        internal static void DisplayText(RectTransform panel, RectTransform source, string message, bool clearSource = true)
+        internal static void DisplayText(RectTransform panel, RectTransform source, string message, bool clearSource = true,
+            bool preferAbove = false)
         {
             var parent = (RectTransform)panel.parent;
             var content = (RectTransform)panel.Find("content");
@@ -113,7 +116,9 @@ namespace ESportsClub.Club
             position.x = Mathf.Clamp(position.x, parent.rect.xMin + 8, parent.rect.xMax - 8 - size.x);
             position.x += size.x * .5f;
             float gap = clearSource ? source.rect.height * .5f + 4 : 0;
-            position.y += (position.y - size.y - gap < parent.rect.yMin ? 1 : -1) * (size.y * .5f + gap);
+            bool above = position.y - size.y - gap < parent.rect.yMin ||
+                (preferAbove && position.y + size.y + gap <= parent.rect.yMax);
+            position.y += (above ? 1 : -1) * (size.y * .5f + gap);
             panel.localPosition = position;
         }
 

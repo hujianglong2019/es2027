@@ -25,6 +25,36 @@ namespace ESportsClub.Club
             Button Hero() => GetComponentsInChildren<Button>().First(b =>
                 b.name.StartsWith("Player Career Coach Scout Hero ", StringComparison.Ordinal));
             var pointer = new PointerEventData(EventSystem.current);
+            bool english = LegacyTitleGameSettings.English;
+            var keywords = english
+                ? new[] { "duels", "teamfights", "gold", "gank", "quickly", "talents", "Stress" }
+                : new[] { "一对一", "团战", "金币", "撤退", "行动速度", "天赋", "压力" };
+            (GameObject Target, GameObject Popup) HoverAbility(int index)
+            {
+                var sheet = Nick().transform.parent.parent;
+                string field = index < 5 ? $"Ability/txt_abilityName{index + 1}" : index == 5 ? "SpiritLimit" : "StressLimit";
+                var source = (RectTransform)sheet.Find("AbilityPanel/" + field);
+                var camera = sheet.GetComponentInParent<Canvas>().worldCamera;
+                pointer.position = RectTransformUtility.WorldToScreenPoint(camera, source.TransformPoint(source.rect.center));
+                var hits = new List<RaycastResult>();
+                EventSystem.current.RaycastAll(pointer, hits);
+                require(hits.Count > 0 && hits[0].gameObject == source.gameObject, "Unreachable member stat " + field);
+                ExecuteEvents.Execute(source.gameObject, pointer, ExecuteEvents.pointerEnterHandler);
+                Canvas.ForceUpdateCanvases();
+                var popup = (RectTransform)sheet.Find("Career Roster Ability Hint");
+                var text = popup.Find("content/content").GetComponent<Text>();
+                require(text.isActiveAndEnabled && text.text.Contains(keywords[index]) &&
+                    text.cachedTextGenerator.characterCountVisible >= text.text.Length &&
+                    popup.GetComponentsInChildren<Graphic>().All(g => !g.raycastTarget) &&
+                    !RectTransformUtility.RectangleContainsScreenPoint(popup, pointer.position, camera),
+                    "Show the full localized explanation away from " + field);
+                if (index >= 5)
+                {
+                    var lowerEdge = source.InverseTransformPoint(popup.TransformPoint(popup.rect.min));
+                    require(lowerEdge.y >= source.rect.yMax, "Condition hints must leave both values visible.");
+                }
+                return (source.gameObject, popup.gameObject);
+            }
             RectTransform HoverSkill(LegacyPlayerCareerDraftRules.DraftSkill[] known)
             {
                 Canvas.ForceUpdateCanvases();
@@ -66,6 +96,14 @@ namespace ESportsClub.Club
             foreach (var step in capture("Opponent")) yield return step;
             string first = Nick().text;
             require(button("Open Career Member Bag") == null, "Never offer food to an opponent.");
+            for (int i = 0; i < keywords.Length; i++)
+            {
+                var help = HoverAbility(i);
+                if (i == 3)
+                    foreach (var step in capture("AwarenessHint")) yield return step;
+                ExecuteEvents.Execute(help.Target, pointer, ExecuteEvents.pointerExitHandler);
+                require(!help.Popup.activeSelf && Nick().text == first, "Leave the stat hint on the same opponent.");
+            }
             require(career.TryNextFreeTimeMatch(out _, out var opponent) && !string.IsNullOrEmpty(opponent.title),
                 "The roster fixture must have an upcoming opponent.");
             var rival = LegacyPlayerCareer.CoachScoutRole(opponent.id, opponent.opponents[0].role);
@@ -82,9 +120,10 @@ namespace ESportsClub.Club
             foreach (var step in capture("Talent")) yield return step;
             press("Open Player Career Coach Scout Heroes");
             foreach (var step in capture("Heroes")) yield return step;
+            var stressHelp = HoverAbility(6);
             press("Previous Player Career Coach Scout Member");
             yield return null;
-            require(first == Nick().text, "Restore the first opponent.");
+            require(first == Nick().text && !stressHelp.Popup.activeSelf, "Restore the first opponent without the stress hint.");
             int selectedHero = int.Parse(Hero().name.Substring("Player Career Coach Scout Hero ".Length));
             press(Hero().name);
             yield return new WaitForSecondsRealtime(.6f);
@@ -164,7 +203,6 @@ namespace ESportsClub.Club
             var status = GetComponentsInChildren<Transform>().Single(t => t.name == "Career Player Status")
                 .Find("StatusPanel");
             Text Label(string path) => status.Find(path).GetComponent<Text>();
-            bool english = LegacyTitleGameSettings.English;
             var heading = Label("NextMatchDetail/title");
             Complete(heading, (english ? "Opponent · " : "对手头衔 · ") +
                 LegacyPlayerCareerView.CompetitionTitle(opponent.title));
@@ -185,6 +223,9 @@ namespace ESportsClub.Club
             Complete(nickname, career.PlayerNickname);
             Complete(nickname.transform.parent.Find("Name").GetComponent<Text>(), career.PlayerName);
             Complete(nickname.transform.parent.Find("Player Career Coach Scout Club").GetComponent<Text>(), career.TeamName);
+            var spiritHelp = HoverAbility(5);
+            foreach (var step in capture("SpiritHint")) yield return step;
+            ExecuteEvents.Execute(spiritHelp.Target, pointer, ExecuteEvents.pointerExitHandler);
             press("Open Career Member Bag");
             foreach (var step in capture("Bag")) yield return step;
             press("Close Career Goods");

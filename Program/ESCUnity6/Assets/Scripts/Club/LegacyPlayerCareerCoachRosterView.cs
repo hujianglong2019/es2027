@@ -48,6 +48,7 @@ namespace ESportsClub.Club
         private readonly Transform rolePanel, abilityPanel, heroPanel, talentPanel;
         private readonly Text name, nickname, club, position, level, experience, spirit, spiritLimit, stress, stressLimit;
         private readonly Text[] abilities;
+        private RectTransform abilityHint;
         private readonly Text nextLevel;
         private readonly Image portrait, portraitBackground;
         private readonly Sprite silhouette;
@@ -635,8 +636,32 @@ namespace ESportsClub.Club
             stressLimit.text = $"{player.stressLimit:0.#}";
             RefreshCondition();
             FillAbilities(player.ability);
+            BindAbilityHints();
             FillHeroes(player);
             FillTalents(player.talents);
+        }
+
+        // UICareerTeamMember attaches UIHintCustom to the five radar labels and both
+        // condition headers. Bind here so the separate in-battle sheet keeps its own input.
+        private void BindAbilityHints()
+        {
+            if (abilityHint != null)
+                return;
+            abilityHint = LegacyOpeningTrainingHint.Create(root.transform, nickname.font, "Career Roster Ability Hint");
+            void Hint(Text label, string chinese, string english, bool above = false)
+            {
+                label.raycastTarget = true;
+                label.gameObject.AddComponent<LegacyOpeningTrainingHint>()
+                    .BindText(abilityHint, null, null, () => Localize(chinese, english), preferAbove: above);
+            }
+
+            Hint(abilities[0], "影响一对一和小规模战斗的表现。", "Affects performance in duels and small skirmishes.");
+            Hint(abilities[1], "影响大规模团战的表现。", "Affects performance in large teamfights.");
+            Hint(abilities[2], "影响选手在线上赚取金币的能力。", "Affects how much gold the player earns in lane.");
+            Hint(abilities[3], "影响遭遇敌方突袭时安全撤退的概率。", "Affects the chance of escaping an enemy gank.");
+            Hint(abilities[4], "影响战斗中的行动速度。", "Affects how quickly the player acts in combat.");
+            Hint(Read(abilityPanel, "SpiritLimit"), "选手在比赛中消耗精神来使用天赋。", "Players spend spirit to use talents in combat.", above: true);
+            Hint(Read(abilityPanel, "StressLimit"), "压力会影响选手在比赛中的表现。", "Stress affects the player's performance in matches.", above: true);
         }
 
         private void FillAbilities(IReadOnlyList<float> values)
@@ -697,6 +722,7 @@ namespace ESportsClub.Club
         {
             hoveredSkill = null;
             skillHint?.Root.gameObject.SetActive(false);
+            abilityHint?.gameObject.SetActive(false);
         }
 
         private void BindSkillHint(RectTransform target, LegacyPlayerCareerDraftRules.DraftSkill skill)
