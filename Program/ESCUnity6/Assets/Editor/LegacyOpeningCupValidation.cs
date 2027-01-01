@@ -2783,6 +2783,7 @@ namespace ESportsClub.Editor
             FindVisibleRegistrationOption(home, 5).onClick.Invoke();
             FindVisibleRegistrationOption(home, 6).onClick.Invoke();
             FindButton(home, "Confirm Cup Registration").onClick.Invoke();
+            FindButton(home, "Accept Cup Registration").onClick.Invoke();
             Invoke(home, "OpenSchedule");
             FindButton(home, "Open Club Cup").onClick.Invoke();
             var group = FindButton(home, "Cup Group A");
@@ -2809,6 +2810,7 @@ namespace ESportsClub.Editor
             if (additionalCup != 0)
                 FindVisibleRegistrationOption(home, additionalCup).onClick.Invoke();
             FindButton(home, "Confirm Cup Registration").onClick.Invoke();
+            FindButton(home, "Accept Cup Registration").onClick.Invoke();
             var fixture = league.GetDuePlayerFixture(firstMatch, _ => false);
             var saved = Restore(league, registration);
             var restored = saved.GetDuePlayerFixture(firstMatch, _ => false);

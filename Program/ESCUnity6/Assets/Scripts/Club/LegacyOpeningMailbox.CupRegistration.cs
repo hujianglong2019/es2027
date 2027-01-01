@@ -18,6 +18,8 @@ namespace ESportsClub.Club
         private RectTransform registrationPanel, registrationRows;
         private Text registrationHeading, registrationStatus, registrationHeader;
         private Button confirmRegistration, skipRegistration, clearRegistration;
+        private GameObject registrationDialog;
+        private Action registrationDecision;
 
         internal event Action CupRegistrationChanged;
         internal event Action<Mail, int, Action<int>> CupDetailsRequested;
@@ -65,6 +67,7 @@ namespace ESportsClub.Club
 
         private void HideRegistration()
         {
+            DismissRegistrationDialog();
             HideCupNotice();
             if (showingRegistration != null)
                 registrationGroups[showingRegistration].SetReadState(showingRegistration.IsRead, selected: false);
@@ -112,6 +115,78 @@ namespace ESportsClub.Club
                 return;
             UpdateRegistrationPanel();
             CupRegistrationChanged?.Invoke();
+        }
+
+        private void DismissRegistrationDialog()
+        {
+            registrationDecision = null;
+            registrationDialog?.SetActive(false);
+        }
+
+        private void ReviewRegistration(bool skip)
+        {
+            if (showingRegistration is not { IsConfirmed: false } mail || registrationDecision != null)
+                return;
+            var choices = mail.Options.Where(item => mail.IsSelected(item.Id) && !item.Entered).ToArray();
+            if (choices.Length == 0)
+            {
+                // Acknowledging a locked invitation or skipping an empty letter discards no choices.
+                if (skip) ConfirmRegistration(true);
+                return;
+            }
+
+            if (registrationDialog == null)
+            {
+                // The backdrop stretches to its parent. UIEmail itself is only the inbox column.
+                var center = Vector2.one * .5f;
+                var cover = Rect("Cup Registration Cover", transform, center, center);
+                registrationDialog = LegacyOpeningCareerMenu.Instantiate("Title/dialog", cover,
+                    "Cup Registration Dialog", sender.font);
+                var shade = registrationDialog.GetComponent<Image>();
+                shade.enabled = shade.raycastTarget = true;
+                shade.color = new Color(0, 0, 0, .4f);
+                var panel = registrationDialog.transform.Find("Animation");
+                LegacyOpeningCareerMenu.Bind(panel, "btn/btnCancel", "Cancel Cup Registration", DismissRegistrationDialog);
+                LegacyOpeningCareerMenu.Bind(panel, "btn/btnConfirm", "Accept Cup Registration", () =>
+                {
+                    if (!registrationDialog.activeInHierarchy) return;
+                    var decision = registrationDecision;
+                    DismissRegistrationDialog();
+                    decision?.Invoke();
+                });
+            }
+            // UIEmailContentCup.ConfirmCallback only commits on OK. Retain the letter and its
+            // scroll position on cancel, and never accept a changed selection under this prompt.
+            registrationDecision = () =>
+            {
+                if (showingRegistration != mail || mail.IsConfirmed) return;
+                if (!choices.SequenceEqual(mail.Options.Where(item => mail.IsSelected(item.Id) && !item.Entered)))
+                {
+                    UpdateRegistrationPanel(Localize("报名状态有变，请重新核对。", "The entries changed. Review your selection."));
+                    return;
+                }
+                ConfirmRegistration(skip);
+            };
+            HideRegistrationPreview();
+            registrationScroll.StopMovement();
+            registrationList.StopMovement();
+            var dialog = registrationDialog.transform;
+            var frame = (RectTransform)dialog.parent;
+            var host = (RectTransform)transform.parent;
+            frame.sizeDelta = host.rect.size;
+            frame.position = host.TransformPoint(host.rect.center);
+            transform.SetAsLastSibling();
+            frame.SetAsLastSibling();
+            registrationDialog.SetActive(true);
+            var box = dialog.Find("Animation");
+            string question = skip ? Localize("确定放弃已选的杯赛吗？", "Skip the selected cups?") :
+                Localize("确定要完成杯赛报名？", "Confirm cup registration?");
+            string names = string.Join(English ? ", " : "、", choices.Select(item => LegacyOpeningCupDefinition.DisplayName(item.Name)));
+            RegistrationText(box.Find("title").GetComponent<Text>(), Localize("杯赛报名", "Cup registration"), 26, TextAnchor.MiddleCenter);
+            RegistrationText(box.Find("content").GetComponent<Text>(), question + "\n\n" + names, 20, TextAnchor.MiddleCenter);
+            box.Find("btn/Cancel Cup Registration/Text").GetComponent<Text>().text = Localize("取消", "Cancel");
+            box.Find("btn/Accept Cup Registration/Text").GetComponent<Text>().text = Localize("确定", "OK");
+            if (Application.isPlaying) LegacyOpeningModalBackdrop.Show(dialog, .65f);
         }
 
         private void ConfirmRegistration(bool skip)
@@ -279,7 +354,12 @@ namespace ESportsClub.Club
             time.transform.SetAsFirstSibling();
             var name = row.Find("Name").GetComponent<Text>();
             RegistrationBox(details.transform, 7, 34, 84, 84);
-            toggle.GetComponent<Image>().color = Color.clear;
+            // The original Select image is disabled. Its narrow SelectBg alone cannot
+            // receive clicks on the date and cup name in the wider registration row.
+            var hit = toggle.GetComponent<Image>();
+            hit.color = Color.clear;
+            hit.enabled = hit.raycastTarget = true;
+            hit.canvasRenderer.cullTransparentMesh = false;
             RegistrationBox(toggle.transform, 96, 0, 283, 120);
             RegistrationBox(toggle.transform.Find("SelectBg"), 234, 33, 49, 87);
             RegistrationBox(time.transform, 7, 4, 232, 28);
@@ -546,8 +626,8 @@ namespace ESportsClub.Club
             skipRegistration = Instantiate(confirmRegistration, footer, false);
             skipRegistration.name = "Skip Cup Registration";
             ((RectTransform)skipRegistration.transform).anchoredPosition -= new Vector2(166, 0);
-            confirmRegistration.onClick.AddListener(() => ConfirmRegistration(false));
-            skipRegistration.onClick.AddListener(() => ConfirmRegistration(true));
+            confirmRegistration.onClick.AddListener(() => ReviewRegistration(false));
+            skipRegistration.onClick.AddListener(() => ReviewRegistration(true));
         }
     }
 }

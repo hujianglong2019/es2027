@@ -349,6 +349,51 @@ namespace ESportsClub.Club
                 "A visit to Championship Journey cannot register the club.");
         }
 
+        private IEnumerable InspectCupEntryDecision(int offset, Action<string> press, Func<string, Button> button,
+            Func<string, IEnumerable> capture, Action<bool, string> require)
+        {
+            var cup = league.GetOpeningCup(offset + 5);
+            var day = cup.RegistrationOpen;
+            league.Settings.SetEmailEnabled(LegacyOpeningSettings.EmailType.CupRegister, true);
+            league.CupRegistration.ProcessDay(day);
+            home.Show(league, day);
+            yield return null;
+            var invitation = button("Toggle Cup Registration " + cup.Id);
+            ClickStandalone(invitation);
+            yield return null;
+            var mail = league.CupRegistration.Visible(day).Single(item => item.Day == day);
+            var list = invitation.GetComponentInParent<ScrollRect>();
+            float position = list.verticalNormalizedPosition;
+            foreach (bool skip in new[] { true, false })
+            {
+                press(skip ? "Skip Cup Registration" : "Confirm Cup Registration");
+                foreach (var step in capture(skip ? "EntrySkip" : "EntryConfirm")) yield return step;
+                var accept = button("Accept Cup Registration");
+                var text = accept.transform.parent.parent.Find("content").GetComponent<Text>();
+                var row = (RectTransform)invitation.transform;
+                var hits = new System.Collections.Generic.List<RaycastResult>();
+                var point = RectTransformUtility.WorldToScreenPoint(row.GetComponentInParent<Canvas>().worldCamera,
+                    row.TransformPoint(row.rect.center));
+                EventSystem.current.RaycastAll(new PointerEventData(EventSystem.current) { position = point }, hits);
+                require(hits.Count > 0 && hits[0].gameObject.transform.IsChildOf(accept.transform.parent.parent.parent),
+                    "The confirmation must block clicks on the underlying invitation.");
+                require(text.text.Contains(LegacyOpeningCupDefinition.DisplayName(cup.Name)) &&
+                    !text.canvasRenderer.cull && text.cachedTextGenerator.characterCountVisible >= text.text.Length &&
+                    !cup.HasDraw && !mail.IsConfirmed && mail.IsSelected(cup.Id), "Review the selected cup before drawing.");
+                if (!skip) break;
+                press("Cancel Cup Registration");
+                yield return null;
+                require(button("Accept Cup Registration") == null && button("Confirm Cup Registration").IsInteractable() &&
+                    mail.IsSelected(cup.Id) && !cup.HasDraw && Mathf.Abs(list.verticalNormalizedPosition - position) < .01f,
+                    "Cancel the skip without losing the selected cup or moving its letter.");
+            }
+            press("Accept Cup Registration");
+            foreach (var step in capture("EntryDrawn")) yield return step;
+            require(mail.IsConfirmed && cup.Entered && button("Confirm Cup Registration") == null &&
+                league.GetScheduledPlayerFixtures(cup.FirstDay).Any(match => match.CompetitionId == cup.Id),
+                "Only the confirmed registration can add this cup to the calendar.");
+        }
+
         private IEnumerator InspectCupSchedule(string phase, Action<string> press, Func<string, Button> button,
             Func<string, string> snapshot, Action<bool, string> require)
         {
@@ -531,6 +576,9 @@ namespace ESportsClub.Club
             require(button("World Cup Finals")?.IsInteractable() == false, "Return to the selected edition.");
             press("Close Schedule");
             yield return null;
+            // Start the monthly letter from the untouched checkpoint before the draw previews.
+            league = source;
+            foreach (var step in InspectCupEntryDecision(id, press, button, Capture, require)) yield return step;
             Debug.Log($"Standalone cup draw verified: {phase}, {london.Matches.Count()} games, champion {champion.Name}.");
         }
     }

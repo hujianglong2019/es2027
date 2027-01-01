@@ -33,6 +33,7 @@ namespace ESportsClub.Editor
             Show(home, league, Registration);
             Click(home, "Toggle Cup Registration 18");
             Click(home, "Confirm Cup Registration");
+            Click(home, "Accept Cup Registration");
 
             Fixture[] first = Fixtures(league, FirstGroupDay);
             Fixture[] second = Fixtures(league, FirstGroupDay.AddDays(1));

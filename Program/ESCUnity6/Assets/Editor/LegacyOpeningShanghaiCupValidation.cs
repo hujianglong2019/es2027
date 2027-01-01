@@ -44,6 +44,7 @@ namespace ESportsClub.Editor
                 Invoke(home, "Show", league, Registration);
                 Click(home, "Toggle Cup Registration 18");
                 Click(home, "Confirm Cup Registration");
+                Click(home, "Accept Cup Registration");
                 Require((bool)Read(cup, "Entered"), "The May mailbox must enter the actual Shanghai group bracket.");
                 Invoke(home, "OpenSchedule");
                 Click(home, "Open Club Cup");

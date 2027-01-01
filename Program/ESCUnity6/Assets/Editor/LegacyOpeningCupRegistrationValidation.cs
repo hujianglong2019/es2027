@@ -501,6 +501,7 @@ namespace ESportsClub.Editor
                 ButtonByName(home, "Toggle Cup Registration 1006").GetComponentInChildren<Text>().text.Contains("已选择"),
                 "Both FPS choices survive reading an unconfirmed checkpoint.");
             Click(home, "Confirm Cup Registration");
+            Click(home, "Accept Cup Registration");
             Check(!HasPending(league), "Confirming both city cups must release the calendar.");
             league = Restore(league, FebruaryMail);
             var robin = Invoke(league, "GetOpeningCup", 1005);
@@ -2438,7 +2439,18 @@ namespace ESportsClub.Editor
                 "Removing the tentative choice returns to the same letter without skipping it.");
             Click(home, "Toggle Cup Registration 501");
             Check(!Entered(league) && HasPending(league), "A pending choice cannot create fixtures before confirmation.");
+            Click(home, "Confirm Cup Registration");
+            var oldAnswer = ButtonByName(home, "Accept Cup Registration");
             var pending = Restore(league, FebruaryMail);
+            Invoke(home, "Show", pending, FebruaryMail);
+            oldAnswer.onClick.Invoke();
+            Check(!oldAnswer.gameObject.activeInHierarchy && HasPending(pending) && !Entered(league) && !Entered(pending),
+                "Reload the tentative selection without restoring or accepting the old dialog.");
+            Invoke(home, "Show", pending, FebruaryQualifier);
+            Click(home, "Confirm Cup Registration");
+            Click(home, "Accept Cup Registration");
+            Check(HasPending(pending) && !Entered(pending) && CupLabel(home, "Cup Registration Status").Contains("报名已结束"),
+                "An invitation left open until kickoff must fail eligibility checks before a draw.");
             Invoke(home, "Show", pending, FebruaryMail);
             var mailbox = home.GetComponentInChildren<LegacyOpeningMailbox>();
             const string language = "ESC2027.Language";
@@ -2456,6 +2468,9 @@ namespace ESportsClub.Editor
                         button.name == "emailItem" && button.transform.Find("title").GetComponent<Text>().text == subject);
                     registrationRow.onClick.Invoke();
                     var toggle = ButtonByName(home, "Toggle Cup Registration 501");
+                    var hit = toggle.GetComponent<Image>();
+                    Check(hit.isActiveAndEnabled && hit.raycastTarget && !hit.canvasRenderer.cullTransparentMesh,
+                        "The full invitation row must receive pointer clicks outside the small selection box.");
                     string choice = toggle.GetComponentInChildren<Text>().text;
                     string title = toggle.transform.parent.Find("Name").GetComponent<Text>().text;
                     var calendar = mailbox.GetComponentsInChildren<RectTransform>()
@@ -2469,6 +2484,16 @@ namespace ESportsClub.Editor
                             (value == 1 ? "Register" : "确认报名") && !Entered(pending) && HasPending(pending),
                         "A pending selection must survive reload and language changes without creating fixtures.");
                     ValidateRegistrationPreview(home, pending, toggle, title, value == 1);
+                    Click(home, "Confirm Cup Registration");
+                    var answer = ButtonByName(home, "Accept Cup Registration");
+                    string prompt = answer.transform.parent.parent.Find("content").GetComponent<Text>().text;
+                    Check(prompt.Contains(title) && prompt.Contains(value == 1 ? "Confirm cup registration?" : "确定要完成杯赛报名？") &&
+                        answer.GetComponentInChildren<Text>().text == (value == 1 ? "OK" : "确定") &&
+                        ButtonByName(home, "Cancel Cup Registration").GetComponentInChildren<Text>().text == (value == 1 ? "Cancel" : "取消"),
+                        "The original dialog must identify the selected cup and localize both decisions.");
+                    Click(home, "Cancel Cup Registration");
+                    Check(!Entered(pending) && HasPending(pending) && calendar.Find("cup").gameObject.activeInHierarchy,
+                        "Cancel leaves the original monthly calendar selection intact.");
                     Click(home, "Cup Details 501");
                     Check(ButtonByName(home, "Register Cup").GetComponentInChildren<Text>().text ==
                         (value == 1 ? "Deselect" : "取消选择"), "Details restore the tentative action in either language.");
@@ -2494,6 +2519,10 @@ namespace ESportsClub.Editor
             var confirm = ButtonByName(home, "Confirm Cup Registration");
             confirm.onClick.Invoke();
             confirm.onClick.Invoke();
+            var accept = home.GetComponentsInChildren<Button>().Single(button => button.name == "Accept Cup Registration");
+            Check(!Entered(pending) && HasPending(pending), "Double clicking the footer must only open one dialog.");
+            accept.onClick.Invoke();
+            accept.onClick.Invoke();
             Check(!HasPending(pending) && Entered(pending) && !confirm.gameObject.activeSelf &&
                 ((LegacyOpeningLeague.PlayerFixture)Invoke(pending, "GetScheduledPlayerFixture", FebruaryQualifier)).IsCup,
                 "Confirmation enters the real bracket once and permits the calendar to move again.");
@@ -2513,6 +2542,11 @@ namespace ESportsClub.Editor
                 "Calendar reopens the actual pending monthly invitation.");
             Click(home, "Toggle Cup Registration 501");
             Click(home, "Skip Cup Registration");
+            Click(home, "Cancel Cup Registration");
+            Check(HasPending(league) && ButtonByName(home, "Confirm Cup Registration").IsInteractable(),
+                "Canceling a skip keeps the selected event.");
+            Click(home, "Skip Cup Registration");
+            Click(home, "Accept Cup Registration");
             Check(!Entered(league) && !HasPending(league) && Invoke(league, "GetScheduledPlayerFixture", FebruaryQualifier) == null,
                 "Skipping clears the optional selections without creating any matches.");
             var skipped = Restore(league, FebruaryMail);
