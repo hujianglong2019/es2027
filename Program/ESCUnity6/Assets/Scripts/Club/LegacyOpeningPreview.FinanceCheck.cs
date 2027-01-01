@@ -9,8 +9,90 @@ using Kind = ESportsClub.Club.LegacyOpeningFinanceLedger.Kind;
 
 namespace ESportsClub.Club
 {
+    public sealed partial class LegacyOpeningHomeView
+    {
+        // Project the report date only. The test must not simulate a month or alter the save.
+        internal void InspectFinanceOn(DateTime asOf) => finance.Show(league, FundsColor(league), asOf);
+    }
+
     public sealed partial class LegacyOpeningPreview
     {
+        private static void CheckFinanceSurface(Func<string, Button> button, Action<bool, string> require, bool receipt)
+        {
+            var tab = button("Open Season Finance");
+            var frame = tab.transform.parent.parent;
+            var journal = frame.Find("Season Finance/Finance Journal");
+            var paper = frame.Find("Season Finance/League Finance Receipt");
+            require(frame.name == "Finance Center" && frame.Find("Bg").gameObject.activeInHierarchy &&
+                frame.Find("Title").GetComponent<Image>().sprite != null && !tab.IsInteractable() &&
+                button("Open Current Finance").IsInteractable() && button("Close Finance").IsInteractable() &&
+                !frame.Find("Season Report").gameObject.activeInHierarchy &&
+                journal.gameObject.activeInHierarchy != receipt && paper.gameObject.activeInHierarchy == receipt,
+                "The ledger and receipts must remain inside the original UICenter, with one visible body and a working exit.");
+            if (!receipt) return;
+            var back = button("Back To Season Report");
+            var card = paper.Find("Receipt Paper/Signed Finance Contract");
+            if (card.gameObject.activeInHierarchy)
+                require(!card.GetComponent<Button>().enabled && card.Find("product/icon").GetComponent<Image>().sprite != null &&
+                    card.Find("select").gameObject.activeInHierarchy &&
+                    card.Find("Image3/time/seasonCount").GetComponent<Text>().text.Length > 0,
+                    "The original contract must show the signed brand and term without re-enabling signature.");
+            var bounds = (RectTransform)paper;
+            foreach (var label in paper.GetComponentsInChildren<Text>())
+            {
+                if (string.IsNullOrEmpty(label.text)) continue;
+                var corners = new Vector3[4];
+                label.rectTransform.GetWorldCorners(corners);
+                require(corners.All(point => bounds.rect.Contains((Vector2)bounds.InverseTransformPoint(point) * .999f)),
+                    "Receipt text must stay inside the original finance window: " + label.name);
+            }
+            require(back.IsInteractable() && button("Back To Finance Overview").IsInteractable(),
+                "Return to the ledger or the season overview.");
+        }
+
+        private IEnumerable InspectArchivedPrize(Action<string> press, Func<string, Button> button,
+            Func<string, IEnumerable> capture, Action<bool, string> require)
+        {
+            var result = league.LeagueResultMail.VisibleTeamSeasons(home.CurrentDate).Single();
+            var posted = new DateTime(result.Data.claimedTicks);
+            var asOf = result.Day.AddDays(31);
+            require(!result.Pending && !league.LeagueResultMail.VisibleTeamSeasons(asOf).Contains(result),
+                "The paid result must have left the mailbox after 30 days.");
+            home.InspectFinanceOn(asOf);
+            press("Open Season Finance");
+            yield return null;
+            foreach (var start in league.FinanceLedger.SeasonStarts(asOf).Where(date => date > posted))
+            {
+                press("Previous Finance Season");
+                yield return null;
+            }
+            press("Finance Income TournamentPrize");
+            yield return null;
+            press("Finance Transaction 0 2");
+            foreach (var frame in capture("ArchivedPrize")) yield return frame;
+            CheckFinanceSurface(button, require, true);
+            var podium = home.GetComponentsInChildren<RectTransform>().Single(t => t.name == "Archived Season Podium");
+            var division = league.LeagueOptions.Single(option => option.Id == result.CompetitionId);
+            int rank = 0;
+            foreach (var key in new[] { "first", "second", "third" })
+            {
+                var club = league.GetMatchTeam(result.Data.podium[rank++]);
+                var row = podium.Find(key);
+                require(row.GetComponent<Image>().sprite != null &&
+                    row.Find($"clubicon{rank}/name").GetComponent<Text>().text == club.Name &&
+                    row.Find($"prize{rank}").GetComponent<Text>().text == LegacyTitleGameSettings.FormatMoney(division.RankPrize(rank)),
+                    "Show the same three teams and rank prizes as the original results letter.");
+            }
+            require(button("Confirm Season Team Prize") == null && button("Close Mailbox") == null,
+                "Keep archived prizes read-only.");
+            press("Back To Season Report");
+            yield return null;
+            require(button("Finance Transaction 0 2").GetComponent<Text>().text.StartsWith("> ", StringComparison.Ordinal) &&
+                !podium.gameObject.activeInHierarchy, "Returning must select the historical award.");
+            home.InspectFinanceOn(home.CurrentDate);
+            yield return null;
+        }
+
         // Derive a pending, multi-page statement from the test club only.
         private static void WritePendingBills(string source, string destination)
         {
@@ -256,8 +338,10 @@ namespace ESportsClub.Club
             {
                 press("Finance Expense " + kind);
                 foreach (var step in capture(kind + "Entries")) yield return step;
+                CheckFinanceSurface(button, require, false);
                 press("Finance Transaction 0 2");
                 foreach (var step in capture(kind + "Receipt")) yield return step;
+                CheckFinanceSurface(button, require, true);
                 require(button("Back To Season Report") != null, "Open the receipt from its ledger row.");
                 if (kind == Kind.Payroll)
                 {

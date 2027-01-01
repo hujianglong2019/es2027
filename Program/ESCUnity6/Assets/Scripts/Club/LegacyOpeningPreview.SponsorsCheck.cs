@@ -466,6 +466,26 @@ namespace ESportsClub.Club
             foreach (var step in capture("Business")) yield return step;
             require(Selected(card + 5) && !button(card + 5).IsInteractable() && button(sign) == null &&
                 league.Balance == before + amount, "Business view must return to the signed contract.");
+            press("Open League Payment Ledger");
+            foreach (var step in capture("SigningLedger")) yield return step;
+            CheckFinanceSurface(button, require, false);
+            press("Finance Transaction 0 2");
+            foreach (var step in capture("SigningContract")) yield return step;
+            CheckFinanceSurface(button, require, true);
+            var statement = button("Finance Contract Payment 0").transform;
+            require(statement.parent.GetComponentsInChildren<Button>().Length == 1 &&
+                statement.Find("value").GetComponent<Text>().text == LegacyTitleGameSettings.FormatMoney(amount) &&
+                button("Claim Finance Sponsor Payment") == null &&
+                GameObject.Find("Signed Finance Contract").transform.Find("Image1/money/moneyValue").GetComponent<Text>().text == quote,
+                "A newly signed contract has one payment, including its signing bonus, and no second claim.");
+            press("Back To Season Report");
+            yield return null;
+            require(button("Finance Transaction 0 2").GetComponent<Text>().text.StartsWith("> ", StringComparison.Ordinal),
+                "Return to the single signing credit.");
+            press("Close Finance");
+            yield return null;
+            require(Selected(card + 5) && league.Balance == before + amount && sponsor.PaymentsOn(day).Length == 1,
+                "Return to the same signed offer, with one payment.");
         }
         private IEnumerable InspectBusinessDetails(Action<string> press, Func<string, Button> button,
             Func<string, IEnumerable> capture, Action<bool, string> require, bool endorsement)

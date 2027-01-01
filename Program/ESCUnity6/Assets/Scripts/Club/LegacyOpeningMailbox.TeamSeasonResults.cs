@@ -46,6 +46,34 @@ namespace ESportsClub.Club
             ShowLeagueResultPaper(season.Id, changed);
         }
 
+        internal void BindTeamSeasonPodium(Transform body, LegacyOpeningLeague state, TeamSeason season, Font font)
+        {
+            var division = state.LeagueOptions.Single(option => option.Id == season.CompetitionId);
+            var places = new[] { "first", "second", "third" };
+            for (int i = 0; i < places.Length; i++)
+            {
+                var place = body.Find(places[i]);
+                if (place == null)
+                {
+                    // Only the standings are reused outside the original 903 letter, never its claim controls.
+                    var original = Resources.Load<GameObject>("UI/Club/mail_content_team_season");
+                    place = Instantiate(original.transform.Find("Content/" + places[i]), body, false);
+                    place.name = places[i];
+                    foreach (var label in place.GetComponentsInChildren<Text>(true))
+                    {
+                        label.font = font;
+                        label.raycastTarget = false;
+                    }
+                }
+                var club = state.GetMatchTeam(season.Data.podium[i]);
+                // The original atlas orders the three divisions from level 2 to level 4.
+                place.GetComponent<Image>().sprite = seasonTrophies[(division.Level - 2) * 3 + i];
+                LegacyClubBadgeView.BindOriginal(place.Find($"clubicon{i + 1}"))
+                    .ShowNamedBadge(club.Name, club.BadgeFigure, state.IdentityEditConfig.Colors);
+                place.Find($"prize{i + 1}").GetComponent<Text>().text = FormatMoney(division.RankPrize(i + 1));
+            }
+        }
+
         private void RenderTeamSeasonMail(TeamSeason season)
         {
             var content = (RectTransform)LegacyOpeningCareerMenu.Instantiate("UI/Club/mail_content_team_season",
@@ -54,17 +82,7 @@ namespace ESportsClub.Club
             var data = season.Data;
             var division = league.LeagueOptions.Single(option => option.Id == season.CompetitionId);
             var body = content.Find("Content");
-            var places = new[] { "first", "second", "third" };
-            for (int i = 0; i < places.Length; i++)
-            {
-                var place = body.Find(places[i]);
-                var club = league.GetMatchTeam(data.podium[i]);
-                // The original atlas orders the three divisions from level 2 to level 4.
-                place.GetComponent<Image>().sprite = seasonTrophies[(division.Level - 2) * 3 + i];
-                LegacyClubBadgeView.BindOriginal(place.Find($"clubicon{i + 1}"))
-                    .ShowNamedBadge(club.Name, club.BadgeFigure, league.IdentityEditConfig.Colors);
-                place.Find($"prize{i + 1}").GetComponent<Text>().text = FormatMoney(division.RankPrize(i + 1));
-            }
+            BindTeamSeasonPodium(body, league, season, sender.font);
 
             var rank = body.Find("content").GetComponent<Text>();
             rank.name = "Team Season Rank";

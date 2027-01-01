@@ -598,7 +598,8 @@ namespace ESportsClub.Editor
                     "Selecting the signing line must remove the team result action.");
                 Find("Finance Contract Payment 1").onClick.Invoke();
                 Require(Find(financeLink).GetComponentInChildren<Text>().text == "View unclaimed league prize" &&
-                    home.GetComponentsInChildren<Image>().Single(image => image.name == "Finance Sponsor Logo").sprite != null,
+                    home.transform.Find("Current Finance/Finance Center/Season Finance/League Finance Receipt/Receipt Paper/" +
+                        "Signed Finance Contract/product/icon").GetComponent<Image>().sprite != null,
                     "Select the paid performance bonus and restore the matching team report.");
                 Find(financeLink).onClick.Invoke();
                 Require(Find("Confirm Season Team Prize").interactable && league.Balance == balance,
@@ -777,8 +778,12 @@ namespace ESportsClub.Editor
             Require(Label("League Receipt Heading").text.StartsWith("League prize receipt") &&
                 Label("League Receipt Total").text.Contains(TeamPrizeDate(delivery)) && ReadTeamSeasonMail(league, later).Length == 0,
                 "An archived financial receipt must not resurrect the expired team mail.");
+            var podium = home.GetComponentsInChildren<RectTransform>().Single(item => item.name == "Archived Season Podium");
+            Require(podium.childCount == 3 && podium.Find("first").GetComponent<Image>().sprite != null &&
+                podium.Find("third/prize3").GetComponent<Text>().text.Length > 0,
+                "Restore the three original 903 trophies and prizes in the archive.");
             Find("Review Archived Season Sponsor").onClick.Invoke();
-            Require(Label("League Receipt Payments").text.Contains(TeamPrizeDate(match)) &&
+            Require(!podium.gameObject.activeInHierarchy && Label("League Receipt Payments").text.Contains(TeamPrizeDate(match)) &&
                 league.Balance == before + prize + bonus, "Archived 903 must still locate the matching 904.");
             Find("Close Finance").onClick.Invoke();
         }
@@ -2040,7 +2045,8 @@ namespace ESportsClub.Editor
                 Click("Open Season Finance");
                 Click("Open Finance Transactions");
                 Click("Finance Category " + Array.IndexOf(values, Enum.Parse(kinds, "Transfer")));
-                Require(Label("Season Finance Heading").text == "赛季财务" &&
+                var seasonTab = canvas.GetComponentsInChildren<Button>().Single(b => b.name == "Open Season Finance");
+                Require(!seasonTab.IsInteractable() && seasonTab.transform.Find("Text").GetComponent<Text>().text == "赛季财务" &&
                     Label("Finance Transaction 0 2").text == "续约 · Test · 选手", "Switching back must preserve ledger titles.");
                 foreach (var (name, caption) in new[] { ("OtherIncome", "其他收入"), ("OtherExpense", "其他支出"), ("ContractPenalty", "合同与解约") })
                 {

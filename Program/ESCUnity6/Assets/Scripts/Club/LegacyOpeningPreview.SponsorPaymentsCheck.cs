@@ -84,6 +84,7 @@ namespace ESportsClub.Club
                     LegacyTitleGameSettings.Localize("联赛赞助续季款", "New season payment"));
                 ClickStandalone(transaction);
                 foreach (var step in capture("Receipt" + i)) yield return step;
+                CheckFinanceSurface(button, require, true);
                 var details = home.GetComponentsInChildren<Text>().Single(t => t.name == "League Receipt Payments");
                 require(details.text.Contains(LegacyTitleGameSettings.FormatDate(new DateTime(entries[i].dayTicks))) &&
                     details.text.Contains(LegacyTitleGameSettings.FormatDate(day)), "Keep the issue and posting dates distinct.");

@@ -2152,9 +2152,13 @@ namespace ESportsClub.Club
                 }
                 press("Open Finance Transactions");
                 foreach (var frame in Capture("Entries")) yield return frame;
+                CheckFinanceSurface(button, require, false);
                 press("Back To Finance Overview");
                 yield return null;
                 press("Open Current Finance");
+                yield return null;
+                if (payroll)
+                    foreach (var frame in InspectArchivedPrize(press, button, Capture, require)) yield return frame;
                 foreach (var frame in Capture("Returned")) yield return frame;
                 require(report.gameObject.activeInHierarchy &&
                     report.Find("Status Text/Status Text").GetComponent<Text>().text == advice,

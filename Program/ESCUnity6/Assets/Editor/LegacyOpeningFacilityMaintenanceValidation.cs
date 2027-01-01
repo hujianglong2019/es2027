@@ -343,7 +343,7 @@ namespace ESportsClub.Editor
             InvokeRetirement(view, "SetCareer", league, day);
             InvokeRetirement(view, "Open");
             parent.GetComponentsInChildren<Button>().Single(button => button.name == "Finance Expense Construction").onClick.Invoke();
-            var panel = parent.Find("Season Finance");
+            var panel = parent.Find("Finance Center/Season Finance");
             Text Label(string name) => panel.GetComponentsInChildren<Text>().Single(text => text.name == name);
             var links = panel.GetComponentsInChildren<Button>().Where(button => button.enabled &&
                 button.name.StartsWith("Finance Transaction ", StringComparison.Ordinal) &&
@@ -353,10 +353,13 @@ namespace ESportsClub.Editor
             foreach (var link in links)
             {
                 link.onClick.Invoke();
-                string lines = Label("League Receipt Payments").text;
-                Require(lines.Contains("Training room · Lv. 2") && !lines.Contains("Base") &&
+                var rows = panel.GetComponentsInChildren<Transform>().Where(row =>
+                    row.name.StartsWith("Maintenance Receipt Line ", StringComparison.Ordinal)).ToArray();
+                var lines = rows.Select(row => row.Find("title").GetComponent<Text>().text).ToArray();
+                Require(lines.Contains("Training room · Lv. 2") && !lines.Any(line => line.Contains("Base")) &&
+                    rows.All(row => row.Find("value").GetComponent<Text>().text.StartsWith("-", StringComparison.Ordinal)) &&
                     Label("League Receipt Heading").text.Contains("Paid "), "Use the levels at issue, excluding the base.");
-                if (lines.Contains("Rest room"))
+                if (lines.Any(line => line.Contains("Rest room")))
                     withBedroom++;
                 SaleButton(panel, "Back To Season Report").onClick.Invoke();
             }

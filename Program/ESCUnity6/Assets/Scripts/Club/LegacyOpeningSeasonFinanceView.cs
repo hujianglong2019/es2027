@@ -17,15 +17,16 @@ namespace ESportsClub.Club
 {
     internal sealed class LegacyOpeningSeasonFinanceView
     {
-        private static readonly Color PanelColor = new(0.10f, 0.15f, 0.23f);
-        private static readonly Color DetailColor = new(0.072f, 0.115f, 0.18f);
-        private static readonly Color ActiveColor = new(0.16f, 0.43f, 0.47f);
-        private static readonly Color ButtonColor = new(0.18f, 0.27f, 0.37f);
-        private static readonly Color Muted = new(0.72f, 0.81f, 0.88f);
-        private static readonly Color IncomeColor = new(0.54f, 0.88f, 0.72f);
-        private static readonly Color ExpenseColor = new(1f, 0.72f, 0.66f);
-
-        private readonly RectTransform card;
+        // Keep the original UICenter active while drilling down from the season report.
+        // The two subpages share its tabs, background, close button and 1040 x 760 content area.
+        private static readonly Color ActiveColor = new(.215f, .345f, .425f, .95f);
+        private static readonly Color ButtonColor = new(1, 1, 1, .055f);
+        private static readonly Color Muted = new(.72f, .75f, .81f);
+        private readonly Color IncomeColor, ExpenseColor;
+        private readonly Button actionTemplate;
+        private readonly RectTransform card, ledger;
+        private readonly RectTransform sponsorCard, prizePodium;
+        private readonly Image[] transactionStripes = new Image[8];
         private readonly Font font;
         private readonly Text period, opening, income, expense, net, closing, cutover, empty, transactionPage;
         private readonly Button priorPeriod, nextPeriod, priorPage, nextPage, allCategories;
@@ -34,7 +35,6 @@ namespace ESportsClub.Club
         private readonly RectTransform receipt;
         private readonly Text receiptHeading, receiptLines, receiptTotal;
         private readonly RectTransform statement, statementTemplate;
-        private readonly Image sponsorLogo;
         private readonly Button backToReport;
         private readonly Button claimPayment, nextPayment, teamResult, archivedBonus;
         private SponsorPayment? focusedPayment;
@@ -54,7 +54,8 @@ namespace ESportsClub.Club
         private CupStatements cupStatements;
         private readonly LegacyOpeningFacilityMaintenance.Statement[] billRows;
         private readonly LegacyOpeningPayroll.Statement[] payrollRows;
-        private readonly RectTransform payrollItems;
+        private readonly RectTransform payrollItems, maintenanceItems;
+        private readonly RectTransform mediaCard;
         private readonly Button previousPayroll, nextPayroll;
         private int payrollPage;
         private LegacyOpeningPayroll.Statement payrollBill;
@@ -104,6 +105,10 @@ namespace ESportsClub.Club
             seasonPicker.onValueChanged.AddListener(SelectPeriod);
             earlier = LegacyOpeningCareerMenu.Bind(overview, "Btn_UILast", "Previous Finance Season", () => MovePeriod(-1));
             later = LegacyOpeningCareerMenu.Bind(overview, "Btn_UINext", "Next Finance Season", () => MovePeriod(1));
+            IncomeColor = overview.Find("IncomeCal/Cost").GetComponent<Text>().color;
+            ExpenseColor = overview.Find("LossCal/Cost").GetComponent<Text>().color;
+            actionTemplate = Resources.Load<GameObject>("UI/Club/SponsorMail/SponsorMailControls")
+                .GetComponentInChildren<Button>(true);
             details = ActionButton("Open Finance Transactions", overview, "", 0.73f, 0.94f, 0.985f, 0.99f,
                 () => ShowDetails(null, null));
             foreach (var label in overview.GetComponentsInChildren<Text>(true))
@@ -123,121 +128,132 @@ namespace ESportsClub.Club
             // Separate treatment and negative net match proceeds follow the original seven expense rows.
             AddOverviewRow(Kind.Treatment, false);
             AddOverviewRow(Kind.MatchRevenue, false);
-            card = Panel("Season Finance", parent, PanelColor, 0.10f, 0.09f, 0.90f, 0.91f);
-            Line("Season Finance Heading", card, "赛季财务", 26, 0.035f, 0.907f, 0.36f, 0.985f);
-            backToOverview = ActionButton("Back To Finance Overview", card, "", 0.39f, 0.921f, 0.67f, 0.974f, ShowOverview);
-            ActionButton("Open Current Finance", card, "当前财务", 0.695f, 0.921f, 0.835f, 0.974f, current);
-            ActionButton("Close Finance", card, "关闭", 0.855f, 0.921f, 0.968f, 0.974f, close);
+            card = Rect("Season Finance", shell, overview.anchorMin, overview.anchorMax);
+            card.pivot = overview.pivot;
+            card.sizeDelta = overview.sizeDelta;
+            card.anchoredPosition = overview.anchoredPosition;
+            ledger = Rect("Finance Journal", card, Vector2.zero, Vector2.one);
+            priorPeriod = PeriodArrow("Previous Finance Season", earlier, .005f, -1);
+            nextPeriod = PeriodArrow("Next Finance Season", later, .607f, 1);
+            period = Line("Finance Season Period", ledger, "", 23, .085f, .928f, .598f, .99f, TextAnchor.MiddleCenter);
 
-            priorPeriod = ActionButton("Previous Finance Season", card, "上赛季", 0.035f, 0.825f, 0.17f, 0.884f, () => MovePeriod(-1));
-            nextPeriod = ActionButton("Next Finance Season", card, "下赛季", 0.83f, 0.825f, 0.968f, 0.884f, () => MovePeriod(1));
-            period = Line("Finance Season Period", card, "", 21, 0.18f, 0.821f, 0.82f, 0.89f, TextAnchor.MiddleCenter);
-
-            var totals = Panel("Season Finance Summary", card, DetailColor, 0.035f, 0.676f, 0.968f, 0.8f);
+            var totals = Band("Season Finance Summary", ledger, "bg", .005f, .767f, .995f, .9f);
             opening = Metric(totals, 0, "期初资金", "Finance Opening");
             income = Metric(totals, 1, "收入", "Finance Income");
             expense = Metric(totals, 2, "支出", "Finance Expense");
             net = Metric(totals, 3, "盈亏", "Finance Net");
             closing = Metric(totals, 4, "期末资金", "Finance Closing");
-            cutover = Line("Finance Legacy Adjustment", card, "", 16, 0.038f, 0.619f, 0.965f, 0.668f);
+            cutover = Line("Finance Legacy Adjustment", ledger, "", 18, .012f, .71f, .985f, .76f);
             cutover.color = Muted;
-
-            var summary = Panel("Finance Categories", card, DetailColor, 0.035f, 0.055f, 0.302f, 0.616f);
-            Line("Finance Categories Heading", summary, "收支分类", 21, 0.06f, 0.91f, 0.95f, 0.99f);
-            allCategories = ActionButton("All Finance Categories", summary, "全部收支", 0.06f, 0.818f, 0.94f, 0.897f,
-                () => ShowDetails(null, null));
+            var summary = Band("Finance Categories", ledger, "Scroll ViewIncome", .005f, .09f, .315f, .695f);
+            Line("Finance Categories Heading", summary, "收支分类", 21, .045f, .91f, .97f, .99f);
+            allCategories = CategoryButton("All Finance Categories", summary, "全部收支", () => ShowDetails(null, null));
+            Fit((RectTransform)allCategories.transform, .015f, .818f, .985f, .9f);
             for (int row = 0; row < categories.Length; row++)
             {
                 int index = row;
-                categories[row] = ActionButton($"Finance Category {row}", summary, "", 0.06f, 0f, 0.94f, 1f, () =>
+                categories[row] = CategoryButton($"Finance Category {row}", summary, "", () =>
                 {
                     var key = CurrentCategories()[index].Key;
                     ShowDetails(key, key == category ? incomeOnly : null);
                 });
             }
 
-            var detail = Panel("Finance Transactions", card, DetailColor, 0.319f, 0.055f, 0.968f, 0.616f);
-            Line("Finance Transactions Heading", detail, "流水明细", 21, 0.04f, 0.91f, 0.96f, 0.99f);
+            var detail = Band("Finance Transactions", ledger, "bg", .325f, .09f, .995f, .695f);
+            Line("Finance Transactions Heading", detail, "流水明细", 21, .023f, .91f, .96f, .99f);
             string[] captions = { "日期", "科目", "事项", "金额" };
             for (int column = 0; column < captions.Length; column++)
-            {
-                Text header = DetailCell($"Finance Transaction Heading {column}", detail, column, 0.82f, 0.90f, captions[column]);
-                header.color = Muted;
-            }
+                DetailCell($"Finance Column {column}", detail, column, .818f, .9f, captions[column]).color = Muted;
             for (int row = 0; row < transactions.Length; row++)
             {
-                float top = 0.813f - row * 0.083f;
+                float top = .807f - row * .1f;
+                var stripe = Rect($"Finance Entry {row}", detail, new Vector2(0, top - .096f), new Vector2(1, top));
+                transactionStripes[row] = stripe.gameObject.AddComponent<Image>();
+                transactionStripes[row].raycastTarget = false;
                 transactions[row] = new Text[captions.Length];
                 for (int column = 0; column < captions.Length; column++)
-                    transactions[row][column] = DetailCell($"Finance Transaction {row} {column}", detail, column, top - 0.078f, top, "");
+                    transactions[row][column] = DetailCell($"Finance Transaction {row} {column}", detail, column, top - .096f, top, "");
                 int index = row;
                 var link = transactions[row][2].gameObject.AddComponent<Button>();
                 link.targetGraphic = transactions[row][2];
                 link.onClick.AddListener(() => OpenReceipt(index));
             }
-            empty = Line("Finance Transactions Empty", detail, "本赛季暂无入账记录", 18, 0.04f, 0.62f, 0.96f, 0.78f);
-            priorPage = ActionButton("Previous Finance Transactions", detail, "上一页", 0.04f, 0.03f, 0.22f, 0.115f, () => MovePage(-1));
-            nextPage = ActionButton("Next Finance Transactions", detail, "下一页", 0.78f, 0.03f, 0.96f, 0.115f, () => MovePage(1));
-            transactionPage = Line("Finance Transaction Page", detail, "", 16, 0.26f, 0.03f, 0.74f, 0.115f, TextAnchor.MiddleCenter);
-            receipt = Panel("League Finance Receipt", card, PanelColor, 0, 0, 1, 0.90f);
-            receiptHeading = Line("League Receipt Heading", receipt, "", 23, 0.06f, 0.79f, 0.96f, 0.97f);
-            receiptLines = Line("League Receipt Payments", receipt, "", 19, 0.06f, 0.25f, 0.95f, 0.78f);
-            receiptTotal = Line("League Receipt Total", receipt, "", 18, 0.06f, 0.04f, 0.72f, 0.23f);
-            var paper = LegacyOpeningCareerMenu.Instantiate("UI/Club/mail_content_finance_risk",
-                receipt, "Finance Content_Finance", font);
-            paper.SetActive(false);
-            statementTemplate = (RectTransform)paper.transform.Find("Items/item");
-            statement = Rect("Finance Contract Payments", receipt, new Vector2(.06f, .25f), new Vector2(.74f, .68f));
-            sponsorLogo = Rect("Finance Sponsor Logo", receipt, new Vector2(.82f, .81f),
-                new Vector2(.95f, .96f)).gameObject.AddComponent<Image>();
-            sponsorLogo.preserveAspect = true;
-            sponsorLogo.raycastTarget = false;
-            var controls = LegacyOpeningCareerMenu.Instantiate("UI/Club/SponsorMail/SponsorMailControls",
-                receipt, "Finance Sponsor Controls", font);
-            controls.SetActive(false);
-            Button PaymentButton(string name, float bottom, Action click)
+            empty = Line("Finance Transactions Empty", detail, "本赛季暂无入账记录", 19, .04f, .52f, .96f, .78f, TextAnchor.MiddleCenter);
+            priorPage = ActionButton("Previous Finance Transactions", ledger, "上一页", .54f, .008f, .7f, .069f, () => MovePage(-1));
+            nextPage = ActionButton("Next Finance Transactions", ledger, "下一页", .835f, .008f, .995f, .069f, () => MovePage(1));
+            transactionPage = Line("Finance Transaction Page", ledger, "", 19, .7f, .008f, .835f, .069f, TextAnchor.MiddleCenter);
+
+            receipt = Rect("League Finance Receipt", card, Vector2.zero, Vector2.one);
+            receiptHeading = Line("League Receipt Heading", receipt, "", 24, .01f, .855f, .733f, 1);
+            var paper = Resources.Load<GameObject>("UI/Club/mail_content_finance_risk").transform;
+            statementTemplate = (RectTransform)paper.Find("Items/item");
+            var body = Band("Receipt Paper", receipt, "bg", .005f, .31f, .995f, .835f);
+            var footer = Band("Receipt Summary", receipt, "bg", .005f, .006f, .995f, .179f);
+            receiptTotal = Line("League Receipt Total", footer, "", 21, .02f, .025f, .712f, .975f);
+            receiptLines = Line("League Receipt Payments", body, "", 22, .035f, .035f, .965f, .965f);
+
+            prizePodium = Rect("Archived Season Podium", body, new Vector2(.01f, .5f), new Vector2(.45f, .5f));
+            prizePodium.sizeDelta = new Vector2(0, 354);
+            prizePodium.gameObject.SetActive(false);
+
+            // Use the signed quotation from the original league letter, including its term and bonus hint.
+            var source = Resources.Load<GameObject>("UI/Club/SponsorMail/Content_LeagueSponsorGet");
+            var sponsor = UnityEngine.Object.Instantiate(source.transform.Find("sponsors")
+                .GetComponentInChildren<Button>(true), body, false);
+            sponsor.enabled = false;
+            sponsorCard = (RectTransform)sponsor.transform;
+            sponsorCard.name = "Signed Finance Contract";
+            sponsorCard.anchorMin = sponsorCard.anchorMax = new Vector2(.19f, .5f);
+            sponsorCard.pivot = new Vector2(.5f, .5f);
+            sponsorCard.anchoredPosition = Vector2.zero;
+            sponsorCard.Find("select").gameObject.SetActive(true);
+            foreach (var label in sponsorCard.GetComponentsInChildren<Text>(true))
+                label.font = font;
+            PrepareCards(sponsorCard);
+            sponsorCard.gameObject.SetActive(false);
+            statement = Rect("Finance Contract Payments", body, new Vector2(.382f, .045f), new Vector2(.984f, .747f));
+            payrollItems = Rect("Payroll Receipt Items", body, new Vector2(.015f, .018f), new Vector2(.985f, .982f));
+            maintenanceItems = Rect("Maintenance Receipt Items", body, new Vector2(.015f, .018f), new Vector2(.985f, .982f));
+            var channel = Resources.Load<GameObject>("UI/Club/business_publicity").transform.Find("Publicity/media/Item");
+            mediaCard = (RectTransform)UnityEngine.Object.Instantiate(channel, body, false);
+            mediaCard.name = "Campaign Outlet";
+            mediaCard.anchorMin = mediaCard.anchorMax = new Vector2(.127f, .5f);
+            mediaCard.pivot = new Vector2(.5f, .5f);
+            mediaCard.anchoredPosition = Vector2.zero;
+            mediaCard.GetComponent<Button>().enabled = false;
+            foreach (var label in mediaCard.GetComponentsInChildren<Text>(true))
+                label.font = font;
+            PrepareCards(mediaCard);
+            mediaCard.gameObject.SetActive(false);
+            businessItems = Rect("Endorsement Receipt Items", body, new Vector2(.015f, .018f), new Vector2(.985f, .982f));
+
+            Button PaymentButton(string name, int column, Action click)
             {
-                var button = UnityEngine.Object.Instantiate(controls.GetComponentInChildren<Button>(true), receipt, false);
-                button.name = name;
-                var rect = (RectTransform)button.transform;
-                rect.anchorMin = new Vector2(.75f, bottom);
-                rect.anchorMax = new Vector2(.95f, bottom + .11f);
-                rect.offsetMin = rect.offsetMax = Vector2.zero;
-                PrepareCards(rect);
-                button.onClick.RemoveAllListeners();
-                button.onClick.AddListener(() =>
-                {
-                    if (!button.isActiveAndEnabled || !button.IsInteractable())
-                        return;
-                    LegacyTitleSettingsView.PlayClick();
-                    click();
-                });
-                return button;
+                float right = .995f - column * .333f;
+                return ActionButton(name, receipt, "", right - .315f, .211f, right, .285f, click);
             }
-            payrollItems = Rect("Payroll Receipt Items", receipt, new Vector2(.06f, .24f), new Vector2(.74f, .78f));
-            businessItems = Rect("Endorsement Receipt Items", receipt, new Vector2(.06f, .24f), new Vector2(.95f, .78f));
-            previousPayroll = PaymentButton("Previous Payroll Receipt Page", .55f, () => ShowPayrollReceipt(payrollPage - 1));
-            nextPayroll = PaymentButton("Next Payroll Receipt Page", .39f, () => ShowPayrollReceipt(payrollPage + 1));
-            claimPayment = PaymentButton("Claim Finance Sponsor Payment", .47f, CollectPayment);
-            nextPayment = PaymentButton("Next Finance Sponsor Payment", .31f, NextPayment);
-            repeatCampaign = PaymentButton("Plan Again From Receipt", .47f, () =>
+            previousPayroll = PaymentButton("Previous Payroll Receipt Page", 1, () => ShowPayrollReceipt(payrollPage - 1));
+            nextPayroll = PaymentButton("Next Payroll Receipt Page", 0, () => ShowPayrollReceipt(payrollPage + 1));
+            claimPayment = PaymentButton("Claim Finance Sponsor Payment", 0, CollectPayment);
+            nextPayment = PaymentButton("Next Finance Sponsor Payment", 1, NextPayment);
+            repeatCampaign = PaymentButton("Plan Again From Receipt", 0, () =>
             {
                 if (highlightedCampaign is { } source && league.Publicity.Active == null)
                     RepeatRequested?.Invoke(source);
             });
-            teamResult = PaymentButton("Open Finance Team Result", .63f, () =>
+            teamResult = PaymentButton("Open Finance Team Result", 2, () =>
             {
                 if (focusedPayment is { } payment &&
                     league.LeagueResultMail.TeamResultForBonus(payment, day) is { } season)
                     TeamResultRequested?.Invoke(season);
             });
-            archivedBonus = PaymentButton("Review Archived Season Sponsor", .47f, () =>
+            archivedBonus = PaymentButton("Review Archived Season Sponsor", 0, () =>
             {
                 if (highlightedPrize is { } season && league.LeagueSponsors.SeasonBonus(season.Data.season, day) is { } bonus)
                     ShowSponsorReceipt(bonus);
             });
-            backToReport = ActionButton("Back To Season Report", receipt, "", 0.75f, 0.08f, 0.95f, 0.19f,
-                () => Refresh());
+            backToReport = ActionButton("Back To Season Report", receipt, "", .739f, .058f, .974f, .127f, () => Refresh());
+            backToOverview = ActionButton("Back To Finance Overview", card, "", .739f, .932f, .995f, .989f, ShowOverview);
             receipt.gameObject.SetActive(false);
             Close();
         }
@@ -469,7 +485,8 @@ namespace ESportsClub.Club
 
         private void ShowDetails(Kind? kind, bool? credit, int page = 0)
         {
-            shell.gameObject.SetActive(false);
+            SelectTab(true);
+            overview.gameObject.SetActive(false);
             category = kind;
             incomeOnly = credit;
             pageIndex = page;
@@ -492,10 +509,10 @@ namespace ESportsClub.Club
             if (index < 0 || index >= periods.Length || periodIndex == index)
                 return;
             periodIndex = index;
-            if (shell.gameObject.activeSelf)
-                ShowOverview();
-            else
+            if (card.gameObject.activeSelf)
                 ShowDetails(null, null);
+            else
+                ShowOverview();
         }
 
         private void MovePage(int offset)
@@ -571,6 +588,7 @@ namespace ESportsClub.Club
         private void Refresh(bool restorePosition = false)
         {
             receipt.gameObject.SetActive(false);
+            ledger.gameObject.SetActive(true);
             var report = Report();
             period.text = $"{PeriodName(report.Start)} · {FormatShortDate(report.Start)}–{FormatShortDate(report.Through)}";
             priorPeriod.interactable = periodIndex > 0;
@@ -602,8 +620,7 @@ namespace ESportsClub.Club
                 var group = summary[index];
                 float top = 0.807f - index * step;
                 var bounds = (RectTransform)button.transform;
-                bounds.anchorMin = new Vector2(0.06f, top - step * 0.91f);
-                bounds.anchorMax = new Vector2(0.94f, top);
+                Fit(bounds, .015f, top - step * .93f, .985f, top);
                 button.image.color = group.Key == category ? ActiveColor : ButtonColor;
                 bool? credit = group.Key == category ? incomeOnly : null;
                 long subtotal = group.Where(entry => credit == null || (IsCredit(entry)) == credit).Sum(entry => entry.amount);
@@ -634,6 +651,7 @@ namespace ESportsClub.Club
                 campaignRows[index] = null;
                 foreach (var cell in row)
                     cell.gameObject.SetActive(entry < entries.Length);
+                transactionStripes[index].gameObject.SetActive(entry < entries.Length);
                 if (entry >= entries.Length)
                     continue;
                 var cash = entries[entry];
@@ -673,6 +691,8 @@ namespace ESportsClub.Club
                 if (businessRows[index] is { } source && entries.Any(other => other.kind == cash.kind &&
                     other.dateTicks == cash.dateTicks && other.amount == cash.amount && other.endorsementTicks != cash.endorsementTicks))
                     title = Localize("期款到期日 ", "Due date ") + FormatDate(source.Day);
+                transactionStripes[index].color = selected ? ActiveColor : index % 2 == 0
+                    ? new Color(0, 0, 0, .16f) : Color.clear;
                 row[2].text = selected ? "> " + title : linked ? title + "  >" : title;
                 row[3].text = Cash(cash.amount, true);
                 row[3].color = cash.amount < 0 ? ExpenseColor : IncomeColor;
@@ -694,13 +714,15 @@ namespace ESportsClub.Club
             payrollBill = payrollRows[index];
             maintenanceBill = billRows[index];
             payrollItems.gameObject.SetActive(payrollBill != null);
+            maintenanceItems.gameObject.SetActive(maintenanceBill != null);
+            mediaCard.gameObject.SetActive(false);
             businessItems.gameObject.SetActive(businessRows[index] != null);
             previousPayroll.gameObject.SetActive(false);
             nextPayroll.gameObject.SetActive(false);
-            sponsorLogo.gameObject.SetActive(false);
-            receiptHeading.rectTransform.anchorMax = new Vector2(.96f, .97f);
-            receiptLines.rectTransform.anchorMin = new Vector2(.06f, .25f);
-            receiptLines.rectTransform.anchorMax = new Vector2(.95f, .78f);
+            sponsorCard.gameObject.SetActive(false);
+            prizePodium.gameObject.SetActive(false);
+            Fit(receiptLines.rectTransform, .035f, .035f, .965f, .965f);
+            receiptLines.alignment = TextAnchor.MiddleLeft;
             if (payrollBill != null)
             {
                 ShowPayrollReceipt(0);
@@ -719,22 +741,24 @@ namespace ESportsClub.Club
             {
                 highlightedCup = award;
                 cupCategory = cupRows[index].Kind;
-                cupStatements ??= new CupStatements((RectTransform)card.parent, font, () =>
+                cupStatements ??= new CupStatements((RectTransform)shell.parent, font, () =>
                 {
                     cupStatements.Hide();
                     Refresh(restorePosition: true);
-                    card.gameObject.SetActive(true);
+                    shell.gameObject.SetActive(true);
                 });
-                card.gameObject.SetActive(false);
+                shell.gameObject.SetActive(false);
                 cupStatements.Open(league, day, new[] { award }, 0);
                 return;
             }
             if (campaignRows[index] is { } campaign)
             {
                 highlightedCampaign = campaign;
+                mediaCard.gameObject.SetActive(true);
+                LegacyOpeningPublicityView.Card(mediaCard, campaign.Platform);
+                Fit(receiptLines.rectTransform, .256f, .025f, .982f, .975f);
                 receiptHeading.text = Localize("公关推广", "Publicity") + " · " +
                     LegacyOpeningPublicityView.PlatformName(campaign.Platform);
-                receiptLines.rectTransform.anchorMax = new Vector2(.74f, .78f);
                 receiptLines.text = LegacyOpeningPublicityView.CampaignTerms(campaign) + "\n\n" +
                     LegacyOpeningPublicityView.CampaignChanges(campaign);
                 bool running = league.Publicity.Active != null;
@@ -763,12 +787,22 @@ namespace ESportsClub.Club
             {
                 receiptHeading.text = Localize("每月设施维护费", "Monthly facility upkeep") + "\n" +
                     Localize("出票 ", "Issued ") + FormatDate(bill.Day) + Localize(" · 支付 ", " · Paid ") + FormatDate(paidOn);
-                receiptLines.text = string.Join("\n", bill.Lines.Select(line =>
+                receiptLines.text = "";
+                while (maintenanceItems.childCount < bill.Lines.Count)
+                    CreateStatementRow(maintenanceItems, "Maintenance Receipt Line ");
+                int count = bill.Lines.Count;
+                for (int i = 0; i < maintenanceItems.childCount; i++)
                 {
+                    var row = (RectTransform)maintenanceItems.GetChild(i);
+                    row.gameObject.SetActive(i < count);
+                    if (i >= count)
+                        continue;
+                    var line = bill.Lines[i];
                     int level = league.Construction.LevelOn(line.RoomId, bill.Day);
-                    return LegacyOpeningFacilityCatalog.DisplayName(line.RoomId) +
-                        Localize($" · {level} 级    ", $" · Lv. {level}    ") + Cash(-line.Cost);
-                }));
+                    string title = LegacyOpeningFacilityCatalog.DisplayName(line.RoomId) +
+                        Localize($" · {level} 级", $" · Lv. {level}");
+                    SetExpenseLine(row, title, line.Cost, i, Math.Max(7, count));
+                }
                 receiptTotal.text = Localize("已支付合计 ", "Total paid ") + Cash(bill.Amount);
                 ShowReceipt();
                 return;
@@ -811,6 +845,15 @@ namespace ESportsClub.Club
             }
         }
 
+        private static void SetExpenseLine(RectTransform row, string name, long amount, int index, int pageSize)
+        {
+            Fit(row, 0, 1 - (index + 1f) / pageSize, 1, 1 - (float)index / pageSize);
+            var title = row.Find("title").GetComponent<Text>();
+            title.color = Color.white;
+            title.text = name;
+            LegacyOpeningMailbox.SetFinanceAmount(row.Find("value").GetComponent<Text>(), -amount);
+        }
+
         private void ShowPayrollReceipt(int page)
         {
             const int pageSize = 7;
@@ -838,13 +881,7 @@ namespace ESportsClub.Club
                 row.gameObject.SetActive(index < lines.Count);
                 if (index >= lines.Count)
                     continue;
-                row.anchorMin = new Vector2(0, 1 - (i + 1f) / pageSize);
-                row.anchorMax = new Vector2(1, 1 - (float)i / pageSize);
-                row.offsetMin = row.offsetMax = Vector2.zero;
-                var title = row.Find("title").GetComponent<Text>();
-                title.color = Color.white;
-                title.text = lines[index].name;
-                LegacyOpeningMailbox.SetFinanceAmount(row.Find("value").GetComponent<Text>(), -lines[index].salary);
+                SetExpenseLine(row, lines[index].name, lines[index].salary, i, pageSize);
             }
             ShowReceipt();
         }
@@ -855,6 +892,10 @@ namespace ESportsClub.Club
         {
             var data = season.Data;
             var division = league.LeagueOptions.Single(option => option.Id == season.CompetitionId);
+            Resources.Load<GameObject>("UI/Club/mailbox").GetComponentInChildren<LegacyOpeningMailbox>(true)
+                .BindTeamSeasonPodium(prizePodium, league, season, font);
+            prizePodium.gameObject.SetActive(true);
+            Fit(receiptLines.rectTransform, .46f, .035f, .98f, .965f);
             string resultDate = FormatDate(season.Day);
             string posted = FormatDate(new DateTime(data.claimedTicks));
             receiptHeading.text = Localize("联赛奖金回执", "League prize receipt") + " · " + division.DisplayName;
@@ -864,7 +905,6 @@ namespace ESportsClub.Club
                 "    " + Cash(data.prize);
             if (league.LeagueSponsors.SeasonBonus(data.season, day) is { } bonus)
             {
-                receiptLines.rectTransform.anchorMax = new Vector2(.74f, .78f);
                 string amount = Cash(league.LeagueSponsors.Amount(bonus));
                 receiptLines.text += "\n\n" + (bonus.paid
                     ? Localize($"赞助奖金已到账 · {amount}", $"Sponsor bonus paid · {amount}")
@@ -919,6 +959,7 @@ namespace ESportsClub.Club
                 return;
             selected = payments[focus];
             focusedPayment = selected;
+            prizePodium.gameObject.SetActive(false);
             archivedBonus.gameObject.SetActive(false);
             var season = TeamResultRequested == null ? null : league.LeagueResultMail.TeamResultForBonus(selected, day);
             teamResult.gameObject.SetActive(season != null);
@@ -927,11 +968,11 @@ namespace ESportsClub.Club
             bool more = payments.Any(row => !row.paid && !SamePayment(row, selected));
             claimPayment.gameObject.SetActive(!selected.paid);
             nextPayment.gameObject.SetActive(more);
-            sponsorLogo.sprite = LegacyOpeningMailbox.SponsorLogo(contract.Offer.Icon);
-            sponsorLogo.gameObject.SetActive(true);
-            receiptHeading.rectTransform.anchorMax = new Vector2(.81f, .97f);
-            receiptLines.rectTransform.anchorMin = new Vector2(.06f, .69f);
-            receiptLines.rectTransform.anchorMax = new Vector2(.74f, .78f);
+            sponsorCard.gameObject.SetActive(true);
+            mediaCard.gameObject.SetActive(false);
+            LegacyOpeningMailbox.BindLeagueCard(sponsorCard, contract.Offer, sponsors, contract.Offer.DisplayName, contract.Starts);
+            Fit(receiptLines.rectTransform, .389f, .767f, .98f, .975f);
+            receiptLines.alignment = TextAnchor.MiddleLeft;
             nextPayment.GetComponentInChildren<Text>(true).text = Localize("下一笔待领", "Next unclaimed");
             claimPayment.GetComponentInChildren<Text>(true).text = Localize("领取此款", "Claim payment") +
                 "\n" + Cash(sponsors.Amount(selected));
@@ -959,10 +1000,19 @@ namespace ESportsClub.Club
         private RectTransform CreateStatementRow(RectTransform parent, string prefix)
         {
             var row = UnityEngine.Object.Instantiate(statementTemplate, parent, false);
+            var stripe = row.gameObject.AddComponent<Image>();
+            stripe.raycastTarget = false;
+            stripe.color = row.GetSiblingIndex() % 2 == 0 ? new Color(0, 0, 0, .18f) : Color.clear;
+            foreach (var text in row.GetComponentsInChildren<Text>(true))
+            {
+                text.font = font;
+                text.raycastTarget = false;
+            }
+            row.Find("value").GetComponent<Text>().alignment = TextAnchor.MiddleRight;
             row.name = prefix + row.GetSiblingIndex();
             PrepareCards(row);
-            Stretch((RectTransform)row.Find("title"), .01f, .75f);
-            Stretch((RectTransform)row.Find("value"), .76f, .99f);
+            Stretch((RectTransform)row.Find("title"), .025f, .725f);
+            Stretch((RectTransform)row.Find("value"), .735f, .975f);
             return row;
 
             static void Stretch(RectTransform rect, float left, float right)
@@ -979,13 +1029,11 @@ namespace ESportsClub.Club
             while (statement.childCount < payments.Length)
             {
                 var row = CreateStatementRow(statement, "Finance Contract Payment ");
-                var title = row.Find("title").GetComponent<Text>();
-                var value = row.Find("value").GetComponent<Text>();
                 var link = row.gameObject.AddComponent<Button>();
-                link.targetGraphic = title;
-                title.raycastTarget = value.raycastTarget = true;
+                link.targetGraphic = row.GetComponent<Image>();
+                link.targetGraphic.raycastTarget = true;
             }
-            float height = Mathf.Min(.225f, 1f / payments.Length);
+            float height = Mathf.Min(.26f, 1f / payments.Length);
             for (int i = 0; i < statement.childCount; i++)
             {
                 var row = (RectTransform)statement.GetChild(i);
@@ -999,7 +1047,8 @@ namespace ESportsClub.Club
                 row.offsetMin = row.offsetMax = Vector2.zero;
                 var item = payments[i];
                 var title = row.Find("title").GetComponent<Text>();
-                title.color = i == focus ? IncomeColor : Color.white;
+                link.image.color = i == focus ? ActiveColor : new Color(0, 0, 0, .18f);
+                title.color = Color.white;
                 title.text = (i == focus ? "> " : "") + FormatDate(item.LedgerDay) + " · " +
                     league.LeagueSponsors.PaymentDescription(item) +
                     (item.paid ? Localize(" · 已到账", " · Paid") : Localize(" · 待领取", " · Unclaimed"));
@@ -1017,6 +1066,7 @@ namespace ESportsClub.Club
         private void ShowReceipt()
         {
             backToReport.GetComponentInChildren<Text>(true).text = Localize("返回流水", "Back to transactions");
+            ledger.gameObject.SetActive(false);
             receipt.gameObject.SetActive(true);
         }
 
@@ -1123,10 +1173,10 @@ namespace ESportsClub.Club
         {
             return column switch
             {
-                0 => Line(name, detail, value, 17, 0.04f, bottom, 0.16f, top),
-                1 => Line(name, detail, value, 17, 0.175f, bottom, 0.39f, top),
-                2 => Line(name, detail, value, 17, 0.405f, bottom, 0.75f, top),
-                _ => Line(name, detail, value, 17, 0.77f, bottom, 0.96f, top, TextAnchor.MiddleRight)
+                0 => Line(name, detail, value, 19, .023f, bottom, .166f, top),
+                1 => Line(name, detail, value, 19, .175f, bottom, .39f, top),
+                2 => Line(name, detail, value, 19, .401f, bottom, .742f, top),
+                _ => Line(name, detail, value, 19, .755f, bottom, .977f, top, TextAnchor.MiddleRight)
             };
         }
 
@@ -1141,15 +1191,69 @@ namespace ESportsClub.Club
             float top, TextAnchor anchor = TextAnchor.MiddleLeft) =>
             Label(name, parent, font, caption, size, new Vector2(left, bottom), new Vector2(right, top), anchor);
 
-        private Button ActionButton(string name, Transform parent, string caption, float left, float bottom, float right,
-            float top, Action click) => AddButton(name, parent, font, caption,
-            new Vector2(left, bottom), new Vector2(right, top), () => click());
-
-        private static RectTransform Panel(string name, Transform parent, Color color, float left, float bottom, float right, float top)
+        private static void Fit(RectTransform rect, float left, float bottom, float right, float top)
         {
-            var panel = Rect(name, parent, new Vector2(left, bottom), new Vector2(right, top));
-            panel.gameObject.AddComponent<Image>().color = color;
-            return panel;
+            rect.anchorMin = new Vector2(left, bottom);
+            rect.anchorMax = new Vector2(right, top);
+            rect.offsetMin = rect.offsetMax = Vector2.zero;
+        }
+
+        private RectTransform Band(string name, Transform parent, string style, float left, float bottom, float right, float top)
+        {
+            var source = overview.Find(style).GetComponent<Image>();
+            var rect = Rect(name, parent, new Vector2(left, bottom), new Vector2(right, top));
+            var image = rect.gameObject.AddComponent<Image>();
+            image.sprite = source.sprite;
+            image.type = source.type;
+            image.color = source.color;
+            image.raycastTarget = false;
+            return rect;
+        }
+
+        private Button PeriodArrow(string name, Button source, float left, int offset)
+        {
+            var arrow = UnityEngine.Object.Instantiate(source, ledger, false);
+            Fit((RectTransform)arrow.transform, left, .935f, left + .069f, .987f);
+            return BindAction(arrow, name, () => MovePeriod(offset));
+        }
+
+        private static Button BindAction(Button button, string name, Action click)
+        {
+            button.name = name;
+            button.targetGraphic.raycastTarget = true;
+            button.onClick.RemoveAllListeners();
+            button.onClick.AddListener(() =>
+            {
+                if (!button.isActiveAndEnabled || !button.IsInteractable())
+                    return;
+                LegacyTitleSettingsView.PlayClick();
+                click();
+            });
+            return button;
+        }
+
+        private Button CategoryButton(string name, RectTransform parent, string caption, Action click)
+        {
+            var item = Rect(name, parent, Vector2.zero, Vector2.one);
+            var button = item.gameObject.AddComponent<Button>();
+            button.targetGraphic = item.gameObject.AddComponent<Image>();
+            Line("Text", item, caption, 19, .03f, 0, .98f, 1);
+            return BindAction(button, name, click);
+        }
+
+        private Button ActionButton(string name, Transform parent, string caption, float left, float bottom, float right,
+            float top, Action click)
+        {
+            var button = UnityEngine.Object.Instantiate(actionTemplate, parent, false);
+            Fit((RectTransform)button.transform, left, bottom, right, top);
+            var text = button.GetComponentInChildren<Text>(true);
+            Fit(text.rectTransform, .02f, .02f, .98f, .98f);
+            text.font = font;
+            text.text = caption;
+            text.alignment = TextAnchor.MiddleCenter;
+            text.raycastTarget = false;
+            PrepareCards(button.transform);
+            return BindAction(button, name, click);
         }
 
         private static string Cash(long amount, bool signed = false) =>
