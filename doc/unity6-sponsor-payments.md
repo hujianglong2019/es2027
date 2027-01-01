@@ -1,5 +1,13 @@
 # 赛季战队信与联赛赞助款
 
+## 1 月 2 日　点击每笔期款的实际代言人
+
+UI151。06:04 普通版里，“投资与代言 → 期款明细”仍有一行纯文字、无效占位按钮和 1/1 翻页。`17e1c834` 引入原版商业方案 Item 的底图、产品图、头像、可点名称和操作按钮。期款列表是迁移新增的查询入口，保留多期、按日期合并、付款金额和领取状态。报告未出且不需续约时隐藏对应按钮，单页收起翻页。现金投资没有代言人。
+
+- [原版产品卡](../Program/ESCUnity6/Builds/Session-20261226/NativeUI/Test/ChineseSponsorLabDetailsChoosePerson/Started.png) · [普通版改前](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0604/screens/s07.jpg) · [06:41 同档改后](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0641/screens/m07.jpg) · [点头像](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0641/screens/m08.jpg) · [点姓名再返回定位行](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0641/screens/m15.jpg)。普通档检查日期、2,200 美元未到期与 350,000 美元余额，退出文件一致。
+- Review-02-0631，Staff 和 Cups 输入 `1a7002d420a3792a`。Endorsements 和 Win64 16 段通过，635 次指针、368 图。两项目点开[待领](../Program/ESCUnity6/Builds/Session-20261226/Review-02-0631/Standalone/Screens/MobaEndorsementResultDueProfileBack-zh-1280x720.png)、[已付](../Program/ESCUnity6/Builds/Session-20261226/Review-02-0631/Standalone/Screens/FpsEndorsementResultPaidProfileBack-en-1920x1080.png)或未到期项目，核对同名标签、尖括号姓名、组内高亮、扣费以及跨页恢复逻辑中的同一项目。无实际跨页样本。[397 项校验](unity6-endorsement-row-return.sha256)含 4 张原版图。
+- `178cf169`。用合同里的选手 ID 查人。离队复用邮件只读侧栏，不允许续约、转会等在队操作。找不到人时只保留签约时的名字。统一邮件、流水和代言页的停用操作文字颜色。Review-02-0640，Finance 输入 `b4aafad9815cbb35`，12 段通过，574 次指针、326 图。隔离副本选同一产品和同一位置签另一人，跨月解约原主，然后[查原期款](../Program/ESCUnity6/Builds/Session-20261226/Review-02-0640/Standalone/Screens/MobaEndorsementResultFormerPayment-zh-1280x720.png) → [只读原主](../Program/ESCUnity6/Builds/Session-20261226/Review-02-0640/Standalone/Screens/MobaEndorsementResultFormerPaymentOwner-zh-1280x720.png) → [回到原行](../Program/ESCUnity6/Builds/Session-20261226/Review-02-0640/Standalone/Screens/MobaEndorsementResultFormerPaymentBack-en-1920x1080.png)。新代言人、原支付时间和余额均保持。[345 项校验](unity6-former-plan-owners.sha256)。
+
 ## 1 月 2 日　直接从已入账的产品回单再次安排
 
 `2f8d3906`。进入赛季财务 → 投资与代言或从代言结算信定位 → 查看流水中的已付期款。此前回单仅有产品名、原主与金额。新增从回单每行进入原版方案页的捷径，取自投资代言报告的 ProductItem/Active/Buy/BtnBuy。未改原账目、结算周期或收费规则。按原期款和产品确定目标，不能借同日入账金额猜测哪一条。处在合同期或没有空位时按钮不可用。

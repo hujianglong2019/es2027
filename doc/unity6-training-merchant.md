@@ -1,5 +1,11 @@
 # 训练商人与晨练
 
+## 1 月 2 日　6 月商店计划的粉丝扣除
+
+`20255d49`。PCalendar 从实际 6 月商店购买 12113 并过夜，到次日选计划时导出隔离副本。选 30201，确认英雄、训练结果、行动值 −90、粉丝 −50、升级、午间。4,000 名粉丝是先前支付的解锁费。本次训练前 200，结束后和重读时均为 150。原版 UICareerTrainResult.Close 先给字幕，确认后数值卡会和下一条字幕短暂同时显示。保留这一时序，在本次字幕中补上金额和余额。
+
+[扣除前说明](../Program/ESCUnity6/Builds/Session-20261226/Review-02-0636/Standalone/Screens/PlanJuneFans-zh-1280x720.png) · [粉丝 −50](../Program/ESCUnity6/Builds/Session-20261226/Review-02-0636/Standalone/Screens/PlanJuneFansSpent-zh-1280x720.png) · [英文字幕](../Program/ESCUnity6/Builds/Session-20261226/Review-02-0636/Standalone/Screens/PlanJuneFans-en-1920x1080.png) · [午间](../Program/ESCUnity6/Builds/Session-20261226/Review-02-0636/Standalone/Screens/PlanJuneNoon-en-1920x1080.png)。Review-02-0636，输入 `cbccc4a37d523c23`，简英两种尺寸、导师和另一项商店方案共 6 段，234 次指针、102 图。另两次 PCalendar，[119 项校验](unity6-june-fan-training.sha256)。
+
 ## 1 月 2 日　逐项查看晨练代价
 
 `0567bb3e`。依据 UICareerTrainResult.Close 的后续事件，从结果页确认后，按实际方案依次显示压力、行动值、粉丝和社会属性。只展示当次存在的项目。原版 rest_effect 的数值和属性进度分开处理，按确认继续到升级或后续剧情，重播提示不改账。

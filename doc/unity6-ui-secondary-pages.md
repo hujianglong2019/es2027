@@ -1,5 +1,19 @@
 # 从玩家截图复核二级页面
 
+## 1 月 2 日　战队奖金回单和流水的点击范围
+
+UI153，`04f867d6`。从赛季流水访问已过期的战队赛季结果，沿用原版 Content_TeamSeaonEnd 的[前三名栏](../Program/ESCUnity6/Builds/Session-20261226/Review-02-0655/Standalone/Screens/MobaFinanceArchivedPrize-zh-1280x720.png)，按队伍编号查看[冠军](../Program/ESCUnity6/Builds/Session-20261226/Review-02-0655/Standalone/Screens/MobaFinancePrizeTeam1-zh-1280x720.png)、[亚军](../Program/ESCUnity6/Builds/Session-20261226/Review-02-0655/Standalone/Screens/MobaFinancePrizeTeam2-en-1920x1080.png)、[季军](../Program/ESCUnity6/Builds/Session-20261226/Review-02-0655/Standalone/Screens/MobaFinancePrizeTeam3-zh-1280x720.png)和成员，关窗返回原笔。保留赛季、金额、时间和入账状态。回单没有重领奖金的按钮。
+
+日期、科目、事项和金额都可查看有回单的流水，只显示一页时隐藏分页。用两笔相邻 FPS 代言收入核对四列命中同一行，避免跨行误点。Win64 将查账日置于原信过期后，不推进经营日。[06:55 校验](unity6-finance-podium-clubs.sha256)含 10 段、312 次指针、149 图与公关复验。
+
+## 1 月 2 日　纯色替代页复核
+
+从 9,742 个带语言和分辨率的画面键合并运行编号，按页名、语言和分辨率取最近 4,724 个键。按用户截图附近的背景、按钮和列表色初筛 27 个可疑项，缩图为 128×72、最近邻。对照新画面，25 项（含回单和战棋）已不再命中。余下两项是历史留图或改名，补跑相同入口。
+
+- 战棋弃牌详情的[旧图](../Program/ESCUnity6/Builds/Session-20261226/Review-01-1456/Standalone/Screens/DiscardDraftCompare-en-1920x1080.png)与[新图](../Program/ESCUnity6/Builds/Session-20261226/Review-02-0648/Standalone/Screens/DiscardDraftCompare-en-1920x1080.png)。另查[完整对比](../Program/ESCUnity6/Builds/Session-20261226/Review-02-0648/Standalone/Screens/EncounterFullComparison-en-1280x720.png)。
+- 英雄技能的[旧图](../Program/ESCUnity6/Builds/Session-20261226/Review-30-0244/Standalone/Screens/MobaSkillsCompare-en-1280x720.png)与[新图](../Program/ESCUnity6/Builds/Session-20261226/Review-02-0648/Standalone/Screens/MobaSkillsCompareSkill-en-1280x720.png)。新截图名多出 Skill。
+- [06:48 复核清单](unity6-reference-blue-recheck.sha256)含两张旧图。与 06:41 同输入，7 段、517 次指针、202 张新图。此方法只能发现相近配色的替代页。入口、遮挡、滚动和交互仍需分别比对原版并实操。
+
 ## 1 月 2 日　从主窗口继续点到二级入口
 
 在工作树运行 `python -B Program/ESCUnity6/Migration/Validation/audit_ui_parity.py --strict --screens Program/ESCUnity6/Builds/Session-20261226/Review-02-0401/Standalone/Screens`。可在参数后追加多份截图或目录。仅这一选项用到 Pillow 9.1 以上。目录递归取 PNG，找不到图片或无法读取时报错。默认静态检查仍不依赖 Pillow。

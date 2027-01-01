@@ -2849,3 +2849,11 @@ Player Register 改为 Player Registration，增加与同屏其他未开放服�
 ## L246　分清再练一局和结束今天（2027 年 1 月 2 日）
 
 天梯结算用“再来一局 / Play again”和“结束今天的训练 / End the day”。第二项会过夜。原来只显示继续的地方现在先提示行动值与压力。晨练区分行动值与德，英文显示 Stamina、Integrity。[天梯](unity6-ladder-goals.md)与[晨练](unity6-training-merchant.md)均有简英证据。
+
+## L247　分开训练消耗和解锁费（2027 年 1 月 2 日）
+
+原文只说“粉丝减少了”。现在按当次训练的实际消耗和结算后余额显示，例如“本次训练消耗了 50 名粉丝，还剩 150 名。”和“This session cost 50 fans. You have 150 left.”。原版飘字仍按确认顺序出现。[双语与读档](unity6-training-merchant.md)。
+
+## L248　联赛赛季总结的名次、场均和赛季评分（2027 年 1 月 2 日）
+
+中文原混有 1st、Kills/场、Assists/场，改用“第 1 名”“场均击杀”“场均助攻”。英语使用 Kills per match、Assists per match，按出场数选择 match 或 matches。MVP 分值按赛季总击杀加 0.3 倍总助攻、除以至少为一的总死亡数计算，改称“赛季评分”，不再写作逐场平均。只修显示和文字适配，原赛果与计算保留。[双语实屏与名次](unity6-league-competition.md)。

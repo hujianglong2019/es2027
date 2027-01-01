@@ -1,5 +1,9 @@
 # ES2027 Unity 6 后续验收交接
 
+## 1 月 2 日　06:41 版后续
+
+[06:41 普通版](unity6-jan02-preview.md)已复验期款条目、球探、湖秀科技。后续 UI152–154 见[赛季总结](unity6-league-competition.md)、[过期回单](unity6-ui-secondary-pages.md)、[生涯导航](unity6-career-member-heroes.md)。07:01 普通版有 UI152 和 UI153，尚不含 UI154 和 635c1b16 的邮件滚动修复。新构建重点验滚轮、方向键和本队选手的联赛入口。验收一律为独立档、测试会话音量 0，不动系统音量和个人偏好。
+
 ## 1 月 2 日　06:04 版和 UI147–149
 
 [06:04 普通试玩与实屏](unity6-jan02-preview.md)基于 `8e3f77e6`，40 段同输入、7 次普通启动，含湖秀科技的签约流水、产品代言和跨日天梯。后续另验 [晨练逐项扣除](unity6-training-merchant.md)、[球探遮挡](unity6-scout-desk.md)、[天梯次日](unity6-ladder-goals.md)。继续复验普通包的投资代言期款行和球探桌。后续运行坚持测试进程音量 0，不动系统和玩家偏好，不签听感与最终标签。

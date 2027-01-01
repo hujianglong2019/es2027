@@ -1,5 +1,13 @@
 # 联赛详情与常规赛个人榜
 
+## 1 月 2 日　赛季总结的队名、获奖人和正文滚动
+
+UI152。原 UIEmailContentSeasonResult、UIClubIcon 和 UITeamMemberHead 分别填表及提供队名、人名链接。修复 `3698f000` 将 902 信中晋降级名次、两名赛季之星和最佳五人挂回可见的文字，跳过同名的禁用 Text。显示获奖当时的姓名、头像，按成员编号查在籍、对手或已有离队记录。缺个人统计时不造头像和获奖人。
+
+- [06:53 清单](unity6-season-digest-player-links.sha256) 5 段、240 次指针、98 图。区分受控名次和有实际选手数据的赛季。后者 22 轮、种子 17729/38467，重载后检查[晋级队](../Program/ESCUnity6/Builds/Session-20261226/Review-02-0653/Standalone/Screens/MobaTableEndDigestPromotedTeam-zh-1280x720.png)及 7 个姓名入口，含仅让两个显示昵称临时相同的情形。按编号核实[选手资料](../Program/ESCUnity6/Builds/Session-20261226/Review-02-0653/Standalone/Screens/MobaTableEndDigestPlayer-zh-1280x720.png)。关闭后保留原信、位置、已读和余额。此处没有为退役者另造赛季。FPS 另测其原有战队结果。
+- `6cc3ddf2`，[06:59 术语核验](unity6-season-digest-terms.sha256) 6 段、257 次指针、113 图。[简中](../Program/ESCUnity6/Builds/Session-20261226/Review-02-0659/Standalone/Screens/MobaTableEndDigestAwards-zh-1280x720.png)和[英文](../Program/ESCUnity6/Builds/Session-20261226/Review-02-0659/Standalone/Screens/MobaTableEndDigestAwards-en-1920x1080.png)区分场均击杀、助攻与赛季评分。见 [L248](unity6-localization-review.md)。
+- `635c1b16`，普通版 07:01 的邮件能点人，但实际滚轮每格只走 1，脚本定位名单绕开了这一点。原版 UIEmail 的 Scroll View Content 为 50，且有独立的右侧滑块。联赛战报、赛季总结和战队赛季结果共用该正文，现沿用原参数和原滑块，视口留白也可滚动。欢迎信独立。[07:14 校验](unity6-league-mail-scroll.sha256) 8 段、308 次指针、129 图，空白位置射线命中后派发滚动事件，核实移量 50，再用滑块到[报告底部](../Program/ESCUnity6/Builds/Session-20261226/Review-02-0714/Standalone/Screens/MobaTableEndDigestReport-zh-1280x720.png)和页首。另经 Editor 读档和邮件自动确认、关闭、过期复验。
+
 ## 1 月 1 日　UI127 个人榜查选手
 
 `ece1335c`，[原版与 Win64 实屏](unity6-league-stat-profiles.sha256)，输入 `3df33e8cb55ef028`。对照原版 UICompetitionDetail 的 Home/StatItem 和 UICompetitionStatItem。前五行恢复交替底色，按当前本队成员 ID 高亮。评分、击杀、助攻、死亡前三的数字用原配色，分类卡和榜单首名保持一致。

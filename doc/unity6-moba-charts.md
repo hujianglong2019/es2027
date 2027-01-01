@@ -1,5 +1,13 @@
 # 经理观战与终场统计
 
+## 1 月 2 日　悬停读取经济差和同一分钟的事件
+
+`15de2314`，UI150。对照原版 PointShowEconomicDetails、UIMobaGameController 和 UIEconomicMoba。点位在中线两侧时分别用原版 BlueDetal 或 RedDetal，箭头指向选中分钟，Hline 同时穿过击杀、推塔栏。详情不挡选手榜，不占用指针。移出、拖动或滚轮时收起。沿用平局提示与生涯原路径，不把这次覆盖算入生涯。
+
+[原版经济图](../Program/ESCUnity6/Builds/Session-20261226/NativeUI/Test/ChineseMobaCharts30/EndGold.png) · [红方领先](../Program/ESCUnity6/Builds/Session-20261226/Review-02-0627/Standalone/Screens/MobaCupGoldLeadRed-zh-1280x720.png) · [蓝方领先](../Program/ESCUnity6/Builds/Session-20261226/Review-02-0627/Standalone/Screens/MobaCupGoldLeadBlue-zh-1280x720.png) · [英文第二场](../Program/ESCUnity6/Builds/Session-20261226/Review-02-0627/Standalone/Screens/MobaChartsNextGoldLeadRed-en-1920x1080.png)。
+
+Review-02-0627，Visual 输入 `8a9cc67ca8d5c867`，MobaCup、MobaCupNext、MobaChartsNext 合计 6 段，634 次指针、470 图。核对实际领先方、分钟、文字、边界、竖线和事件栏，按对局中实际可触达的阵营取图。[491 项校验](unity6-moba-gold-lead.sha256)含 8 张原版赛中与赛后对照图，原版图用于对照图表，悬停行为另核脚本。
+
 2026-12-30　隔离 Win64 Review-30-1014，输入 `1e63c6b399978952`。简体中文、英文各测 1280×720 和 1920×1080，24 段通过，712 次指针操作、468 张截图。
 
 ## 赛中到赛后

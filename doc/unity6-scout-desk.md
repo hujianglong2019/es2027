@@ -1,5 +1,9 @@
 # 球探考察的俱乐部与选手长名单
 
+## 1 月 2 日　普通版复核派单和资料层
+
+[06:41 普通版](unity6-jan02-preview.md)从前版已关注的 Faint 开始，[完整资料](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0641/screens/r08.jpg)已无底层名单。选择球探后[确认七天派单](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0641/screens/r10.jpg)，[退出重开](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0641/screens/s08.jpg)，[撤销](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0641/screens/s10.jpg)后仍定位同一人，名额 [0/3](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0641/screens/s12.jpg)。再次退出，三份 JSON 与派单前逐字节相同。另有 ListedTransferFilters 两次和 TransferScreens 一次，[六项校验](unity6-scouting-editor-checks.sha256)。包含早期输入，不能替代当前单包验收。
+
 ## 1 月 2 日　球探桌打开资料与返回
 
 06:04 普通版，[Amaya 的原目标](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0604/screens/r06.jpg) → [点 Ending 队徽](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0604/screens/r07.jpg) → [Faint](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0604/screens/r08.jpg) → [回到 SandeN](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0604/screens/r11.jpg) → [定位关注的人](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0604/screens/r12.jpg)。重开后可取消关注并派球探。

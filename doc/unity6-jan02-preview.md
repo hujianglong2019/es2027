@@ -1,5 +1,14 @@
 # 1 月 2 日 Win64 阶段试玩
 
+## 06:41 版
+
+[直接启动](../Program/ESCUnity6/Builds/Preview-20270102-0641/Win64/ESportsClub.exe) · [完整 ZIP](../Program/ESCUnity6/Builds/Preview-20270102-0641/ESportsClub-Preview-20270102-0641-Win64.zip) · [普通桌面 50 项校验](unity6-jan02-desktop-0641.sha256) · [同输入与解压 1,329 项校验](unity6-jan02-preview-0641.sha256)
+
+`178cf169`，输入 `b4aafad9815cbb35` 共 4,561 项，ZIP 153,018,338 字节，SHA-256 `645ee2378c2f9fe9ad9c6589f2b28c2ea5eb0556ed43bda514c0ef41b7288da9`。解压 150 项逐文件相同。Review-02-0641 共 52 段、2,904 次指针、1,265 图，含三模式、比赛与重载、经营、球探和天梯。该清单相对 Builds。普通程序在隔离档和偏好副本启动 3 次，45 图。默认 D3D11，三路音量和会话均为 0，不评听感。
+
+- 从旧档打开[代言期款](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0641/screens/m07.jpg)，[头像](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0641/screens/m08.jpg)和[昵称](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0641/screens/m10.jpg)均可查人。[合同](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0641/screens/m12.jpg)花费 9 点、10 天一期、2,200 美元。[回到原条目](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0641/screens/m15.jpg)保留选中。续查[湖秀科技明细](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0641/screens/m20.jpg)，签约款 50,000 美元，期限 1 月 23 日至 7 月 23 日，余额 350,000。手动档、续玩和偏好退出前后字节相同。
+- [球探名单](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0641/screens/r08.jpg)不再透底。派查 Faint 后占用 1/3，重启见[剩余 7 天](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0641/screens/s08.jpg)，确认撤销任务并[返回原人](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0641/screens/s12.jpg)后空出名额，占用 0/3。
+
 ## 06:04 版
 
 [直接启动](../Program/ESCUnity6/Builds/Preview-20270102-0604/Win64/ESportsClub.exe) · [完整 ZIP](../Program/ESCUnity6/Builds/Preview-20270102-0604/ESportsClub-Preview-20270102-0604-Win64.zip) · [普通桌面 100 项校验](unity6-jan02-desktop-0604.sha256) · [同输入与解压 1,055 项校验](unity6-jan02-preview-0604.sha256)

@@ -1,5 +1,11 @@
 # 选手资料、对手和英雄池
 
+## 1 月 2 日　从状态经过队伍切到英雄
+
+UI154，`a5802f52`。对照 UICareerNavigationBar.UpdateHotKey、UICareerNavTeam 与 UICareerTeamMember。队伍列表不再吞掉左右键。上层左右或 A、D 切页，上下循环选人，空格打开，队员详情内左右换人。已查看关系页再回队伍，避免误送到人物详情和食物窗口。
+
+[07:07 复验](unity6-career-roster-menu-keys.sha256)含四组队伍、设置及图鉴，另收一份独立的赛季信件 Editor 夹具校验。6 段、246 次指针、151 图。FreeNoon 从列表进入[简中英雄页](../Program/ESCUnity6/Builds/Session-20261226/Review-02-0707/Standalone/Screens/CareerRosterTeamToHeroes-zh-1280x720.png)和[英文英雄页](../Program/ESCUnity6/Builds/Session-20261226/Review-02-0707/Standalone/Screens/CareerRosterTeamToHeroes-en-1920x1080.png)。本组通过正式按键分发方法切页，普通程序的键盘输入另验。
+
 ## 1 月 1 日　比赛能力、精神与压力说明
 
 3b24c668。原 UICareerTeamMember 在五个雷达属性和精神、压力两项标题挂 UIHintCustom。现在从赛前对手和本队队员打开资料，悬停显示对应说明，换人、离开和退出清除。详情沿用原 UIHint，不吸收点击。
