@@ -509,7 +509,7 @@ namespace ESportsClub.Club
             sign = Button("Confirm Free Agent Signing", contract, "确认签约", Sign, 0.69f, 0.13f, 1, 0.23f);
             slotPicker = Rect("Reserve Slot Picker", root, 0, 0, 1, 1);
             slotControls = slotPicker.gameObject.AddComponent<CanvasGroup>();
-            slotPicker.gameObject.AddComponent<Image>().color = new Color(0.035f, 0.05f, 0.08f, 0.95f);
+            slotPicker.gameObject.AddComponent<Image>().color = new Color(0.035f, 0.05f, 0.08f, 0.92f);
             refreshCaptions = LegacyTitleGameSettings.BindCaptions(root.gameObject);
             Close();
         }
@@ -2032,65 +2032,6 @@ namespace ESportsClub.Club
 
         private void OpenSlots(Member reserve) =>
             ShowSlots(reserve.Draft, reserve, (slot, outgoing) => Promote(reserve, slot, outgoing));
-
-        private void ShowSlots(LegacyStarterRoster.Starter draft, Member reserve, Action<int, Member> selectSlot)
-        {
-            bool planning = reserve == null;
-            CloseSlots();
-            chooseSlot = selectSlot;
-            marketControls.interactable = false;
-            string name = draft.PlayerIdentity.Nickname;
-            string preferred = Role(draft);
-            Label("Reserve Slot Heading", slotPicker, Localize($"为 {name} 选择首发位置 · 主位置 {preferred}",
-                $"Start {name} · Primary role: {preferred}"), 24, 0.21f, 0.78f, 0.79f, 0.88f, TextAnchor.MiddleCenter);
-            Label("Reserve Slot Hint", slotPicker, planning ? PlacementHint() :
-                Localize("点位置直接换人，或先比较双方资料与胜场奖金。",
-                "Select a role to swap now, or compare profiles and win bonuses first."),
-                17, 0.21f, 0.71f, 0.79f, 0.78f, TextAnchor.MiddleCenter).color = Muted;
-            for (int i = 0; i < league.PlayerTeam.Members.Count; i++)
-            {
-                int slot = i;
-                var outgoing = league.PlayerTeam.Members[slot];
-                float top = 0.69f - slot * 0.096f;
-                bool preferredSlot = slot == RoleIndex(draft);
-                void ApplySlot()
-                {
-                    if (chooseSlot != selectSlot || slotComparison != null)
-                        return;
-                    CloseSlots();
-                    selectSlot(slot, outgoing);
-                }
-                var button = Button((planning ? "Plan Free Agent Slot " : "Replace Starter ") + slot, slotPicker,
-                    $"{SlotLabel(slot)}  ·  {outgoing.Draft.PlayerIdentity.Nickname}" +
-                    (preferredSlot ? Localize("  ·  推荐", "  ·  Recommended") : RoleWarning(draft, slot, league.GameType == LegacyOpeningConfig.Game.FPS)),
-                    ApplySlot, planning ? .28f : .20f, top - .08f, planning ? .72f : .66f, top);
-                if (!planning)
-                    LegacyOpeningContractMarketView.LineupButton(font, "Compare Reserve Slot " + slot, slotPicker,
-                        Localize("比较", "Compare"), () =>
-                        {
-                            if (chooseSlot != selectSlot || slotComparison != null)
-                                return;
-                            string caption = ReserveComparison(reserve, outgoing, slot);
-                            slotComparison = LegacyOpeningContractMarketView.OpenComparison(root, slotControls, font,
-                                league, date, reserve, outgoing, caption, league.SalaryOn(reserve, date) > 0,
-                                CloseSlotComparison, ApplySlot);
-                        }, .67f, top - .08f, .80f, top);
-                if (preferredSlot)
-                    button.image.color = Highlight;
-            }
-            if (planning)
-                Button("Plan Free Agent Bench", slotPicker, Localize("加入替补", "Join the bench"), () =>
-                {
-                    if (chooseSlot != selectSlot)
-                        return;
-                    CloseSlots();
-                    selectSlot(-1, null);
-                }, 0.28f, 0.10f, 0.49f, 0.18f);
-            Button("Cancel Reserve Slot", slotPicker, Localize("取消", "Cancel"), CloseSlots,
-                planning ? 0.51f : 0.41f, 0.10f, planning ? 0.72f : 0.59f, 0.18f);
-            slotPicker.SetAsLastSibling();
-            slotPicker.gameObject.SetActive(true);
-        }
 
         private string ReserveComparison(Member incoming, Member outgoing, int slot)
         {

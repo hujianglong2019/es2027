@@ -728,6 +728,26 @@ namespace ESportsClub.Club
             yield return null;
             press("Start Signed Player");
             foreach (var step in Capture("ChooseSlot")) yield return step;
+            var lineup = GameObject.Find("Original Reserve Lineup").transform;
+            require(lineup.Find("Incoming Reserve Card/Name").GetComponent<Text>().text == nickname &&
+                lineup.GetComponentsInChildren<LegacyOpeningMobaTacticsRow>().Length == league.PlayerTeam.Members.Count &&
+                button("Replace Starter 0").IsInteractable() && button("Compare Reserve Slot 2").IsInteractable(),
+                "Use the signed reserve's card and the actual starters in the original lineup rows.");
+            var lineupTags = lineup.GetComponentsInChildren<LegacyOpeningRoleTags>();
+            require(lineupTags.Length == 1 + league.PlayerTeam.Members.Count, "Show the role of each starter and the reserve.");
+            foreach (var tags in lineupTags)
+            {
+                var role = tags.transform.Find("Position1/Text").GetComponent<Text>();
+                var layout = role.cachedTextGenerator;
+                require(layout.lineCount == 1 && layout.characterCountVisible >= role.text.Length,
+                    "The lineup badge must fit its full role on one line: " + role.text);
+            }
+            press("Dismiss Reserve Slot");
+            yield return null;
+            require(league.Reserves.Contains(signed) && league.Balance == cash - fee,
+                "Closing the lineup by its title must keep the bench receipt and the paid amount.");
+            press("Start Signed Player");
+            yield return null;
             press("Compare Reserve Slot 2");
             foreach (var step in Capture("Compare")) yield return step;
             press("Back To Substitutions");
