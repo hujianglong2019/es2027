@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using ESportsClub.Simulation;
 using UnityEngine;
 using UnityEngine.UI;
 using EffectKind = ESportsClub.Simulation.LegacyCareerChessBoard.TalentBuffKind;
@@ -88,9 +89,64 @@ namespace ESportsClub.Club
         private readonly int[] gaugeOrder = new int[11];
         private readonly (float Start, int Count)[] gaugeGroups = new (float, int)[11];
 
+        // EMMobaWarChessProgressItem.OnProgressReset fades the old portrait for 0.5s,
+        // then slides it in from 10px left over 0.2s. Keep the simulation clock independent.
+        private int returningGauge = -1;
+        private float returnElapsed, resetCharge;
+
+        private void ClearGaugeReturn()
+        {
+            if (returningGauge < 0)
+                return;
+            gaugeHits[returningGauge].Opacity = 1;
+            returningGauge = -1;
+        }
+
+        private void BeginGaugeReturn(LegacyCareerChessFrame previous)
+        {
+            if (returningGauge >= 0)
+            {
+                ClearGaugeReturn();
+                // A second cast can hold RenderFrame during its charge. Release the old
+                // portrait's temporary slot before that hold starts.
+                LayoutGauges();
+            }
+            int index = previous.ActiveIndex;
+            if (index < 0 || replay || board.QuickPass || board.IsComplete)
+                return;
+            var actor = frame.Pieces[index];
+            if (!actor.IsAlive || actor.TurnsTaken == previous.ActivePiece.TurnsTaken)
+                return;
+            returningGauge = index;
+            returnElapsed = 0;
+            // FinishTurn has applied wait, skill and kill modifiers. The next clock step can
+            // already increase the action value before the portrait reappears.
+            resetCharge = actor.ActionValue;
+        }
+
+        internal void AdvanceGaugeReturn(float seconds)
+        {
+            if (returningGauge < 0 || ChargingTalent)
+                return;
+            returnElapsed += seconds;
+            if (returnElapsed >= .7f || board.QuickPass || board.IsComplete)
+                ClearGaugeReturn();
+            else if (returnElapsed < .5f)
+            {
+                float remaining = 1 - returnElapsed * 2;
+                gaugeHits[returningGauge].Opacity = remaining * remaining;
+                return;
+            }
+            else
+                gaugeHits[returningGauge].Opacity = (returnElapsed - .5f) * 5;
+            LayoutGauges();
+        }
+
         private void LayoutGauges()
         {
             RectTransform Marker(int i) => i == speedMarkers.Length ? towerMarker : speedMarkers[i];
+            float Anchor(int i) => i != returningGauge ? Marker(i).anchorMin.x :
+                returnElapsed < .5f ? 1 : Mathf.Clamp01((resetCharge + 25f) / 125f);
             int count = 0;
             for (int i = 0; i < gaugeValues.Length; i++)
             {
@@ -101,7 +157,7 @@ namespace ESportsClub.Club
                 while (at > 0)
                 {
                     int previous = gaugeOrder[at - 1];
-                    float delta = marker.anchorMin.x - Marker(previous).anchorMin.x;
+                    float delta = Anchor(i) - Anchor(previous);
                     if (delta > 0 || delta == 0 && previous != frame.ActiveIndex)
                         break;
                     gaugeOrder[at--] = previous;
@@ -116,7 +172,7 @@ namespace ESportsClub.Club
             int groups = 0;
             for (int i = 0; i < count; i++)
             {
-                float start = Marker(gaugeOrder[i]).anchorMin.x * width - gap * i;
+                float start = Anchor(gaugeOrder[i]) * width - gap * i;
                 int size = 1;
                 while (groups > 0 && gaugeGroups[groups - 1].Start > start)
                 {
@@ -127,6 +183,7 @@ namespace ESportsClub.Club
                 gaugeGroups[groups++] = (start, size);
             }
             int placed = 0;
+            float leftLimit = 0;
             for (int i = 0; i < groups; i++)
             {
                 var group = gaugeGroups[i];
@@ -135,17 +192,22 @@ namespace ESportsClub.Club
                 {
                     int index = gaugeOrder[placed];
                     var marker = Marker(index);
-                    float shift = start + gap * placed - marker.anchorMin.x * width;
-                    marker.anchoredPosition = new Vector2(shift, 0);
+                    float x = start + gap * placed;
+                    bool landing = index == returningGauge && returnElapsed >= .5f;
+                    if (landing)
+                        x -= Mathf.Clamp(x - leftLimit, 0, 10) * ((.7f - returnElapsed) * 5);
+                    leftLimit = x + marker.rect.width + 2;
+                    marker.anchoredPosition = new Vector2(x - marker.anchorMin.x * width, 0);
                     // Show the actual charge opposite the lane name if displaced by a point or more.
                     var value = gaugeValues[index];
-                    bool displaced = Mathf.Abs(shift) >= width / 125f;
+                    bool displaced = landing || Mathf.Abs(x - Anchor(index) * width) >= width / 125f;
                     value.gameObject.SetActive(displaced);
                     if (!displaced)
                         continue;
                     bool tower = marker == towerMarker;
                     int side = tower ? 1 - frame.AttackingSide : frame.Pieces[index].Side;
-                    float charge = tower ? board.TowerActionValue : frame.Pieces[index].ActionValue;
+                    float charge = index == returningGauge ? (landing ? resetCharge : 100) :
+                        tower ? board.TowerActionValue : frame.Pieces[index].ActionValue;
                     value.rectTransform.anchoredPosition = new Vector2(0, side == 0 ? -46 : 46);
                     value.text = Mathf.FloorToInt(Mathf.Min(charge, 100)) + "%";
                 }

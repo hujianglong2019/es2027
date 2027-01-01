@@ -572,6 +572,7 @@ namespace ESportsClub.Club
             this.onChanged = onChanged;
             teamNames = new[] { blueName, redName };
             bool changedBoard = board != current;
+            ClearGaugeReturn();
             board = current;
             frame = initial;
             ClearCards();
@@ -615,6 +616,7 @@ namespace ESportsClub.Club
 
         internal void Hide()
         {
+            ClearGaugeReturn();
             CloseRoster();
             tutorial.gameObject.SetActive(false);
             openingBanner.gameObject.SetActive(false);
@@ -663,6 +665,7 @@ namespace ESportsClub.Club
 
         private void Tick(float seconds)
         {
+            AdvanceGaugeReturn(seconds);
             bool relayout = false;
             foreach (var gauge in gaugeHits)
                 relayout |= gauge.Tick(seconds);
@@ -902,7 +905,9 @@ namespace ESportsClub.Club
         {
             if (Teaching || roster.Open || ChargingTalent || stage.FiringTower || !change())
                 return false;
+            var previous = frame;
             frame = board.Capture();
+            BeginGaugeReturn(previous);
             selection = DefaultSelection();
             RenderFrame();
             onChanged?.Invoke();
@@ -949,6 +954,7 @@ namespace ESportsClub.Club
             private readonly Image overlay;
             private float elapsed;
             internal bool Dying { get; private set; }
+            internal float Opacity { set => badge.alpha = value; }
 
             internal GaugeHit(RectTransform marker)
             {
@@ -1014,6 +1020,8 @@ namespace ESportsClub.Club
                 var piece = frame.Pieces[i];
                 if (piece.Side == hit.TargetSide && piece.Participant.Position == hit.TargetSlot)
                 {
+                    if (i == returningGauge)
+                        ClearGaugeReturn();
                     gaugeHits[i].Play(!piece.IsAlive);
                     break;
                 }
@@ -1272,6 +1280,8 @@ namespace ESportsClub.Club
         {
             if (WaitingForImpact(animate))
                 return;
+            if (returningGauge >= 0 && (board.IsComplete || frame.ActiveIndex == returningGauge))
+                ClearGaugeReturn();
             if (board.IsComplete)
                 stage.ResetView();
             stage.RenderPieces(frame, piece => piece.IsAlive);

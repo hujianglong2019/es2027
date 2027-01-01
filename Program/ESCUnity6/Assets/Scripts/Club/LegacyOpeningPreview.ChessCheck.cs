@@ -783,6 +783,38 @@ namespace ESportsClub.Club
                 "Switching commands must clear both circles without casting.");
             view.Hide();
 
+            // 49001 retains 20 action. Sample both legs of the original reset between updates
+            // so a slow screenshot cannot advance the board before the landing is measured.
+            board = new LegacyCareerChessBoard(new Random(1742), Gank(true, ability: 49001));
+            Show(board);
+            foreach (var step in AwaitActorCard()) yield return step;
+            int shooter = board.Capture().ActiveIndex;
+            var returning = (RectTransform)GaugeHit(shooter).transform.parent;
+            var portraitFade = returning.GetComponent<CanvasGroup>();
+            float trackWidth = ((RectTransform)returning.parent).rect.width;
+            float BadgeX() => returning.anchorMin.x * trackWidth + returning.anchoredPosition.x;
+            press("Player Career Chess Talent");
+            Tap(board.GetLegalTalentTargets().First());
+            require(view.ChargingTalent && portraitFade.alpha == 1, "Do not reset a portrait during the cast.");
+            while (view.ChargingTalent) yield return null;
+            float retained = board.Capture().Pieces[shooter].ActionValue;
+            view.AdvanceGaugeReturn(.25f);
+            require(retained == 20 && Mathf.Approximately(portraitFade.alpha, .25f) && BadgeX() > trackWidth * .75f,
+                "Fade the acting portrait at the end of the track before moving it.");
+            view.AdvanceGaugeReturn(.35f);
+            float slideX = BadgeX();
+            var retainedLabel = returning.Find("Career Chess Gauge Value").GetComponent<Text>();
+            require(Mathf.Approximately(portraitFade.alpha, .5f) && retainedLabel.isActiveAndEnabled &&
+                retainedLabel.text == "20%" && Mathf.Approximately(returning.anchorMin.x, (retained + 25) / 125),
+                "Land on the actual talent reset instead of zero or the next charge step.");
+            view.AdvanceGaugeReturn(.06f);
+            require(BadgeX() > slideX && BadgeX() - slideX <= 3.01f &&
+                board.Capture().Pieces[shooter].ActionValue == retained, "Slide the badge without advancing the board.");
+            foreach (var item in WaitForScreen(snapshot("ChessGaugeReset"))) yield return item;
+            view.AdvanceGaugeReturn(.05f);
+            require(portraitFade.alpha == 1 && Mathf.Approximately(returning.anchorMin.x,
+                Mathf.Clamp01((board.Capture().Pieces[shooter].ActionValue + 25) / 125)), "Restore the live charge after landing.");
+
             // The first legal area target in this formation has a second victim on the next tile.
             board = new LegacyCareerChessBoard(new Random(1742), Gank(true, ability: 40001));
             Show(board);
@@ -813,7 +845,8 @@ namespace ESportsClub.Club
             board = new LegacyCareerChessBoard(new Random(1742), new LegacyCareerChessEventInput(
                 LegacyCareerChessEventKind.Gank, 0, 0, new[] { singer, ally }, new[] { opponent }));
             Show(board);
-            require(overlays.All(o => !o.gameObject.activeSelf), "A different board inherited impact flashes.");
+            require(overlays.All(o => !o.gameObject.activeSelf && o.transform.parent.GetComponent<CanvasGroup>().alpha == 1),
+                "A different board inherited an impact flash or a fading turn portrait.");
             foreach (var step in AwaitActorCard()) yield return step;
             var beforeSong = board.Capture();
             self = beforeSong.ActivePiece.Location;
