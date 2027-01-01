@@ -1223,7 +1223,8 @@ namespace ESportsClub.Club
                     "DormNap" or "DormPC" or "DormForum" or "Restaurant" or "BookVisit" or "SocialFeed" or "FoodUse" or "FoodReturn" or "FoodPressure" or "PlanStore" or "PlanTrain" or "PlanFans" or "PlanAprilFans" or "PlanJuneStore" or
                     "QuizStart" or "QuizResume" or "CityVote" or "BarVisit" or "BallotEligible" or "BallotLoss" or
                     "BallotRegistered" or "BallotClosed" or "BallotNoon" or "AprilWin" or "AprilLoss" or
-                    "AprilVote" or "BarExact" or "BarBroke" or "WorldEntry" or "SponsorSign" or "FpsCupDecider" or "RoomReserve" or "ClubHistory" or "MobaChampion" or "FpsChampion" or "MobaTrainingMail" or "FpsTrainingMail" or "MobaStaffUnlock" or "FpsStaffUnlock" or "MobaFacilityMail" or "FpsFacilityMail" or "CupClaims" or "MobaScoutMail" or "FpsScoutMail" or "MobaFreeScout" or "FpsFreeScout" or "MobaCompare" or "FpsCompare" or "PlayerMarket" or "FpsMarket" or "MobaRelationFull" or "FpsRelationFull" or "MobaScoutMove" or "FpsScoutMove" or "MobaScoutHistory" or "FpsScoutHistory" or "MobaClosed" or "FpsClosed" or "PlayerTerms" or "FpsTerms" or "PlayerRenew" or "FpsRenew" or "MobaRelationRenew" or "FpsRelationRenew" or "FullEncounter" or "MobaWorldTitle" or "FpsWorldTitle" or "MobaWorldKeep" or "FpsWorldKeep" or
+                    "AprilVote" or "BarExact" or "BarBroke" or "WorldEntry" or "SponsorSign" or "FpsCupDecider" or "RoomReserve" or "ClubHistory" or "MobaChampion" or "FpsChampion" or "MobaTrainingMail" or "FpsTrainingMail" or "MobaStaffUnlock" or "FpsStaffUnlock" or "MobaFacilityMail" or "FpsFacilityMail" or "CupClaims" or "MobaScoutMail" or "FpsScoutMail" or "MobaFreeScout" or "FpsFreeScout" or "MobaCompare" or "FpsCompare" or "PlayerMarket" or "FpsMarket" or "MobaRelationFull" or "FpsRelationFull" or "MobaScoutMove" or "FpsScoutMove" or "MobaScoutHistory" or "FpsScoutHistory" or "MobaClosed" or "FpsClosed" or "PlayerTerms" or "FpsTerms" or "PlayerRenew" or "FpsRenew" or "MobaRelationRenew" or "FpsRelationRenew" or "FullEncounter" or "MobaYouth" or "FpsYouth" or
+                    "MobaWorldTitle" or "FpsWorldTitle" or "MobaWorldKeep" or "FpsWorldKeep" or
                     "LessonStart" or "LessonResume" or "ChessFX" or "ChessFXLow" or
                     "Noon2" or "Noon4" or "Noon5" or "Noon6" or "Noon7" or "Noon10" or "Noon11" or "Noon12" or "Noon14" or "Noon15" or "Noon16" or
                     "Night1" or "Night2" or "Night7" or "Night14" or "Night15" or "Night16" or
@@ -1493,6 +1494,7 @@ namespace ESportsClub.Club
                 : phase is "ChapterLocked" or "ChapterGrant" or "ChapterKeep" or "ChapterSlots" or "ChapterAccept" or "ChapterRefuse"
                 ? InspectChapter(phase, Press, ButtonFor, Snapshot, Require)
                 : phase == "FullEncounter" ? InspectFullEncounter(Press, ButtonFor, Snapshot, Require)
+                : phase is "MobaYouth" or "FpsYouth" ? InspectYouthCup(phase, Press, ButtonFor, Snapshot, Require)
                 : phase is "MobaWorldTitle" or "FpsWorldTitle" or "MobaWorldKeep" or "FpsWorldKeep"
                     ? InspectWorldChampion(phase, Press, ButtonFor, Snapshot, Require)
                 : phase is "LessonStart" or "LessonResume" ? InspectResearchLesson(phase == "LessonResume", Press, ButtonFor, Snapshot, Require)

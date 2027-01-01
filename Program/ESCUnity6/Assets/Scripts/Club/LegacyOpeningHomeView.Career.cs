@@ -40,7 +40,7 @@ namespace ESportsClub.Club
         internal Action leaveBankruptCareer;
         internal Action<Action> SavePreparationAs { get; set; }
 
-        internal bool CanLeaveCareer => advancing == null && !IsMobaMatchRunning && fpsSpectator == null && fpsResult == null && fpsMapDraft == null && fpsKnife == null && !DraftOpen;
+        internal bool CanLeaveCareer => advancing == null && cupIntro == null && !IsMobaMatchRunning && fpsSpectator == null && fpsResult == null && fpsMapDraft == null && fpsKnife == null && !DraftOpen;
 
         internal void AddCareerMenuButton(Action leave)
         {

@@ -18,6 +18,7 @@ NEGOTIATION = {
 }
 
 PANELS = {
+    "UILoadMoive": "cup_intro",
     "UIFinal": "world_final",
     "UISaveLoadProgress": "save_progress",
     "UICommunicationNew": "communication",
@@ -51,6 +52,7 @@ PANELS = {
 }
 # Unity 5 stored uGUI as file ids in UnityEngine.UI.dll. Unity 6 references each script.
 SCRIPTS = {
+    -98529514: "1344c3c82d62a2a41a3576d8abb8e3ea",  # RawImage
     -113659843: "67db9e8f0e2ae9c40bc1e2b64352a6b4",  # Slider
     -900027084: "e19747de3f5aca642ab2be37e372fb86",  # Text outline
     -765806418: "fe87c0e1cc204ed48ad3b37840f39efc",  # Image

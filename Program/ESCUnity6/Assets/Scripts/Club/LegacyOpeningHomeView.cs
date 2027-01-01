@@ -175,6 +175,7 @@ namespace ESportsClub.Club
                 CancelPanelTutorial(sequence);
             StopCalendar();
             CloseWorldFinal();
+            CloseCupIntro();
             CloseFpsMapDraft();
             CloseFpsKnifeRound();
             CloseFpsPregame();
@@ -356,6 +357,7 @@ namespace ESportsClub.Club
                 throw new InvalidOperationException("Confirm the lineup before displaying the original club home.");
             StopCalendar();
             CloseWorldFinal();
+            CloseCupIntro();
             CloseMobaReplay();
             CloseMobaResult();
             CloseBusiness();
@@ -510,7 +512,7 @@ namespace ESportsClub.Club
         }
 
         public bool TryShowMatchDay(DateTime day, Predicate<LegacyOpeningLeague.PlayerFixture> isFinished) =>
-            TryShowMatchDay(day, isFinished, OpenDraft);
+            TryShowMatchDay(day, isFinished, OpenPreparedDraft);
 
         public bool TryShowMatchDay(DateTime day, Predicate<LegacyOpeningLeague.PlayerFixture> isFinished,
             Action<LegacyOpeningMobaDraft> openDraft)

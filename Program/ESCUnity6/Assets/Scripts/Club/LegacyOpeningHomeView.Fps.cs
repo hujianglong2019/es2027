@@ -57,7 +57,7 @@ namespace ESportsClub.Club
             if (fixture == null)
                 return false;
             league.AdvanceAiMatchesThrough(day);
-            ShowFpsPregame(fixture, () => OpenFpsMapDraft(fixture));
+            ShowFpsPregame(fixture, () => OpenPreparedVeto(fixture));
             return true;
         }
 
