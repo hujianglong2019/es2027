@@ -341,7 +341,7 @@ namespace ESportsClub.Editor
             }
         }
 
-        private static void Reach(object career, DateTime day, string destination, string path) =>
+        internal static void Reach(object career, DateTime day, string destination, string path) =>
             ReachWithVisits(career, day, destination, path, null);
 
         private static void ReachWithVisits(object career, DateTime day, string destination, string path, Func<bool> visit)

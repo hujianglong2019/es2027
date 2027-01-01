@@ -139,6 +139,58 @@ namespace ESportsClub.Editor
             throw new InvalidOperationException("Did not reach " + target);
         }
 
+        // Calendar variants of a freshly loaded April 28 QA slot. The original copy and its import stay untouched.
+        private static void ExerciseImportedApril(object source, string profile)
+        {
+            const BindingFlags instance = BindingFlags.Instance | BindingFlags.NonPublic;
+            var checkpoint = ReadRegionalCup(source, "current");
+            var initial = ReadRegionalCup(checkpoint, "imported");
+            var calendar = ReadRegionalCup(checkpoint, "calendar");
+            var valid = source.GetType().GetMethod("CanResume", BindingFlags.Static | BindingFlags.NonPublic);
+            bool Valid(object data) => (bool)valid.Invoke(null, new[] { data });
+            float Experience(object career) => (float)InvokeRegionalCup(career, "AccumulatedExperience", 0);
+            float baseline = Experience(source);
+            int funds = (int)ReadRegionalCup(source, "Money");
+            void SetDay(int day)
+            {
+                initial.GetType().GetField("day").SetValue(initial, day);
+                calendar.GetType().GetField("dayOffset").SetValue(calendar, day);
+                checkpoint.GetType().GetField("calendar").SetValue(checkpoint, calendar);
+            }
+            foreach (int day in new[] { 7, 8, 17, 19 })
+            {
+                SetDay(day);
+                Require(Valid(checkpoint) == (day is 8 or 17), "Only free periods after payday may resume here.");
+            }
+
+            // April 26 noon. Choose the player's bonus tomorrow and keep the two earlier awards in the baseline.
+            SetDay(16);
+            initial.GetType().GetField("startAtNoon").SetValue(initial, true);
+            checkpoint.GetType().GetField("node").SetValue(checkpoint, "calendar:noon:free");
+            string path = Path.Combine(profile, $"april-training-{Guid.NewGuid():N}.json");
+            var store = Activator.CreateInstance(ReadRegionalCup(source, "store").GetType(), instance, null,
+                new object[] { profile, Path.GetFileName(path) }, null);
+            InvokeRegionalCup(store, "Write", checkpoint);
+            object Resume() => Activator.CreateInstance(source.GetType(), instance, null,
+                new[] { store, InvokeRegionalCup(store, "Load") }, null);
+            var resumed = Resume();
+            var day26 = (DateTime)ReadRegionalCup(resumed, "Date");
+            Require(day26.Day == 26 && Mathf.Approximately(Experience(resumed), baseline) &&
+                (int)ReadRegionalCup(resumed, "Money") == funds,
+                "Noon import must keep salary and prior training exactly once.");
+            LegacyPlayerCareerAprilValidation.Reach(resumed, day26.AddDays(1), "CalendarNoonFree", path);
+            var after = ReadRegionalCup(Resume(), "current");
+            var awards = (int[])ReadRegionalCup(ReadRegionalCup(after, "april"), "trainingAwards");
+            Require(awards.SequenceEqual(new[] { 0, 0, 1 }) && Mathf.Approximately(Experience(resumed), baseline + 7.2f) &&
+                !(bool)InvokeRegionalCup(resumed, "SettleTraining"), "Only the April 27 special training can settle.");
+            awards[0] = 1;
+            Require(!Valid(after), "An award already included in the original experience cannot be replayed.");
+            awards[0] = awards[2] = 0;
+            Require(!Valid(after), "A completed special training must keep its award after import.");
+            LegacyPlayerCareerAprilValidation.Reach(resumed, day26.AddDays(2), "CalendarNoonFree", path);
+            Require(Mathf.Approximately(Experience(Resume()), baseline + 11.2f), "April 28 must add only regular training.");
+        }
+
         private static void ExerciseBallot(Func<object> resume, string file, bool eligible)
         {
             bool Try(string name, params object[] args) => (bool)InvokeRegionalCup(resume(), name, args);
@@ -388,6 +440,9 @@ namespace ESportsClub.Editor
                             (int)InvokeRegionalCup(resumed, "SettledMemberLevel", 0) == (int)ReadRegionalCup(preview, "Level"),
                             "The original money, stamina, ladder, unspent points and level must match the new slot.");
                         ValidateImportedTeammates(resumed);
+                        if (date.Month == 4 && date.Day == 28 && (int)ReadRegionalCup(preview, "ScheduleIndex") == 2 &&
+                            (uint)ReadRegionalCup(preview, "SceneId") == 2)
+                            ExerciseImportedApril(Resume(entry), profile);
                         bool noon = noonPlaces.Contains(original);
                         if (places.Contains(original) || noon)
                         {

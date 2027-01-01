@@ -267,8 +267,8 @@ namespace ESportsClub.Club
             return ValidTeamInstructions(orders, save.teamLanes);
         }
 
-        // Replay neither the morning award nor the special evening unlock on a free-time import.
-        private static bool CanImportFreeTime(int day, bool noon) => day >= AprilPrelimDay - 1 &&
+        // From the first payday's free period onward the initial salary and morning training are in the snapshot.
+        private static bool CanImportFreeTime(int day, bool noon) => day >= SalaryDayOffset &&
             day < FinalDay && !IsOfficialDay(day) && (!noon || day != MayInterviewDay && day != JuneLadderDay);
 
         private static bool ValidImportedSkills(Checkpoint save, ImportedMember member)

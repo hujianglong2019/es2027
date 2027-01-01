@@ -769,29 +769,29 @@ namespace ESportsClub.Club
                     (april.trainingAwards?.Length ?? 0) == 0 &&
                     april.streamRoute == 0 && april.streamLadderBaseline == 0 && april.streamSettledRounds == 0 &&
                     !april.streamTrainingPaid && (april.streamChoices?.Length ?? 0) == 0 && april.dinnerCompanion == 0;
-            if (april.trainingAwards is { Length: > 0 } awards)
-            {
-                if (ImportDay(save) > 0 || awards.Length != SpecialTrainingDays.Length)
-                    return false;
-                for (int i = 0; i < awards.Length; i++)
-                {
-                    int allowedDay = SpecialTrainingDays[i];
-                    if (awards[i] == 0)
-                    {
-                        if (date > allowedDay || date == allowedDay && save.calendar.training.charged)
-                            return false;
-                        continue;
-                    }
-                    string exercise = AprilDay(allowedDay).exercise;
-                    string prefix = exercise[..exercise.LastIndexOf(':')];
-                    if (date < allowedDay || !AprilScheduleSource.Value.story.Any(node =>
-                        node.id.StartsWith(prefix, StringComparison.Ordinal) && node.action == "AprilTrainingBonus" && node.award == awards[i]))
-                        return false;
-                }
-            }
-            else if (ImportDay(save) == 0 && (date > SpecialTrainingDays[0] ||
-                date == SpecialTrainingDays[0] && save.calendar.training.charged))
+            // A free-time import already includes every morning up to and including its starting day.
+            int imported = ImportDay(save);
+            var awards = april.trainingAwards ?? Array.Empty<int>();
+            if (awards.Length > 0 && (imported >= SpecialTrainingDays[^1] || awards.Length != SpecialTrainingDays.Length))
                 return false;
+            for (int i = 0; i < SpecialTrainingDays.Length; i++)
+            {
+                int day = SpecialTrainingDays[i];
+                int award = awards.Length == 0 ? 0 : awards[i];
+                if (award == 0)
+                {
+                    if (day > imported && (date > day || date == day && save.calendar.training.charged))
+                        return false;
+                    continue;
+                }
+                if (day <= imported || day > date)
+                    return false;
+                string exercise = AprilDay(day).exercise;
+                string prefix = exercise[..exercise.LastIndexOf(':')];
+                if (!AprilScheduleSource.Value.story.Any(node =>
+                    node.id.StartsWith(prefix, StringComparison.Ordinal) && node.action == "AprilTrainingBonus" && node.award == award))
+                    return false;
+            }
 
             if (april.dinnerCompanion != 0 && (date < AprilPrelimDay || april.dinnerCompanion is not (17 or 18 or 21) ||
                 april.preliminary.seed == 0 || !april.preliminary.result.Won))
