@@ -72,6 +72,8 @@ namespace ESportsClub.Club
                 yield return null;
                 foreach (var step in WaitForScreen(snapshot("TransferHistory" + stage))) yield return step;
             }
+            bool Visible(Text label) => label.isActiveAndEnabled && label.text.Length > 0 &&
+                label.cachedTextGenerator.characterCountVisible >= label.text.Length;
             IEnumerable Visit(Transform row, int teamId, string stage)
             {
                 var team = league.GetMatchTeam(teamId);
@@ -81,7 +83,11 @@ namespace ESportsClub.Club
                 foreach (var step in Capture(stage)) yield return step;
                 var offset = list.content.anchoredPosition;
                 int season = picker.value;
-                require(link.text == team.Name && link.cachedTextGenerator.characterCountVisible >= link.text.Length,
+                var heading = home.GetComponentsInChildren<Text>().Single(t => t.name == "Transfer History Heading");
+                require(heading.text == LegacyTitleGameSettings.Localize("转会历史", "Transfer history") && Visible(heading) &&
+                    Visible(row.Find("date").GetComponent<Text>()) && Visible(row.Find("cost").GetComponent<Text>()),
+                    "Display the original history tab, complete date and transfer fee.");
+                require(link.text == team.Name && Visible(link),
                     "Show the full name of the recorded counterparty.");
                 ClickStandalone(link.GetComponent<Button>());
                 foreach (var step in Capture(stage + "Club")) yield return step;
@@ -119,7 +125,41 @@ namespace ESportsClub.Club
             ClickStandalone(picker.GetComponentsInChildren<Toggle>().Where(t => t.name.StartsWith("Item ")).ElementAt(1));
             yield return new WaitForSecondsRealtime(.25f);
             require(picker.value == 1 && Rows("Incoming").Length == 0, "Replace the spring records with the summer sales.");
-            foreach (var step in Visit(Rows("Outgoing").First(), sale.buyerId, "Outgoing")) yield return step;
+            var sold = Rows("Outgoing").First();
+            foreach (var step in Visit(sold, sale.buyerId, "Outgoing")) yield return step;
+            var active = league.FindScoutingRival(sale.memberId, date);
+            require(active != null && active.TeamId == sale.buyerId, "Reload the sold player on the summer buyer's roster.");
+            var list = sold.GetComponentInParent<ScrollRect>();
+            var offset = list.content.anchoredPosition;
+            ClickStandalone(sold.Find("player").GetComponent<Button>());
+            foreach (var step in Capture("SoldProfile")) yield return step;
+            var side = home.GetComponentsInChildren<RectTransform>().Single(t => t.name == "Transfer History Rival");
+            var sheet = side.Find("Free Agent Information/Scroll View").GetComponent<ScrollRect>().content;
+            var contract = sheet.Find("contract/contract");
+            require(side.Find("Title/Listed Name").GetComponent<Text>().text == active.Draft.PlayerIdentity.Nickname &&
+                contract.Find("clubicon/Name").GetComponent<Text>().text == league.GetMatchTeam(active.TeamId).Name &&
+                !contract.Find("btnNegotiateTransfer").gameObject.activeSelf && picker.isActiveAndEnabled,
+                "A sold player opens a read-only profile for their current club alongside the summer history.");
+            ClickStandalone(sheet.Find("buttonType/Contract Profile Ability").GetComponent<Button>());
+            foreach (var step in Capture("SoldAbility")) yield return step;
+            require(sheet.Find("abilitiesandstates").gameObject.activeInHierarchy && !contract.gameObject.activeInHierarchy,
+                "Switch the sold player's profile to abilities.");
+            press("Close Transfer History Player");
+            yield return null;
+            require(picker.value == 1 && Vector2.Distance(offset, list.content.anchoredPosition) < 1f &&
+                !side && league.Balance == balance && home.CurrentDate == date,
+                "Closing the sold player's profile must preserve history, date and funds.");
+            press("History To Open Listed Transfers");
+            yield return null;
+            require(!picker.isActiveAndEnabled && button("Open Listed Transfer History")?.IsInteractable() == true,
+                "Open the listed market directly from the original history tabs.");
+            press("Open Listed Transfer History");
+            yield return null;
+            press("History To Free Market Tab");
+            yield return null;
+            require(button("Open Transfer History")?.IsInteractable() == true, "Switch back to free agents from listed history.");
+            press("Open Transfer History");
+            yield return null;
             press("Close Transfer History");
             yield return null;
             require(button("Open Transfer History")?.IsInteractable() == true, "Return to the transfer centre.");

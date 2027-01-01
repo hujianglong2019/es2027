@@ -13,7 +13,13 @@ namespace ESportsClub.Club
     {
         private static readonly Vector2 DesignSize = new(1095, 875);
 
-        private readonly RectTransform overlay, panel;
+        private readonly RectTransform overlay, panel, tabs;
+        private readonly Font font;
+        private readonly Transform market;
+        private readonly List<(Button Tab, Button Source)> destinations = new();
+        private readonly Button history;
+        private bool restoreMarket;
+        private RectTransform rival;
         private readonly Dropdown dropdown;
         private readonly Column incoming, outgoing;
         private readonly Text clubStatus;
@@ -26,16 +32,45 @@ namespace ESportsClub.Club
 
         internal LegacyOpeningTransferHistoryView(Transform parent, Font font)
         {
+            this.font = font;
+            market = parent.Find("Market Panel") ?? parent.Find("Contract Market Panel");
             overlay = CreateRect("Opening Transfer History", parent);
             overlay.anchorMin = Vector2.zero;
             overlay.anchorMax = Vector2.one;
             overlay.offsetMin = overlay.offsetMax = Vector2.zero;
-            overlay.gameObject.AddComponent<Image>().color = new Color(0.022f, 0.035f, 0.05f, 0.91f);
+            overlay.gameObject.AddComponent<Image>().color = Color.clear;
 
             panel = CreateRect("Transfer History Panel", overlay);
             panel.anchorMin = panel.anchorMax = new Vector2(0.5f, 0.5f);
             panel.sizeDelta = DesignSize;
-            panel.gameObject.AddComponent<Image>().color = new Color(0.10f, 0.15f, 0.23f);
+            // UITransfer puts History on the fourth tab of the same UICenter as the market.
+            tabs = (RectTransform)LegacyOpeningSocialPanel.Shell(panel, font, "转会中心", "History Market Title",
+                "Close Transfer History", Close);
+            var source = market.Find("TabsBg");
+            void Link(int index, string name, string listedName)
+            {
+                var target = (source.Find(name) ?? source.Find(listedName)).GetComponent<Button>();
+                var tab = tabs.Find($"1 ({index})").GetComponent<Button>();
+                LegacyOpeningCareerMenu.PrepareTab(tab);
+                tab.name = "History To " + name;
+                tab.onClick.AddListener(() =>
+                {
+                    if (!IsOpen || !tab.IsInteractable() || !target.gameObject.activeSelf) return;
+                    Close();
+                    if (target.isActiveAndEnabled && target.IsInteractable())
+                        target.onClick.Invoke();
+                });
+                destinations.Add((tab, target));
+            }
+            Link(0, "Free Market Tab", "Listed To Free Market");
+            Link(1, "Market Analyst Tasks", "Listed To Tasks");
+            Link(2, "Open Listed Transfers", "Listed Players Tab");
+            Link(4, "Open Unlisted Transfers", "Unlisted Players Tab");
+            history = LegacyOpeningCareerMenu.Bind(tabs, "1 (3)", "Selected Transfer History", null);
+            history.gameObject.SetActive(true);
+            var heading = history.GetComponentInChildren<Text>(true);
+            heading.name = "Transfer History Heading";
+            heading.text = "转会历史";
             var body = LegacyOpeningCareerMenu.Instantiate("UI/Club/transfer_history", panel, "History", font).transform;
             dropdown = body.Find("Season").GetComponent<Dropdown>();
             dropdown.name = "Transfer History Season";
@@ -52,22 +87,13 @@ namespace ESportsClub.Club
             incoming = new Column(incomingRoot, "emptyIn", body.Find("value").GetComponent<Text>());
             outgoing = new Column(outgoingRoot, "emptyOut", body.Find("value (1)").GetComponent<Text>());
 
-            HeaderLabel("Transfer History Heading", panel, font, "转会历史", new Vector2(151, -30), new Vector2(235, 40), 27);
-            clubStatus = HeaderLabel("Transfer Club Status", panel, font, "", new Vector2(577, -30), new Vector2(572, 40), 17);
-            var close = CreateRect("Close Transfer History", panel);
-            Place(close, new Vector2(997, -30), new Vector2(140, 36));
-            close.gameObject.AddComponent<Image>().color = new Color(0.20f, 0.31f, 0.44f);
-            var button = close.gameObject.AddComponent<Button>();
-            button.targetGraphic = close.GetComponent<Image>();
-            button.onClick.AddListener(Close);
-            var label = HeaderLabel("Label", close, font, "返回转会中心", Vector2.zero, close.sizeDelta, 17);
-            label.rectTransform.anchorMin = label.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
+            clubStatus = HeaderLabel("Transfer Club Status", panel, font, "", new Vector2(690, -87), new Vector2(700, 40), 17);
             // Capture prefab captions before adding any player names or other save data.
             foreach (var caption in panel.GetComponentsInChildren<Text>(true))
             {
                 string english = caption.text switch
                 {
-                    "转会历史" => "Transfer history", "返回转会中心" => "Back to market",
+                    "转会历史" => "Transfer history", "转会中心" => "Transfers",
                     "转入历史" => "Incoming", "转出历史" => "Outgoing",
                     "日期" => "Date", "选手" => "Player", "来自" => "From", "到" => "To",
                     "转会费" => "Fee", "自由选手" => "Free agent", "无历史记录" => "No transfers",
@@ -100,12 +126,18 @@ namespace ESportsClub.Club
             dropdown.interactable = seasons.Count != 0;
             dropdown.SetValueWithoutNotify(0);
             dropdown.RefreshShownValue();
+            foreach (var (tab, source) in destinations)
+            {
+                tab.gameObject.SetActive(source.gameObject.activeSelf);
+                tab.interactable = source.IsInteractable();
+                tab.GetComponentInChildren<Text>(true).text = source.GetComponentInChildren<Text>(true).text;
+            }
+            restoreMarket |= market.gameObject.activeSelf;
+            market.gameObject.SetActive(false);
             overlay.SetAsLastSibling();
             overlay.gameObject.SetActive(true);
             Canvas.ForceUpdateCanvases();
-            Vector2 available = overlay.rect.size - new Vector2(32, 32);
-            float scale = Mathf.Clamp(Mathf.Min(available.x / DesignSize.x, available.y / DesignSize.y), 0.1f, 1f);
-            panel.localScale = new Vector3(scale, scale, 1);
+            LegacyOpeningFreeMarketView.HighlightMarketTab(tabs, history);
             ChangeSeason(0);
         }
 
@@ -115,14 +147,19 @@ namespace ESportsClub.Club
         {
             closeClub?.Invoke();
             dropdown.Hide();
+            CloseRival();
             if (profile != null)
                 CloseProfile();
             overlay.gameObject.SetActive(false);
+            if (restoreMarket)
+                market.gameObject.SetActive(true);
+            restoreMarket = false;
         }
 
         private void ChangeSeason(int selection)
         {
             closeClub?.Invoke();
+            CloseRival();
             clubStatus.text = "";
             var snapshot = selection >= 0 && selection < seasons.Count
                 ? league.GetTransferHistory(seasons[selection])
@@ -135,6 +172,7 @@ namespace ESportsClub.Club
         {
             if (closeClub != null || !source.isActiveAndEnabled || !source.IsInteractable()) return;
             LegacyTitleSettingsView.PlayClick();
+            CloseRival();
             // UITransferHistoryItem links the counterparty, never the player's later club or a name match.
             closeClub = LegacyOpeningCupView.OpenClubLink(source, panel, "Transfer History Club", league, viewDate,
                 teamId, null, () => closeClub = null);
@@ -144,6 +182,25 @@ namespace ESportsClub.Club
 
         private void OpenProfile(Member historical)
         {
+            CloseRival();
+            clubStatus.text = "";
+            var current = league.AllPlayerMembers.FirstOrDefault(member => member.Id == historical.Id);
+            if (current == null)
+            {
+                // UITransferHistoryItem resolves a player ID again on click. A later transfer
+                // can put the player at a different club from the one recorded in the row.
+                if (league.FindScoutingRival(historical.Id, viewDate) is { } active)
+                {
+                    OpenRival(active);
+                    return;
+                }
+                if (historical.TeamId != league.PlayerTeam.Id && historical.TeamId != 0)
+                {
+                    clubStatus.text = LegacyTitleGameSettings.Localize("该选手暂无现役战队资料。",
+                        "No active team record for this player.");
+                    return;
+                }
+            }
             if (profile == null)
             {
                 var prefab = Resources.Load<LegacyTeamInitView>("UI/Club/team_init");
@@ -152,12 +209,11 @@ namespace ESportsClub.Club
                 profile.Back += CloseProfile;
             }
 
-            var current = league.AllPlayerMembers.FirstOrDefault(member => member.Id == historical.Id) ?? historical;
             string division = league.LeagueOptions.Single(option => option.Id == league.GetEnrolledLeagueId(viewDate)).Abbreviation;
             profile.transform.SetAsLastSibling();
             profile.GetComponentInChildren<LegacyOpeningPlayerDetail>(true).BindListing(null);
             profile.ShowConfirmedRoster(league, division, viewDate);
-            profile.ShowMailMemberDetail(current);
+            profile.ShowMailMemberDetail(current ?? historical);
             panel.gameObject.SetActive(false);
         }
 
@@ -165,6 +221,48 @@ namespace ESportsClub.Club
         {
             profile.gameObject.SetActive(false);
             panel.gameObject.SetActive(true);
+        }
+
+        private void OpenRival(Member member)
+        {
+            var team = league.GetMatchTeam(member.TeamId);
+            var report = league.Scouting.GetSpectatorReport(member.Id, viewDate);
+            rival = (RectTransform)LegacyOpeningContractMarketView.RivalProfile(overlay, font, league, viewDate,
+                team, member, report, null, league.GetTransferSellerConfig(team.Id).LeagueDisplayName, false,
+                null, out var contract);
+            rival.name = "Transfer History Rival";
+            LegacyOpeningCareerMenu.Bind(rival, "Btn_Close", "Close Transfer History Player", CloseRival);
+            contract.Find("btnNegotiateTransfer").gameObject.SetActive(false);
+            var scout = contract.parent.parent.Find("investigate/Investigate");
+            scout.Find("Scout Listed Profile").gameObject.SetActive(false);
+            scout.Find("InvestigateText").gameObject.SetActive(false);
+            Layout();
+        }
+
+        private void CloseRival()
+        {
+            if (rival != null)
+            {
+                rival.gameObject.SetActive(false);
+                if (Application.isPlaying) Object.Destroy(rival.gameObject);
+                else Object.DestroyImmediate(rival.gameObject);
+                rival = null;
+            }
+            Layout();
+        }
+
+        private void Layout()
+        {
+            const float gap = 8;
+            float extra = rival == null ? 0 : rival.rect.width + gap;
+            float height = rival == null ? DesignSize.y : Mathf.Max(DesignSize.y, rival.rect.height);
+            var space = overlay.rect.size - new Vector2(32, 32);
+            float scale = Mathf.Clamp(Mathf.Min(space.x / (DesignSize.x + extra), space.y / height), .1f, 1);
+            panel.localScale = new Vector3(scale, scale, 1);
+            panel.anchoredPosition = Vector2.left * (.5f * extra * scale);
+            if (rival == null) return;
+            rival.localScale = panel.localScale;
+            rival.anchoredPosition = Vector2.right * (.5f * (DesignSize.x + gap) * scale);
         }
 
         private static RectTransform CreateRect(string name, Transform parent)
@@ -204,6 +302,7 @@ namespace ESportsClub.Club
             internal Column(Transform root, string emptyPath, Text total)
             {
                 this.total = total;
+                LegacyOpeningExpenseDialog.FitLine(total, 11, 18);
                 empty = root.Find(emptyPath).GetComponent<Text>();
                 scroll = root.Find("Scroll View").GetComponent<ScrollRect>();
                 scroll.scrollSensitivity = 40;
@@ -245,17 +344,21 @@ namespace ESportsClub.Club
             private static void FormatRow(Transform row, History.Entry item, Color[] palette, Action<Member> openProfile,
                 Action<Button, int> openClub)
             {
-                row.Find("date").GetComponent<Text>().text = LegacyTitleGameSettings.FormatDate(item.Date);
+                var date = row.Find("date").GetComponent<Text>();
+                date.text = LegacyTitleGameSettings.FormatDate(item.Date);
+                date.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, 98);
+                LegacyOpeningExpenseDialog.FitLine(date, 11, 17);
                 var player = row.Find("player").GetComponent<Text>();
                 player.text = item.Player;
                 player.supportRichText = false;
-                player.resizeTextForBestFit = true;
-                player.resizeTextMinSize = 12;
+                LegacyOpeningExpenseDialog.FitLine(player, 11, 18);
                 player.raycastTarget = true;
                 var profileLink = player.gameObject.AddComponent<Button>();
                 profileLink.targetGraphic = player;
                 profileLink.onClick.AddListener(() => openProfile(item.Member));
-                row.Find("cost").GetComponent<Text>().text = LegacyTitleGameSettings.FormatMoney(item.Cash);
+                var cost = row.Find("cost").GetComponent<Text>();
+                cost.text = LegacyTitleGameSettings.FormatMoney(item.Cash);
+                LegacyOpeningExpenseDialog.FitLine(cost, 11, 18);
                 var agent = row.Find("freeAgent").GetComponent<Text>();
                 var badge = row.Find("clubicon").GetComponent<LegacyClubBadgeView>();
                 agent.gameObject.SetActive(item.OtherClub == null);
