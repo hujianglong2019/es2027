@@ -1,5 +1,11 @@
 # MOBA 系列赛、局间换人和手动交锋
 
+## 1 月 2 日　逐局战报和赛后心情
+
+`a3844f5e`。战报操作回到 UIMobaGameController 的 Btn_Finish 与 Btn_GameResult。原版 Content_GameEndResult 的 Morale 区、MoraleItem 和邮件的 UIClubGameEndMoraleItem 共用同一套队员、前后表情与点击资料。读历史局不使用当前首发覆盖当局阵容。世界赛首局五人，第三局换入选手也可查。
+
+Win64 输入 `746f2e8491b30c55`。MobaWorldDecider 简中、英文各两种尺寸，另跑 MobaTable 英文 1080p 和 MobaCupReports 简中 720p，6 段共 438 次指针操作、261 张图。编辑器 MobaSpectate 与 WorldCup2018 通过。[275 项校验](unity6-moba-morale-native.sha256)。
+
 ## 1 月 1 日　逐次击杀的实际助攻
 
 `61fd6bf9`。对照原 MobaGame.cs 658–675、MobaLogger.cs 145–180 和 MobaCorePlayer.cs 2241–2244。按阵亡事件携带该死者在该次战斗的助攻名单，排除最后一击者。直播、保留进度再开以及回看沿用当时顺序。不能从旧记录的总助攻数补出具体人名，故不推算。

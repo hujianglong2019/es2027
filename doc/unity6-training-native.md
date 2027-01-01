@@ -1,5 +1,11 @@
 # 经理训练与原版对照
 
+## 1 月 2 日　训练计划与五项能力提示
+
+`5994f4e3`。按 UITrainingChangeItem.ShowItem 恢复近期训练结果和变化页的五项悬停说明，逐项核对所属项目与说明内容。主页、对比、翻页和应用上次计划使用原训练图标及确认、取消控件。选择计划只改变预选，最终确认仍在训练页。
+
+Win64 `59add710b7b0457d`。FpsTrainingMail 与 MobaTrainingMail 各跑简中和英文 1280×720、1920×1080，8 段 328 次指针操作、164 张图。Review-02-0059 中的 ResultHint、ChangeHint、Comparison 与 Overview 可对照。[176 项校验](unity6-training-plan-controls.sha256)。
+
 ## 1 月 1 日　训练报告进入结业明细
 
 选用上次计划只预选，不提前扣除体力与经验。[原版参照、Win64 实测和构建证据](unity6-ui-secondary-pages.md)。

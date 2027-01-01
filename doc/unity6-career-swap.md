@@ -1,5 +1,11 @@
 # 生涯首战的交换英雄与选手状态
 
+## 1 月 2 日　赛前返回
+
+`e5d12210`。阵容页和 BP 设置采用原 map_exit 的 buttom_12 与 icon_back，左下避开替补名单。正在换人时第一次返回关闭换人列表。职责、天赋和战术等分支也保留上一步。
+
+Win64 `59add710b7b0457d`。混用旧测试目录时 ChapterAccept 因已有经理槽而中止，该次不计。换独立空产品目录后，Review-02-0100 跑 ChapterGrant 简中 720p、ChapterAccept 和 TransferHistory 双语双尺寸，Review-02-0101 建 MOBA 档并跑 Preview-draft 双语双尺寸。合计 14 段 1,203 次指针操作、402 张图。[424 项校验](unity6-career-prepare-actions.sha256)。此批转会信仍是旧版，见[后续通知](unity6-transfer-screens.md)。
+
 ## 1 月 1 日　对比参战选手
 
 现场双方卡可选，切回遭遇保留选择，撤退、快速结算及手动路径单独操作。[原版参照、Win64 实测和构建证据](unity6-ui-secondary-pages.md)。

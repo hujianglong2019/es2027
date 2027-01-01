@@ -1,5 +1,15 @@
 # 1 月 2 日 Win64 阶段试玩
 
+## 01:06 版及桌面复查
+
+[普通程序](../Program/ESCUnity6/Builds/Preview-20270102-0106/Win64/ESportsClub.exe) · [ZIP](../Program/ESCUnity6/Builds/Preview-20270102-0106/ESportsClub-Preview-20270102-0106-Win64.zip) · [333 项构建和回归校验](unity6-jan02-preview-0106.sha256) · [29 项桌面校验](unity6-jan02-desktop-0106.sha256)
+
+代码 `160a241b`，冻结输入 `905935367ed95ea1`，4,549 项。ZIP 152,996,130 字节，SHA-256 `304e263de0e6e9f00ee519f04650c8c9e39b70d2d4bc7f25039a2779a33869cd`。干净解压 150 个文件逐一核对。包含[交手记录](unity6-club-links.md)、[战报心情](unity6-moba-series.md)、[训练计划](unity6-training-native.md)、[生涯赛前返回](unity6-career-swap.md)和[冬窗通知](unity6-transfer-screens.md)。
+
+同源隔离测试 22 段共 1,055 次指针操作、302 张图。三模式建档、重读和试玩分支 15 段，另有转会、两项目训练信、杯赛战报、联赛战报、世界赛决胜局与生涯 BP。
+
+普通版另走两次桌面并正常退出。简中 720p 在半决赛查看首局战报、MVP、数据和选手资料，回到原局打开杯赛赞助说明。英文 1080p 重启继续第 2 局，比分 1 比 0。结束时两次自动存档数据一致，余额 300,000、赛果两条，原手动档未改。发现英文小地图两个位置名折行，以及投资代言和公关推广页下方仍能看见首发与地图。此版保留问题对照，见 Desktop-02-0106/screens 的 zh01–15、en01–09，分辨率按游戏参数，桌面截屏受系统缩放。测试进程单独归零并回读，无听感验收。
+
 ## 00:32 版
 
 [试玩程序](../Program/ESCUnity6/Builds/Preview-20270102-0032/Win64/ESportsClub.exe) · [完整 ZIP](../Program/ESCUnity6/Builds/Preview-20270102-0032/ESportsClub-Preview-20270102-0032-Win64.zip) · [272 项校验](unity6-jan02-preview-0032.sha256)
