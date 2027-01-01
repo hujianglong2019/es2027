@@ -1,5 +1,13 @@
 # 1 月 1 日 Win64 阶段试玩
 
+## 23:44 版
+
+[试玩程序](../Program/ESCUnity6/Builds/Preview-20270101-2344/Win64/ESportsClub.exe) · [完整 ZIP](../Program/ESCUnity6/Builds/Preview-20270101-2344/ESportsClub-Preview-20270101-2344-Win64.zip) · [802 项校验](unity6-jan01-preview-2344.sha256)
+
+代码快照 `03994d50`，冻结输入 `cfe0ef941387c424`，4,547 项。ZIP 152,992,813 字节，SHA-256 `a99ca20351d910670f743190281d88d413bb4d39c34488d865c83f366ed8f769`。解压 150 个文件逐项一致。较 23:28 版增加[餐馆数量](unity6-city-shops.md)、[FPS 库存拖放及价格](unity6-fps-shop.md)和[职员还价菜单](unity6-staff-profiles.md)。
+
+同一输入的隔离测试包跑完前版 33 段，以及餐馆、FPS 自定义采购、两项目还价和经理 BP 各两段，共 41 段、1,942 次指针和 752 张图。另以新产品标识从[仓内脚本](unity6-standalone-validation.md)跑三模式保存与重读，六次验证测试进程音量 0。普通版没有测试入口。此后调整的战棋控制按钮另计。
+
 ## 23:28 版
 
 [试玩程序](../Program/ESCUnity6/Builds/Preview-20270101-2328/Win64/ESportsClub.exe) · [完整 ZIP](../Program/ESCUnity6/Builds/Preview-20270101-2328/ESportsClub-Preview-20270101-2328-Win64.zip) · [471 项校验](unity6-jan01-preview-2328.sha256)
