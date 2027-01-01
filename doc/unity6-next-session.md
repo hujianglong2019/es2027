@@ -1,5 +1,9 @@
 # ES2027 Unity 6 后续验收交接
 
+## 1 月 1 日 13:57 普通包与后续专项
+
+[试玩包](unity6-jan01-preview.md) `f5ceff57`，同源 27 段通过。[普通版旧档和直播三轮](unity6-jun24-candidate.md)已复查，英文推荐词截断、状态页奖金标签越界仍待修。之后另验[转会空岗](unity6-analyst-slots.md)、[键盘回邀约](unity6-story-appointments.md)、[报名确认](unity6-cup-mail-decider.md)。所有改动需另包统一复核，保留历史标签。
+
 ## 1 月 1 日 13:41 联测版
 
 [80cc7c6d](unity6-jan01-preview.md)固定输入 `6f3b3853b632086f`，普通 ZIP 解压 150 件一致，同源隔离 27 段通过。战棋角色卡指针修复晚于该包。选用之后的统一包复查 [12:43 桌面记录](unity6-jun24-candidate.md)中的问题。

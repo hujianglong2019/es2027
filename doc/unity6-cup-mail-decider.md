@@ -1,5 +1,13 @@
 # 杯赛、奖励和退役表实屏复核
 
+## 1 月 1 日　报名与放弃前确认
+
+`ddf8f1be`。对照 UIEmailContentCup.Confirm 和 ConfirmCallback，在勾选杯赛后点报名或放弃，先用原 Title/dialog 显示赛事名单。取消后保留选择及滚动位置，确认后才处理原信。空选择或纯通知按原路径处理。
+
+Review-01-1405 简中 720p 第 30 图后，点第 5 行只命中 Registration Choices。原 Select 的 Image 被禁用，仅右端约 49 像素接收点击。改用 283 逻辑单位的透明热区，问号和赛事图标仍可独立操作。保留原实点及等待时序。
+
+Review-01-1407，`ed4349124a769654`。MobaDraw、FpsDraw 双语双尺寸共 8 段，456 次指针、264 图。隔离编辑器 CupMail、CityCupRegistration 同输入通过。见 EntrySkip、EntryConfirm 和 EntryDrawn。[清单含首次失败](unity6-cup-entry-confirm.sha256)。
+
 ## 1 月 1 日　报名预览及未入围的满员签表
 
 - `6007fdbd`。按 UIEmailContentCup:67 → UIEmailContentCupSignUpItem.Register → UIEmailContentCupSignUpDetail，接回问号和悬停详情。移开收起，拖动和滚轮仍给原列表，点击图标能查赛程。简英重读时保留选择，不提前报名。501 的一、二、三至四名奖金分别为 30,000、18,000、6,000。隔离 Editor 的 CupMail 输入 `81c69a25717feddb`，[12 张原尺寸图与文件](unity6-cup-mail-pointer.sha256)。

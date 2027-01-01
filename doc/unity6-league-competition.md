@@ -1,5 +1,13 @@
 # 联赛详情与常规赛个人榜
 
+## 1 月 1 日　赛季总结信回看历史联赛
+
+`b67c9546`、`f7b5a4ca`。原 UIEmailContentSeasonResult.cs:120 以 EMSeasonId 生成联赛链接，Content_ThisSeasonResult.prefab 的 UITMPTextSelector 承接点击。MOBA 902 信保留最终榜快览，可进入原联赛的总览、赛程、统计与规则，再回原信。903 领奖不变。
+
+核联赛标识、信件前一天、所属赛季、完赛和名次。春季升入 221 后 7 月 1 日仍回 231；夏季降级按原 30 天信期处理。拒绝同级异区和空榜，旧赛季统计不掺当前阵容。SeasonDigest 隔离编辑器 `08dfa4f41110f8d1` 通过。实测长队名 North River Athletics。
+
+Review-01-1356 输入 `a3279832000e7dd4`，MobaTableEnd 四段过，后续 SettingsApply 因上一步留英文而失败。1359 逐文件复用相同测试包，联赛四段以简中结束，设置应用与重启先英后中。8 段全过，172 次指针、80 图，见 DigestOverview、Schedule、Stats、Rules、Return。[含首轮设置失败的清单](unity6-season-mail-table.sha256)。
+
 ## 2027 年 1 月 1 日 联赛冠军直升的情绪影响
 
 `c676d0cf`。按 EMCompetition 922–939 和 EMTeamMemberEmotion 268、330、581，联赛冠军直升一级才对首发和替补逐个判定 20% 兴奋，正常 7 天，观望 3 天，有未解决不满则阻断。独立判定不占比赛随机数。关闭 903 结果信不影响生效，同日读档不再判定，旧档缺失值按无效果处理。

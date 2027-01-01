@@ -1,5 +1,11 @@
 # 俱乐部交流、商谈与合作集训
 
+## 1 月 1 日　从集训和商谈回看队内关系
+
+`99d1362c`。对照 UITeamQuickTraining.prefab:2494、2505，UICommunicationNewTrade.prefab:5937 及 UITeamMemberItemBaseinfo.cs:290–294、352–355。MOBA 集训、商谈可从情绪头像查看该队员的队内关系。关闭、后退和前进均保留参与人、接收者、来源和焦点。按 UIGameMain:619 保持 FPS 限制。
+
+Review-01-1355，`a3279832000e7dd4`，CampRepeat、ClubTrade、ClubCash 简英 720p、1080p 共 12 段通过，232 次指针、132 图。[含 BenchRelations、RecipientRelations、SourceRelations](unity6-communication-relations.sha256)。
+
 2026 年 12 月 29 日。A13、A17、UI07、L054。源码 `6eb5725`，同源输入 `da1005cfcac4f559`。证据在本地 `Program/ESCUnity6/Builds/Session-20261226`，仅提交[清单和校验值](unity6-club-communication.sha256)。14:11 普通版早于本批。
 
 ## 与原版对照

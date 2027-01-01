@@ -1,5 +1,11 @@
 # 球探与人员中心的三个考察位
 
+## 1 月 1 日　转会页的分析师空位
+
+`51a9e20b`。按 UITransfers.prefab:14508、17632、17929、23775、31421，UITransferObserverItem.cs:16–34 和 UITransferObserver.cs:20–49，已解锁的空岗可点加号进职员中心。只给解锁位排人，锁定位保持原样。取消招聘费用或发起后返回均保留来源、筛选排序，已在招聘时显示剩余天数。原来隐藏的 RecruitBtn 不另开第二入口。
+
+Review-01-1403，`80c0f5d2af20405f`。MobaStaffUnlock 和 FpsStaffUnlock 各简英 720p 与 1080p，8 段通过，344 次指针、128 图。见 MarketVacancy、MarketExpense、MarketReturn、MarketRecruiting 和 MarketBusyReturn。[清单](unity6-market-vacancy.sha256)。
+
 2026-12-31 · [UI06 与 UI68](unity6-ui-restoration.md) · [882 项证据校验表](unity6-analyst-slots.sha256)。相对本机 `Program/ESCUnity6/Builds/Session-20261226`。
 
 ## 还原范围

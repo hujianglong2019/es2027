@@ -1,5 +1,13 @@
 # 1 月 1 日 Win64 阶段试玩
 
+## 13:57 联测版
+
+[本机程序](../Program/ESCUnity6/Builds/Preview-20270101-1357/Win64/ESportsClub.exe) · [普通 ZIP](../Program/ESCUnity6/Builds/Preview-20270101-1357/ESportsClub-Preview-20270101-1357-Win64.zip) · [239 条校验记录](unity6-jan01-preview-1357.sha256) · [独立试玩](unity6-preview-profile.md)
+
+- 代码 `f5ceff57`，固定输入 `a3279832000e7dd4` 共 4,531 项。ZIP 153,491,766 字节，SHA-256 为 `de8b9107941b52fc2b6a50f1a5f9051a76653474eb000146f3e30cc31ef5d2b8`。干净解压后 150 件逐一匹配，普通版不含独立测试入口。哈希路径相对 Builds。
+- 新增[战棋滑入命中及攻击前技巧说明](unity6-chess-feedback.md)、[赛季总结信回看历史联赛](unity6-league-competition.md)、[英雄定位](unity6-moba-series.md)与[集训和商谈中的关系入口](unity6-club-communication.md)。13:57 之后的转会空岗、来信键盘答复、报名确认及直播判定修复均未包含。
+- 同源隔离 27 段通过，共 837 次指针、203 图。含主线 15 段、双项目通关 4 段、手动存档 2 段、教学重启 2 段和青年赛 4 段。两种语言[普通包桌面复查](unity6-jun24-candidate.md)确认直播署名及正文，英文选项仍有缺字。未放行。
+
 ## 13:41 联测版
 
 [本机程序](../Program/ESCUnity6/Builds/Preview-20270101-1341/Win64/ESportsClub.exe) · [普通 ZIP](../Program/ESCUnity6/Builds/Preview-20270101-1341/ESportsClub-Preview-20270101-1341-Win64.zip) · [239 条校验记录](unity6-jan01-preview-1341.sha256) · [独立试玩](unity6-preview-profile.md)

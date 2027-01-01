@@ -1,5 +1,11 @@
 # MOBA 系列赛、局间换人和手动交锋
 
+## 1 月 1 日　禁选、比赛和录像中的英雄定位
+
+`aa12e5fa`。原 UIHeroMember.cs:63–83、MobaUIHeroAbility.cs:65–97 和 CfgContentText 的 roleAbility 对应强势期、装备需求、各定位评分和说明。禁选时指向英雄和定位，观战及回放中分别切红蓝队悬停核对。移开还原，不抢后续点击。
+
+首轮 1351 查找选手未考虑姓名后附熟练度。改为核对带后缀姓名并校验头像。Review-01-1353，`a982510cec41e9fc`，MobaCup、MobaCupNext 各简英 720p 与 1080p 共 8 段，653 次指针、485 图。见 DraftPower、DraftRole、LiveBlueRole、ReplayRedRole 等[校验记录](unity6-moba-hero-roles.sha256)。
+
 ## 1 月 1 日　下指令前在兵线定位交锋
 
 `b3ab8452`。按 UITeamDetailsDynamicManager.ShowBattleCO:269–284 的 GetLaneCreepPosition 和 MobaGame.prefab 的 Gantanhao、Te-xiao_1，恢复手动经理交锋的地图警示。先停表，在进攻方兵线前沿按 Warning.anim 显示一秒，随后进入对应交锋。自动、录像及读档时已在等指令的交锋直接继续。
