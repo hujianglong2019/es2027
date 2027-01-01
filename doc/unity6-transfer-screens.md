@@ -1,5 +1,11 @@
 # 转会中心与自由市场还原
 
+## 1 月 1 日　从转会资料或报价查看卖方战队
+
+`d7113009`。原 UITeamMemberItemContract.cs:66 写入 ai_club，预制体 _teamNamePro 与启用的 UITMPTextSelector 绑定同一对象，UITMPTextSelector.cs:127 打开队伍。现从挂牌、未挂牌和复核报价页点队名进入原战队页，沿用本赛季注册名单、联赛、积分榜和赛程。可以选队员查看资料、考察、关注，能报价时再报价。返回时保留原选手、列表和报价，改变关注后按筛选重建。转会入口禁用战队编辑，外区只显示实际已有的结果，不为查看页面补算比赛。
+
+[Review-01-1543](unity6-market-seller.sha256)，输入 `ed4e1877e6d550bd`。PlayerMarket、FpsMarket、MobaClosed、FpsClosed 各简中 720p 和英文 1080p，MobaIdentity 英文 720p 和 FpsIdentity 简中 1080p。10 段，898 次指针、484 图。实查第二页、外区注册、队员、复核时关闭后仍为原报价、闭窗操作与原战队入口。英文图 PlayerMarketSeller 为 Fresh Gaming，FpsClosedSeller 为 Green Rats。查看未扣余额或杯赛积分。
+
 ## 1 月 1 日　付款保留原合同与返回来源
 
 `46331b29`。UIContractPlayerNew.cs:722–778、UITeamMemberItemContractSelf.cs:238–241、UIEmailContentPlayerRenewalItem.cs:31–34。付款时保留原资料、合同七项、谈判意见，取消后冷却期间仍可切能力。签成或关闭直返原选手或原信。原信可谈时可进入续约管理，市场保留管理列表。旧档没有报价当日能力快照时，跨日显示今日估值。
