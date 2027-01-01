@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace ESportsClub.Club
@@ -113,10 +114,32 @@ namespace ESportsClub.Club
                 Debug.Log($"Career phone layouts checked: {senders.Count} contacts, {groups} groups, {messages} messages.");
                 playerCareer.PreviewPhoneSample(career);
                 yield return null;
-                press("Advance Free Time Dialogue");
+                // Use the real selection from the incoming call. The second
+                // invitation below still takes the pointer route through arrival.
+                var events = EventSystem.current;
+                GameObject Focus(string name)
+                {
+                    var selected = events.currentSelectedGameObject;
+                    require(selected != null && selected == button(name)?.gameObject &&
+                        selected.GetComponent<Button>().IsInteractable(), $"Expected focus on {name}, got {selected}.");
+                    return selected;
+                }
+                void Submit(string name) => ExecuteEvents.Execute(Focus(name), new BaseEventData(events),
+                    ExecuteEvents.submitHandler);
+                void Move(string name, MoveDirection direction) => ExecuteEvents.Execute(Focus(name),
+                    new AxisEventData(events) { moveDir = direction }, ExecuteEvents.moveHandler);
+                Submit("Advance Free Time Dialogue");
                 yield return null;
-                press("Career Outing Choice 1");
+                string pending = File.ReadAllText(path);
+                Move("Career Outing Choice 0", MoveDirection.Down);
+                Move("Career Outing Choice 1", MoveDirection.Up);
+                Move("Career Outing Choice 0", MoveDirection.Down);
+                Move("Career Outing Choice 1", MoveDirection.Down);
+                require(career.ActiveNpcPhone?.attribute == 18 && File.ReadAllText(path) == pending,
+                    "Moving between replies must not answer an invitation.");
+                Submit("Career Outing Choice 1");
                 foreach (var step in capture("Notice")) yield return step;
+                Focus("Advance Free Time Dialogue");
                 require(career.InNpcAppointment && !career.NpcDialoguePhone && career.NpcDialogueScene == 5,
                     "Decline at the dorm and show the next unhandled call.");
                 press("Advance Free Time Dialogue");

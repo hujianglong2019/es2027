@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 using static ESportsClub.Club.LegacyOpeningScheduleView;
 using static ESportsClub.Club.LegacyOpeningBusinessView;
@@ -168,6 +169,7 @@ namespace ESportsClub.Club
             private readonly Button advance;
             private readonly Action<int> advanceStory;
             private Action<int> respond;
+            private int displayedFrame;
             private readonly Button[] replies = new Button[4];
 
             internal AppointmentView(Transform parent, Font font, Action<int> choose)
@@ -205,7 +207,7 @@ namespace ESportsClub.Club
                 {
                     int index = i;
                     Transform item = i == 0 ? original : UnityEngine.Object.Instantiate(original, options, false);
-                    replies[i] = LegacyPlayerCareerTrainingShopView.Choice(item, item.name, () => respond(index));
+                    replies[i] = LegacyPlayerCareerTrainingShopView.Choice(item, item.name, () => Answer(index));
                 }
                 foreach (var graphic in layer.GetComponentsInChildren<Graphic>(true))
                     graphic.raycastTarget = Array.Exists(replies, button => button.targetGraphic == graphic);
@@ -215,10 +217,27 @@ namespace ESportsClub.Club
                 hit.canvasRenderer.cullTransparentMesh = false;
                 advance = input.gameObject.AddComponent<Button>();
                 advance.targetGraphic = hit;
-                advance.onClick.AddListener(() => respond(0));
+                advance.navigation = new Navigation { mode = Navigation.Mode.None };
+                advance.onClick.AddListener(() => Answer(0));
             }
 
-            internal void Hide() => layer.gameObject.SetActive(false);
+            private void Answer(int index)
+            {
+                // A Space press closing the relationship receipt can open a line
+                // before the input module processes that same Submit.
+                if (displayedFrame == Time.frameCount && Input.GetButtonDown("Submit"))
+                    return;
+                respond(index);
+            }
+
+            internal void Hide()
+            {
+                var events = EventSystem.current;
+                if (events != null && !events.alreadySelecting &&
+                    events.currentSelectedGameObject is { } selected && selected.transform.IsChildOf(layer))
+                    events.SetSelectedGameObject(null);
+                layer.gameObject.SetActive(false);
+            }
 
             internal void Show(LegacyPlayerCareer state)
             {
@@ -272,6 +291,7 @@ namespace ESportsClub.Club
                 nameBlock.gameObject.SetActive(false);
                 portrait.gameObject.SetActive(false);
                 respond = onAnswer;
+                displayedFrame = Time.frameCount;
                 speech.text = text;
                 int count = choices?.Length ?? 0;
                 arrow.gameObject.SetActive(count == 0);
@@ -284,6 +304,12 @@ namespace ESportsClub.Club
                     button.gameObject.SetActive(i < count);
                     if (i < count)
                     {
+                        button.navigation = new Navigation
+                        {
+                            mode = Navigation.Mode.Explicit,
+                            selectOnUp = i > 0 ? replies[i - 1] : null,
+                            selectOnDown = i + 1 < count ? replies[i + 1] : null
+                        };
                         var caption = button.GetComponentInChildren<Text>(true);
                         caption.text = choices[i];
                         caption.resizeTextMaxSize = caption.fontSize;
@@ -293,6 +319,11 @@ namespace ESportsClub.Club
                 }
                 if (count > 0)
                     LayoutRebuilder.ForceRebuildLayoutImmediate(options);
+                // Give the original wait arrow and the visible replies a single
+                // Submit route. The scene behind this conversation must not receive it.
+                var events = EventSystem.current;
+                if (events != null && !events.alreadySelecting)
+                    events.SetSelectedGameObject(count == 0 ? advance.gameObject : replies[0].gameObject);
             }
 
             private void ShowMessages(LegacyPlayerCareer state, LegacyPlayerCareer.NpcLine contact)
