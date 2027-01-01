@@ -535,6 +535,43 @@ namespace ESportsClub.Club
                 copy.gameObject.SetActive(false);
                 Destroy(copy.gameObject);
             }
+            var stage = new GameObject("Historical payments", typeof(RectTransform));
+            stage.transform.SetParent(home.transform, false);
+            LegacyOpeningEndorsementView.Stretch((RectTransform)stage.transform);
+            try
+            {
+                var font = home.GetComponentInChildren<Text>().font;
+                var payments = new LegacyOpeningEndorsementView(stage.transform, font, null, null, null, null,
+                    _ => throw new InvalidOperationException("Former spokesperson cannot open the editable squad."));
+                payments.Show(restored, day);
+                var schedule = business.Schedule(day);
+                int index = Array.FindIndex(schedule, row => row.Plan == original && row.Report == report);
+                require(index >= 0, "The original installment belongs to its own payment history.");
+                payments.LocatePayments(report, schedule[index]);
+                foreach (var step in capture("FormerPayment")) yield return step;
+                var row = GameObject.Find("Business Payment " + index).GetComponent<Text>();
+                var link = EndorserLink(row.transform.parent);
+                string before = row.text;
+                require(before.StartsWith("> ", StringComparison.Ordinal) && before.Contains(original.nickname) &&
+                    link.GetComponent<Text>().text == original.nickname, "Reusing a slot preserves the old player's name.");
+                ClickStandalone(link);
+                foreach (var step in capture("FormerPaymentOwner")) yield return step;
+                var side = stage.GetComponentsInChildren<Transform>().Single(t => t.name == "Departure Sidebar");
+                require(!row.gameObject.activeInHierarchy &&
+                    side.Find("Title/Text").GetComponent<Text>().text == original.nickname &&
+                    side.GetComponentsInChildren<Button>().All(b => b.name != "btnRenewal"),
+                    "The original payment opens read-only after the player leaves.");
+                ClickStandalone(side.Find("Close Departure Sidebar").GetComponent<Button>());
+                foreach (var step in capture("FormerPaymentBack")) yield return step;
+                require(!side.gameObject.activeSelf && row.gameObject.activeInHierarchy && row.text == before &&
+                    business.ActiveIn(original.slot)?.member == replacement.Id && report.paid == paid && restored.Balance == cash,
+                    "A read-only profile cannot move the payment cursor, change the new deal or credit again.");
+            }
+            finally
+            {
+                stage.SetActive(false);
+                Destroy(stage);
+            }
         }
 
         private static IEnumerable InspectClubTip(Button source, string name, string stage, string title,

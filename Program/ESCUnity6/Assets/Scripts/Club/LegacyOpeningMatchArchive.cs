@@ -32,6 +32,21 @@ namespace ESportsClub.Club
             return default;
         }
 
+        // A letter and its finance record must resolve the same person, even after a transfer.
+        internal (LeagueMember Player, bool Owned, RetirementNotice Retired) FindPlayerForRecord(
+            int id, DateTime day, PlayerFixture fixture = null)
+        {
+            var (club, player) = CurrentMatchParticipant(fixture, id, day);
+            if (player != null)
+                return (player, club == PlayerTeam, null);
+            var retired = RetirementHistory.FirstOrDefault(item => item.Member.Id == id && item.Day <= day.Date);
+            if (retired != null)
+                return (retired.Member, false, retired);
+            var released = ReleasedFreeAgents(day).Where(item => item.Member.Id == id)
+                .OrderByDescending(item => item.Day).FirstOrDefault();
+            return (released?.Member, false, null);
+        }
+
         [Serializable]
         internal struct RecordedClub
         {

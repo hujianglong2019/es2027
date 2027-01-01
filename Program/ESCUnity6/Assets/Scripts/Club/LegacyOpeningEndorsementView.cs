@@ -45,6 +45,7 @@ namespace ESportsClub.Club
         private readonly Transform[] paymentOwners = new Transform[6];
         private readonly Text[] details = new Text[6];
         private Payment? reviewingPayment;
+        private LegacyFormerMemberSidebar formerOwner;
         private readonly Button[] reports = new Button[6];
         private readonly Button[] repeat = new Button[6];
         private bool fromPayments, reviewingPlayer;
@@ -234,6 +235,7 @@ namespace ESportsClub.Club
             reviewingPlayer = false;
             reviewingPayment = null;
             finishReportPlan = null;
+            formerOwner?.Hide();
             root.gameObject.SetActive(false);
         }
 
@@ -423,7 +425,7 @@ namespace ESportsClub.Club
                     LegacyTitleGameSettings.FormatDate(row.Due) + $" · {row.Number}/{plan.Product.Periods} · " +
                     LegacyTitleGameSettings.FormatMoney(plan.Product.Installment) + " · " + status;
                 paymentIcons[i].sprite = ProductIcon(plan.Product);
-                var endorser = PaymentOwner(row);
+                var endorser = plan.member == 0 ? null : league.FindPlayerForRecord(plan.member, day).Player;
                 int index = i;
                 FillPlayer(paymentOwners[i], endorser, font, inspect: () => InspectPaymentOwner(index));
                 if (endorser != null)
@@ -442,8 +444,8 @@ namespace ESportsClub.Club
                 Fit((RectTransform)repeat[i].transform, left, .24f, left + .153f, .76f);
                 if (listed)
                 {
-                    repeat[i].interactable = league.OutgoingListingBlock(player, day).Length == 0;
-                    repeat[i].GetComponentInChildren<Text>().text = Copy("撤销挂牌", "Withdraw listing");
+                    SetPlanAction(repeat[i], league.OutgoingListingBlock(player, day).Length == 0,
+                        Copy("撤销挂牌", "Withdraw listing"));
                 }
                 else
                 {
@@ -473,21 +475,29 @@ namespace ESportsClub.Club
                 ? Copy("需先续约", "Renewal needed") : listing != null ? Copy("已挂牌", "Listed") : Copy("未到期", "Upcoming");
         }
 
-        private Member PaymentOwner(Payment row) => row.Plan.member == 0 ? null :
-            league.AllPlayerMembers.FirstOrDefault(player => player.Id == row.Plan.member);
-
         private Member UpcomingEndorser(Payment row) =>
-            row.Report == null && row.Plan.Active && row.Due > day ? PaymentOwner(row) : null;
+            row.Report == null && row.Plan.Active && row.Due > day && row.Plan.member != 0
+                ? league.AllPlayerMembers.FirstOrDefault(player => player.Id == row.Plan.member) : null;
 
         private void InspectPaymentOwner(int index)
         {
             if (!payments.gameObject.activeInHierarchy || offset + index >= schedule.Length)
                 return;
             var row = schedule[offset + index];
-            if (PaymentOwner(row) is not { } owner)
+            if (row.Plan.member == 0)
+                return;
+            var (owner, owned, _) = league.FindPlayerForRecord(row.Plan.member, day);
+            if (owner == null)
                 return;
             reviewingPayment = row;
-            openPlayer(owner);
+            if (owned)
+            {
+                openPlayer(owner);
+                return;
+            }
+            SuspendAssignment();
+            formerOwner ??= new LegacyFormerMemberSidebar(root, ResumeAssignment);
+            formerOwner.Show(league, day, owner);
         }
 
         internal void RefreshPayments()
@@ -515,9 +525,17 @@ namespace ESportsClub.Club
 
         internal static void SetRepeatStatus(Button button, bool ready, bool available)
         {
-            button.interactable = available && ready;
-            button.GetComponentInChildren<Text>(true).text = !ready ? Copy("同款进行中", "Plan active") :
-                available ? Copy("再次安排", "Plan again") : Copy("无空位", "No free slots");
+            SetPlanAction(button, available && ready, !ready ? Copy("同款进行中", "Plan active") :
+                available ? Copy("再次安排", "Plan again") : Copy("无空位", "No free slots"));
+        }
+
+        private static void SetPlanAction(Button button, bool enabled, string text)
+        {
+            button.interactable = enabled;
+            var caption = button.GetComponentInChildren<Text>(true);
+            // The original orange button darkens when disabled. Keep its explanation legible.
+            caption.color = enabled ? new Color32(38, 31, 19, 255) : Color.white;
+            caption.text = text;
         }
 
         internal bool RepeatFromReport(LegacyOpeningEndorsements.Receipt report, int index, Action<bool> finish)

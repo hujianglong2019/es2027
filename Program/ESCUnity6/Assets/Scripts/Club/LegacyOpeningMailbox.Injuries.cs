@@ -86,26 +86,19 @@ namespace ESportsClub.Club
 
         private (Member Player, Action Open, bool Owned) LetterPlayer(int id, LegacyOpeningLeague.PlayerFixture fixture = null)
         {
-            var (team, player) = league.CurrentMatchParticipant(fixture, id, currentDate);
-            if (player != null)
-            {
-                if (team != league.PlayerTeam)
-                    return (player, () => MatchParticipantRequested?.Invoke(player), false);
-                return (player, () =>
-                {
-                    // Accepting a prize or editing a player can replace the instance while the letter stays open.
-                    var current = league.AllPlayerMembers.FirstOrDefault(item => item.Id == id);
-                    if (current != null) ShowLetterMember(current);
-                }, true);
-            }
-            var retired = league.RetirementHistory.FirstOrDefault(item => item.Member.Id == id && item.Day <= currentDate.Date);
+            var (player, owned, retired) = league.FindPlayerForRecord(id, currentDate, fixture);
+            if (player == null)
+                return default;
             if (retired != null)
-                return (retired.Member, () => RetiredProfileRequested?.Invoke(retired), false);
-            var released = league.ReleasedFreeAgents(currentDate).Where(item => item.Member.Id == id)
-                .OrderByDescending(item => item.Day).FirstOrDefault();
-            if (released != null)
-                return (released.Member, () => MatchParticipantRequested?.Invoke(released.Member), false);
-            return default;
+                return (player, () => RetiredProfileRequested?.Invoke(retired), false);
+            if (!owned)
+                return (player, () => MatchParticipantRequested?.Invoke(player), false);
+            return (player, () =>
+            {
+                // Accepting a prize or editing a player can replace the instance while the letter stays open.
+                var current = league.AllPlayerMembers.FirstOrDefault(item => item.Id == id);
+                if (current != null) ShowLetterMember(current);
+            }, true);
         }
 
         private void ShowLetterMember(Member member)

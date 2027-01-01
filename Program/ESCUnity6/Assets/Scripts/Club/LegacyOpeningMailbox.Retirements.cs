@@ -26,9 +26,7 @@ namespace ESportsClub.Club
         private Text retirementText;
         private Button viewDeparturePlayer;
         private LegacyOpeningTrainingSidebar arrivalSidebar;
-        private LegacyOpeningPlayerDetail departureProfile;
-        private RectTransform departureSidebar;
-        private Action localizeDeparture;
+        private LegacyFormerMemberSidebar departureSidebar;
         private int departurePlayerId;
 
         internal event Action RetirementMailChanged;
@@ -201,33 +199,8 @@ namespace ESportsClub.Club
 
         private void ShowFormerMember(LegacyOpeningLeague.LeagueMember player)
         {
-            if (departureSidebar == null)
-            {
-                departureProfile = LegacyOpeningFpsTacticManagerView.CreateProfile(transform, out var frame);
-                departureSidebar = (RectTransform)frame.transform;
-                departureSidebar.name = "Departure Sidebar";
-                departureSidebar.anchoredPosition -= ((RectTransform)transform).anchoredPosition;
-                var scroll = (RectTransform)departureProfile.GetComponentInParent<ScrollRect>(true).transform;
-                scroll.anchoredPosition = new Vector2(232.5f, -460);
-                scroll.sizeDelta = new Vector2(435, 803);
-                LegacyOpeningCareerMenu.Bind(departureSidebar, "Btn_Close", "Close Departure Sidebar",
-                    () => frame.SetActive(false)).transform.SetAsLastSibling();
-                localizeDeparture = BindCaptions(frame);
-            }
-            localizeDeparture();
-            departureSidebar.gameObject.SetActive(true);
-            departureSidebar.SetAsLastSibling();
-            LegacyOpeningTrainingView.SetValue(departureSidebar.Find("Title/Text").GetComponent<Text>(),
-                LegacyOpeningCommunicationView.MemberName(player));
-            var retirement = league.RetirementHistory.FirstOrDefault(item => item.Member.Id == player.Id && item.Day <= currentDate);
-            var day = retirement?.Day ?? currentDate;
-            var club = player.TeamId == 0 ? null : league.GetMatchTeam(player.TeamId);
-            var caption = club == null ? Localize("自由选手", "Free agent") : club.Id == league.PlayerTeam.Id ?
-                league.GetDomesticLeagueName(league.GetEnrolledLeagueId(day)) : club.Name;
-            departureProfile.SetVisible(true);
-            departureProfile.SetMatchTeam(club, league.IdentityEditConfig.Colors, caption, false);
-            departureProfile.Show(player, league, LegacyOpeningCoachView.TrainingPositionName, day, retirement != null);
-            departureProfile.ShowOverview();
+            departureSidebar ??= new LegacyFormerMemberSidebar(transform);
+            departureSidebar.Show(league, currentDate, player);
         }
 
         private void PrepareRetirementMail(LegacyOpeningMailGroup group)
@@ -297,8 +270,7 @@ namespace ESportsClub.Club
                 arrivalSidebar.ClosePool();
                 arrivalSidebar.Show(league, currentDate, null);
             }
-            if (departureSidebar != null)
-                departureSidebar.gameObject.SetActive(false);
+            departureSidebar?.Hide();
             if (retirementPaper != null)
                 retirementPaper.gameObject.SetActive(false);
             if (retirementReportPaper != null)
@@ -309,6 +281,51 @@ namespace ESportsClub.Club
                 outgoingSalePaper.gameObject.SetActive(false);
             if (contractReminderPaper != null)
                 contractReminderPaper.gameObject.SetActive(false);
+        }
+    }
+
+    // Shared read-only player sheet for departures, old mail and paid installments.
+    internal sealed class LegacyFormerMemberSidebar
+    {
+        private readonly LegacyOpeningPlayerDetail departureProfile;
+        private readonly RectTransform departureSidebar;
+        private readonly Action localizeDeparture;
+
+        internal LegacyFormerMemberSidebar(Transform parent, Action closed = null)
+        {
+            departureProfile = LegacyOpeningFpsTacticManagerView.CreateProfile(parent, out var frame);
+            departureSidebar = (RectTransform)frame.transform;
+            departureSidebar.name = "Departure Sidebar";
+            departureSidebar.anchoredPosition -= ((RectTransform)parent).anchoredPosition;
+            var scroll = (RectTransform)departureProfile.GetComponentInParent<ScrollRect>(true).transform;
+            scroll.anchoredPosition = new Vector2(232.5f, -460);
+            scroll.sizeDelta = new Vector2(435, 803);
+            LegacyOpeningCareerMenu.Bind(departureSidebar, "Btn_Close", "Close Departure Sidebar", () =>
+            {
+                Hide();
+                closed?.Invoke();
+            }).transform.SetAsLastSibling();
+            localizeDeparture = BindCaptions(frame);
+        }
+
+        internal void Hide() => departureSidebar.gameObject.SetActive(false);
+
+        internal void Show(LegacyOpeningLeague league, DateTime currentDate, LegacyOpeningLeague.LeagueMember player)
+        {
+            localizeDeparture();
+            departureSidebar.gameObject.SetActive(true);
+            departureSidebar.SetAsLastSibling();
+            LegacyOpeningTrainingView.SetValue(departureSidebar.Find("Title/Text").GetComponent<Text>(),
+                LegacyOpeningCommunicationView.MemberName(player));
+            var retirement = league.RetirementHistory.FirstOrDefault(item => item.Member.Id == player.Id && item.Day <= currentDate);
+            var day = retirement?.Day ?? currentDate;
+            var club = player.TeamId == 0 ? null : league.GetMatchTeam(player.TeamId);
+            var caption = club == null ? Localize("自由选手", "Free agent") : club.Id == league.PlayerTeam.Id ?
+                league.GetDomesticLeagueName(league.GetEnrolledLeagueId(day)) : club.Name;
+            departureProfile.SetVisible(true);
+            departureProfile.SetMatchTeam(club, league.IdentityEditConfig.Colors, caption, false);
+            departureProfile.Show(player, league, LegacyOpeningCoachView.TrainingPositionName, day, retirement != null);
+            departureProfile.ShowOverview();
         }
     }
 }

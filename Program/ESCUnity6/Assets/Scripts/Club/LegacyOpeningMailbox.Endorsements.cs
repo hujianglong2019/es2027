@@ -137,7 +137,7 @@ namespace ESportsClub.Club
                 return;
             }
 
-            if (departureSidebar != null) departureSidebar.gameObject.SetActive(false);
+            departureSidebar?.Hide();
             inspectedEndorsementLine = index;
             endorsementSidebar ??= CreateMailSidebar("Endorsement", () =>
             {
