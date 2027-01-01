@@ -2785,3 +2785,7 @@ Player Register 改为 Player Registration，增加与同屏其他未开放服�
 ## L230　MOBA 小地图的位置缩写（2027 年 1 月 2 日）
 
 35 像素圆点只把英文打野、辅助缩作 JGL、SUP。名单仍显示 Jungler 和 Support，简中保持原文。检查双方十处均为单行可见，另在[普通版同一存档](unity6-jan02-preview.md)重启后对照 en04 和 en09。
+
+## L231　晨训行动值跟随计划（2027 年 1 月 2 日）
+
+原日历训练没有在原版对白和数值提示里完整展示实际消耗。按当前计划共用行动值参数，普通计划显示“行动值减少40” / “Stamina -40”，商店和导师计划显示“行动值减少90” / “Stamina -90”。常规训练弹条用“行动值减少” / “Stamina spent”和负数。依据 UICareerTrainResult 和实际结算数额。[双语实点和校验](unity6-career-schedule.md)。

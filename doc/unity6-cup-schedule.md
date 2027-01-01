@@ -1,5 +1,11 @@
 # 杯赛赛程与原版页签
 
+## 1 月 2 日　从赛前查看未抽签的轮次
+
+`cf6b1509`。01:24 普通版英文 en11–14 暴露两个问题。对阵页仍有通用文本行和矩形翻页，透过杯赛窗口还能看到赛前标题和阵容。详情、报名、翻页分别借用 UIPerGame 的详情、UIEmailContentCupSignUp 的报名操作和 UIFinance 的左右箭头。原版没有这一组扩展返回路径，沿用现有路径。签表未知队标取自 cup_schedule。未抽签也用 cup_record_item 展示轮次、日期、BO 局制与两侧待定，不预设胜者，禁用战报，回收行时清除上一局的点击。回到冠军之路保留该届筛选。
+
+Review-02-0140 输入 `72b8dd0ed5cc2a2b`。MobaDraw、FpsDraw、MobaCupReports、FpsYouth 均验简中和英文 720p、1080p，另有 MobaSponsorNext、MobaWorldKeep、FpsWorldKeep。19 段、955 次指针操作、525 张图。[552 项校验](unity6-cup-record-controls.sha256)。编辑器首轮仍在找旧纯文本，补验日期、局制、未知双方、不能点战报和不触发报名。输入 `d6c1d380938fe5b3` 下 Cups 和 CityCupRegistration 指向同一个检查，均通过，按一套计。
+
 ## 1 月 1 日　从日历看世界赛
 
 在月历选择世界赛，按组查看名次、积分和晋级对阵。点排名行或淘汰赛两侧的队名，可查战队与选手，再回到原组。历史比赛保留当届比分，点击链接看到的是现在的阵容。未抽签时显示待定，查看不会提前抽签或重新结算冠军。

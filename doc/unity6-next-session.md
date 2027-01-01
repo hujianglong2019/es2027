@@ -1,5 +1,9 @@
 # ES2027 Unity 6 后续验收交接
 
+## 1 月 2 日　02:01 冻结
+
+代码 `0adf7ba6`，输入 `089d29f28473271e`。接入[晨训至中午](unity6-career-schedule.md)、[未抽签签表](unity6-cup-schedule.md)、[赛前收款查账](unity6-club-links.md)。3 批 Win64 共 44 段。另有赛季流水下拉及 FPS 派枪间隙。同一 Cups 入口的两个名字只按一套计。新普通包按[版本记录](unity6-jan02-preview.md)区分桌面与隔离验证。
+
 ## 1 月 2 日　01:24 版和同源复测
 
 [01:24 普通版](unity6-jan02-preview.md)已按原半决赛存档重走并保留问题对照。[流水切季](unity6-monthly-finance.md)和[FPS 派枪](unity6-fps-shop.md)为后续代码，暂未在 01:24 收入。未做有声评价，未打新标签。
