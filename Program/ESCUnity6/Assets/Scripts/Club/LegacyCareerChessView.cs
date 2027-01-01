@@ -448,13 +448,41 @@ namespace ESportsClub.Club
                 var effect = rules.effects.First(item => item.id == combat.Technique.id);
                 effectName = Localize($"装备效果：{effect.DisplayName}", $"Equipped effect: {effect.DisplayName}");
                 // Show the trigger before rolling it, including temporary buffs and ally transfers.
-                bool afterAttack = board != null && combat.Technique.timing == LegacyCareerChessTechnique.Phase.AfterAttack;
-                if (afterAttack || (combat.Technique.timing == LegacyCareerChessTechnique.Phase.Simulation &&
+                if (board != null && combat.Technique.timing == LegacyCareerChessTechnique.Phase.BeforeAttack)
+                    notes = BeforeAttackHint(combat.Technique);
+                else if ((board != null && combat.Technique.timing == LegacyCareerChessTechnique.Phase.AfterAttack) ||
+                    (combat.Technique.timing == LegacyCareerChessTechnique.Phase.Simulation &&
                     combat.Technique.changes.All(change => change.type is LegacyCareerChessTechnique.ChangeKind.PassiveAttribute
                         or LegacyCareerChessTechnique.ChangeKind.PassiveScale)))
                     notes = effect.DisplayDescription;
             }
             return (title, text, effectName, notes);
+        }
+
+        private static string BeforeAttackHint(LegacyCareerChessTechnique effect)
+        {
+            string target = effect.condition switch
+            {
+                LegacyCareerChessTechnique.Check.TargetHealthPercent =>
+                    Localize($"目标生命值不高于 {effect.conditionValue:0}%", $"a target at {effect.conditionValue:0}% HP or less"),
+                LegacyCareerChessTechnique.Check.TargetAction =>
+                    Localize($"目标行动值不高于 {effect.conditionValue:0}", $"a target with {effect.conditionValue:0} action or less"),
+                LegacyCareerChessTechnique.Check.TargetSkillKind => effect.targetSkillType switch
+                {
+                    1 => Localize("目标使用近身系技巧", "a Melee target"),
+                    2 => Localize("目标使用爆发系技巧", "a Burst target"),
+                    3 => Localize("目标使用远程系技巧", "a Ranged target"),
+                    _ => null
+                },
+                _ => null
+            };
+            if (target == null)
+                return null;
+            // All five PreAction effects list identical instant AD and AP scales.
+            // LaunchSkill rolls them, but they leave no buff and the hit reads base power.
+            float percent = LegacyCareerChessTechnique.Amount(effect.changes[0].values) * 100;
+            return Localize($"攻击前，{target}时触发。标注的物攻和魔攻 +{percent:0}% 不计入战棋伤害。",
+                $"Triggers before attacking {target}. The listed +{percent:0}% AD/AP does not affect chess damage.");
         }
 
         internal static string PlayerTalentText(LegacyCareerChessBoard board, int index,

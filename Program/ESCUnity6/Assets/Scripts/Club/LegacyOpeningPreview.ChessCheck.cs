@@ -283,6 +283,22 @@ namespace ESportsClub.Club
                 field.OnPointerMove(cursor);
             }
             void Aim(Vector2Int cell) => AimAt(view.CellViewport(cell));
+            PointerEventData CommandPointer(GameObject control)
+            {
+                Canvas.ForceUpdateCanvases();
+                var rect = (RectTransform)control.transform;
+                var input = new PointerEventData(EventSystem.current)
+                {
+                    position = RectTransformUtility.WorldToScreenPoint(rect.GetComponentInParent<Canvas>().worldCamera,
+                        rect.TransformPoint(rect.rect.center))
+                };
+                var hits = new List<RaycastResult>();
+                EventSystem.current.RaycastAll(input, hits);
+                require(hits.Count > 0 && ExecuteEvents.GetEventHandler<IPointerClickHandler>(hits[0].gameObject) ==
+                    control, $"{control.name} must keep the pointer off the board. Hit {hits.FirstOrDefault().gameObject}.");
+                input.pointerPressRaycast = input.pointerCurrentRaycast = hits[0];
+                return input;
+            }
             Transform Tip(int index) => GameObject.Find("Career Chess Health " + index).transform.Find("Tip");
             void RequireTip(int index, bool againstEnemy)
             {
@@ -804,14 +820,21 @@ namespace ESportsClub.Club
             view.Hide();
 
             // The five lower-initiative teammates start within five points of each other.
+            var preAttack = new (uint Skill, uint Effect, string Trigger)[]
+            {
+                (102, 40402014, LegacyTitleGameSettings.Localize("生命值不高于 50%", "50% HP or less")),
+                (301, 40401017, LegacyTitleGameSettings.Localize("爆发系技巧", "Burst target")),
+                (101, 40402016, LegacyTitleGameSettings.Localize("行动值不高于 60", "60 action or less")),
+                (201, 40403017, LegacyTitleGameSettings.Localize("近身系技巧", "Melee target")),
+                (102, 40402017, LegacyTitleGameSettings.Localize("远程系技巧", "Ranged target"))
+            };
             LegacyCareerChessParticipant[] Team(int offset, int awareness) => new[] { 18, 4, 14, 23, 22 }
-                .Select((id, slot) => Player(offset + slot, id, slot, 901, 1, 6, 4, awareness, 6,
-                    new[] { 0, 0, 0, 104, 6, 0 }, true)).ToArray();
+                .Select((id, slot) => Player(offset + slot, id, slot, preAttack[slot].Skill, 1, 6, 4, awareness, 6,
+                    new[] { 0, 0, 0, 104, 6, 0 }, true, technique: preAttack[slot].Effect)).ToArray();
             board = new LegacyCareerChessBoard(new Random(1729), new LegacyCareerChessEventInput(
                 LegacyCareerChessEventKind.Gank, 0, 0, Team(1, 5), Team(6, 16)));
             Show(board);
-            while (board.Capture().ActivePiece == null) yield return null;
-            yield return null;
+            foreach (var step in AwaitActorCard()) yield return step;
             Canvas.ForceUpdateCanvases();
             var packed = board.Capture();
             float right = float.NegativeInfinity;
@@ -840,6 +863,37 @@ namespace ESportsClub.Club
             }
             require(packed.Pieces.Count == 10 && shifted >= 4, "Exercise a crowded ten-player action track.");
             foreach (var item in WaitForScreen(snapshot("ChessCrowdedGauges"))) yield return item;
+            void CheckPreAttack(Text text, int slot)
+            {
+                var sample = preAttack[slot];
+                require(text.isActiveAndEnabled && text.cachedTextGenerator.characterCountVisible >= text.text.Length &&
+                    text.text.Contains(sample.Trigger) && text.text.Contains("+25%") &&
+                    text.text.Contains(LegacyTitleGameSettings.Localize("不计入战棋伤害", "does not affect chess damage")),
+                    $"Missing pre-attack condition or damage explanation for {sample.Effect}.");
+            }
+            var attackPointer = CommandPointer(attackButton);
+            ExecuteEvents.Execute(attackButton, attackPointer, ExecuteEvents.pointerEnterHandler);
+            yield return null;
+            CheckPreAttack(condition, packed.ActivePiece.Participant.Position);
+            foreach (var item in WaitForScreen(snapshot("ChessPreAttackHint"))) yield return item;
+            ExecuteEvents.Execute(attackButton, attackPointer, ExecuteEvents.pointerExitHandler);
+            press("Player Career Chess Overview");
+            yield return null;
+            press("Toggle Player Career Chess Hero");
+            yield return null;
+            var equipped = GameObject.Find("Player Career Chess Skills").GetComponent<Text>();
+            for (int index = 0; index < preAttack.Length; index++)
+            {
+                press("Player Career Chess Participant " + index);
+                yield return null;
+                int slot = packed.Pieces[index].Participant.Position;
+                CheckPreAttack(equipped, slot);
+                require(equipped.text.Contains(LegacyPlayerCareer.ResearchRules.effects
+                    .Single(effect => effect.id == preAttack[slot].Effect).DisplayName), "Wrong equipped technique.");
+            }
+            press("Resume Player Career Chess");
+            require(board.Capture().ActiveIndex == packed.ActiveIndex && board.LastAttack == null &&
+                board.LastTalent == null && !board.CanUndoMove, "Inspecting techniques must leave the turn untouched.");
             view.Hide();
 
             // Chen Ran and Luo Han both teach a one-turn LockMove. Exhausting the
@@ -876,17 +930,7 @@ namespace ESportsClub.Club
                     lockIcon.isActiveAndEnabled && lockIcon.sprite.name == "icon_lock3" && !lockIcon.raycastTarget &&
                     !lockIcon.canvasRenderer.cull && board.GetLegalAttackTargets().Contains(nextTo),
                     "Lock movement for the victim's turn, leaving a legal counterattack.");
-                var moveRect = (RectTransform)moveButton.transform;
-                var lockPointer = new PointerEventData(EventSystem.current)
-                {
-                    position = RectTransformUtility.WorldToScreenPoint(moveRect.GetComponentInParent<Canvas>().worldCamera,
-                        moveRect.TransformPoint(moveRect.rect.center))
-                };
-                var lockHits = new List<RaycastResult>();
-                EventSystem.current.RaycastAll(lockPointer, lockHits);
-                require(lockHits.Count > 0 && ExecuteEvents.GetEventHandler<IPointerClickHandler>(lockHits[0].gameObject) ==
-                    moveButton.gameObject, "The locked move must keep the pointer off the board.");
-                lockPointer.pointerPressRaycast = lockPointer.pointerCurrentRaycast = lockHits[0];
+                var lockPointer = CommandPointer(moveButton.gameObject);
                 int beforeLockClick = board.CaptureCommands().Length;
                 ExecuteEvents.Execute(moveButton.gameObject, lockPointer, ExecuteEvents.pointerClickHandler);
                 require(board.CaptureCommands().Length == beforeLockClick && board.Capture().ActiveIndex == 1,
