@@ -92,6 +92,7 @@ namespace ESportsClub.Club
         private float elapsed, finishElapsed;
         private int rate = 1, selectedSide = -1, selectedSlot = -1, lastReportedRound, seekRound;
         private int pinnedSide = -1, pinnedSlot = -1;
+        private bool waitForPointerMotion;
         private bool paused, skipping, replayFailed;
         private int lastPresentationRound;
         private LegacyOpeningFpsRoundTacticsView tacticsPanel;
@@ -388,6 +389,7 @@ namespace ESportsClub.Club
                 finish.onClick.AddListener(close.Invoke);
                 pinnedSide = clip.Side;
                 pinnedSlot = clip.Slot;
+                waitForPointerMotion = clip.Start > 0 || clip.Landing != null || pinnedSlot >= 0;
                 RefreshClipPin();
                 SeekClip(clip.Start, false);
                 FocusPlayer(pinnedSide, pinnedSlot);
@@ -952,6 +954,7 @@ namespace ESportsClub.Club
         {
             if (historyPanel != null || seekRound != 0 || replayFailed)
                 return;
+            waitForPointerMotion = false;
             if (restoreFeed)
                 requestedHistory = historyReturn.Origin;
             resumeAfterHistory = IsReplay && !paused;
@@ -1092,7 +1095,10 @@ namespace ESportsClub.Club
             historyStatus = null;
             root.GetComponent<CanvasGroup>().interactable = true;
             if (target > 0)
+            {
+                waitForPointerMotion = roundTick > 0 || pinnedSlot >= 0;
                 SeekReplay(target, rewind: target <= CaptureFrame().Round, roundTick: roundTick);
+            }
             else if (resumeAfterHistory)
                 SetPaused(false);
         }
@@ -2733,9 +2739,47 @@ namespace ESportsClub.Club
             trigger.triggers.Add(entry);
         }
 
+        // Closing a log can expose a roster item under the stationary pointer. uGUI sends
+        // both Enter and Move on that change of target, even when the pointer delta is zero.
+        private sealed class SpectatorHover : MonoBehaviour, IPointerEnterHandler, IPointerMoveHandler, IPointerExitHandler
+        {
+            internal LegacyOpeningFpsSpectatorView View;
+            internal Action Enter, Exit;
+            private bool deferred;
+
+            public void OnPointerEnter(PointerEventData data)
+            {
+                deferred = View.waitForPointerMotion && !data.IsPointerMoving();
+                if (deferred) return;
+                View.waitForPointerMotion = false;
+                Enter();
+            }
+
+            public void OnPointerMove(PointerEventData data)
+            {
+                if (!deferred || !data.IsPointerMoving()) return;
+                deferred = View.waitForPointerMotion = false;
+                Enter();
+            }
+
+            public void OnPointerExit(PointerEventData data)
+            {
+                if (!deferred) Exit();
+                deferred = false;
+            }
+        }
+
+        private void BindHover(Transform target, Action enter, Action exit)
+        {
+            var hover = target.gameObject.AddComponent<SpectatorHover>();
+            hover.View = this;
+            hover.Enter = enter;
+            hover.Exit = exit;
+        }
+
         private void BindFocus(Transform target, int side, int slot, bool isMarker = false)
         {
-            OnPointer(target, EventTriggerType.PointerEnter, () =>
+            BindHover(target, () =>
             {
                 int index = side * TeamSize + slot;
                 if (!CanFocusPlayer() || isMarker && mapAnchor == index)
@@ -2743,8 +2787,7 @@ namespace ESportsClub.Club
                 if (!isMarker && pinnedSlot < 0)
                     rosterAnchor = index;
                 FocusPlayer(side, slot);
-            });
-            OnPointer(target, EventTriggerType.PointerExit, () =>
+            }, () =>
             {
                 if (side != selectedSide || slot != selectedSlot)
                     return;
@@ -2872,6 +2915,7 @@ namespace ESportsClub.Club
         {
             if (!CanFocusPlayer())
                 return;
+            waitForPointerMotion = false;
             if (landingMarker != null)
                 landingMarker.gameObject.SetActive(false);
             bool release = pinnedSide == side && pinnedSlot == slot;
@@ -3113,14 +3157,13 @@ namespace ESportsClub.Club
                     var off = cell.Find("disable").GetComponent<Image>();
                     on.raycastTarget = off.raycastTarget = true;
                     icons[i] = (on, off);
-                    OnPointer(cell, EventTriggerType.PointerEnter, () =>
+                    view.BindHover(cell, () =>
                     {
                         if (!view.CanFocusPlayer())
                             return;
                         hovered = index;
                         RefreshTip();
-                    });
-                    OnPointer(cell, EventTriggerType.PointerExit, () =>
+                    }, () =>
                     {
                         if (hovered == index)
                             HideTip();
@@ -3271,14 +3314,13 @@ namespace ESportsClub.Club
                 gearTip.rectTransform.sizeDelta = new Vector2(348, 76);
                 gearLabel = view.HistoryText(gearTip.transform, "Text", "", 0, 0, 340, 72, 18);
                 gearTip.gameObject.SetActive(false);
-                OnPointer(gear, EventTriggerType.PointerEnter, () =>
+                view.BindHover(gear, () =>
                 {
                     if (!view.CanFocusPlayer() || current == null || !current.IsAlive)
                         return;
                     gearTip.gameObject.SetActive(true);
                     RefreshGearTip();
-                });
-                OnPointer(gear, EventTriggerType.PointerExit, () => gearTip.gameObject.SetActive(false));
+                }, () => gearTip.gameObject.SetActive(false));
                 kills = LegacyOpeningFpsPresentation.Label(root, "stat/K/txt_kill");
                 assists = LegacyOpeningFpsPresentation.Label(root, "stat/A/txt_assist");
                 deaths = LegacyOpeningFpsPresentation.Label(root, "stat/D/txt_dead");
@@ -3298,12 +3340,11 @@ namespace ESportsClub.Club
                     button.targetGraphic = target;
                     button.transition = Selectable.Transition.None;
                     button.onClick.AddListener(openReceipt.Invoke);
-                    OnPointer(target.transform, EventTriggerType.PointerEnter, () =>
+                    view.BindHover(target.transform, () =>
                     {
                         walletHovered = view.CanFocusPlayer();
                         RefreshSpend();
-                    });
-                    OnPointer(target.transform, EventTriggerType.PointerExit, () =>
+                    }, () =>
                     {
                         walletHovered = false;
                         RefreshSpend();

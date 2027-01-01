@@ -124,6 +124,73 @@ namespace ESportsClub.Club
             }
         }
 
+        private static void CheckFpsEventFocus(Transform viewer, PointerEventData cursor, string actor,
+            Action<bool, string> require)
+        {
+            var rows = viewer.Cast<Transform>().Where(row => row.name.StartsWith("Player ", StringComparison.Ordinal) &&
+                row.Find("selected") != null).ToArray();
+            var map = viewer.Find("Battlefield");
+            var name = map.Find("Player Name").GetComponent<Text>();
+            var ring = (RectTransform)map.Find("Player Selection");
+            string Nick(Transform row) => row.Find("txt_name").GetComponent<Text>().text;
+            bool Focused(Transform row) => row.Find("selected").gameObject.activeSelf && name.isActiveAndEnabled &&
+                name.text == Nick(row) && ring.gameObject.activeInHierarchy &&
+                ring.anchoredPosition == ((RectTransform)map.Find(row.name)).anchoredPosition;
+            void CheckActor()
+            {
+                var selected = rows.SingleOrDefault(row => row.Find("selected").gameObject.activeSelf);
+                require(rows.Length == 10 && rows.All(row => !row.Find("Gear Detail").gameObject.activeSelf) &&
+                    (actor == "—" ? selected == null && !name.isActiveAndEnabled : selected != null && Focused(selected) &&
+                    actor.EndsWith(" · " + Nick(selected), StringComparison.Ordinal) &&
+                    map.Find("Player Status").GetComponent<Text>().text.StartsWith(actor.Split(' ')[0] + " · ", StringComparison.Ordinal)),
+                    $"The parked pointer must not override {actor} with {name.text} or open an equipment tooltip.");
+            }
+            // Repeat uGUI's enter + zero-delta move after the log has disappeared, at the actual button location.
+            var hits = new System.Collections.Generic.List<RaycastResult>();
+            EventSystem.current.RaycastAll(cursor, hits);
+            require(hits.Count > 0, "The event button should uncover the spectator.");
+            cursor.pointerCurrentRaycast = hits[0];
+            var hit = hits[0].gameObject.transform;
+            for (var t = hit; t != null && t != viewer; t = t.parent)
+            {
+                ExecuteEvents.Execute(t.gameObject, cursor, ExecuteEvents.pointerEnterHandler);
+                ExecuteEvents.Execute(t.gameObject, cursor, ExecuteEvents.pointerMoveHandler);
+            }
+            CheckActor();
+            for (var t = hit; t != null && t != viewer; t = t.parent)
+                ExecuteEvents.Execute(t.gameObject, cursor, ExecuteEvents.pointerExitHandler);
+
+            // A second stationary entry over a living rival's equipment also must not change focus.
+            var other = rows.First(row => !row.Find("selected").gameObject.activeSelf && row.Find("gear").gameObject.activeInHierarchy);
+            var gear = other.Find("gear");
+            var over = DraftPointerAt(gear);
+            void CheckEquipmentHit()
+            {
+                var target = over.pointerCurrentRaycast.gameObject;
+                require(target != null && ExecuteEvents.GetEventHandler<IPointerEnterHandler>(target) == gear.gameObject &&
+                    ExecuteEvents.GetEventHandler<IPointerMoveHandler>(target) == gear.gameObject &&
+                    ExecuteEvents.GetEventHandler<IPointerClickHandler>(target) == gear.gameObject,
+                    $"Unreachable equipment on {other.name} at {over.position}, hit {target?.name}, " +
+                    $"depth {gear.GetComponent<Image>().depth}, culled {gear.GetComponent<Image>().canvasRenderer.cull}.");
+            }
+            CheckEquipmentHit();
+            foreach (var target in new[] { gear, other })
+                ExecuteEvents.Execute(target.gameObject, over, ExecuteEvents.pointerEnterHandler);
+            CheckActor();
+            over.delta = Vector2.right;
+            over.position += over.delta;
+            EventSystem.current.RaycastAll(over, hits);
+            over.pointerCurrentRaycast = hits.FirstOrDefault();
+            CheckEquipmentHit();
+            foreach (var target in new[] { gear, other })
+                ExecuteEvents.Execute(target.gameObject, over, ExecuteEvents.pointerMoveHandler);
+            require(Focused(other) && other.Find("Gear Detail").gameObject.activeSelf,
+                "Moving inside the same row must resume the preview and equipment tooltip.");
+            foreach (var target in new[] { gear, other })
+                ExecuteEvents.Execute(target.gameObject, over, ExecuteEvents.pointerExitHandler);
+            CheckActor();
+        }
+
         private IEnumerable CheckFpsReplayLogs(Transform viewer, string tab, Func<string, IEnumerable> capture,
             Action<bool, string> require)
         {
@@ -138,6 +205,9 @@ namespace ESportsClub.Club
             IEnumerable Watch(string target, string back, string label, string source, bool landing = false)
             {
                 string original = Read(source);
+                string actor = landing ? Read("Utility Feed/Event 1/Watch/Text") :
+                    label == "C4" ? Read("C4 Feed/Event 1/Player") : null;
+                var cursor = actor == null ? null : DraftPointerAt(Find(target));
                 Press(target);
                 yield return null;
                 double end = Time.realtimeSinceStartupAsDouble + 14;
@@ -148,6 +218,14 @@ namespace ESportsClub.Club
                 if (landing)
                     require(viewer.Find("Battlefield/Utility landing")?.gameObject.activeInHierarchy == true,
                         "Stop on the frame with the grenade landing.");
+                if (actor != null)
+                {
+                    // Seek can re-enable a previously dead player's gear in the same Update as
+                    // the return button. Give those Graphics a canvas depth before raycasting.
+                    yield return null;
+                    Canvas.ForceUpdateCanvases();
+                    CheckFpsEventFocus(viewer, cursor, actor, require);
+                }
                 foreach (var step in capture(label + "View")) yield return step;
                 ClickStandalone(button);
                 yield return null;
