@@ -80,10 +80,13 @@ namespace ESportsClub.Club
 
             noMembers = Label("No Trainees", page, font, "", 24, new Vector2(.04f, .4f),
                 new Vector2(.6f, .72f), TextAnchor.MiddleCenter);
-            actionBar = Rect("Training Tools", page, new Vector2(.665f, .004f), new Vector2(.98f, .054f));
-            AddButton("Compare Training Plans", actionBar, font, "", Vector2.zero, new Vector2(.34f, 1), () => Compare(false));
-            AddButton("Recent Training Results", actionBar, font, "", new Vector2(.355f, 0), new Vector2(.66f, 1), () => Compare(true));
-            AddButton("Open Training Reports", actionBar, font, "", new Vector2(.675f, 0), Vector2.one, () => openReports());
+            actionBar = Rect("Training Tools", page, new Vector2(.665f, .009f), new Vector2(.98f, .049f));
+            TrainingAction("Compare Training Plans", actionBar, font, "", Vector2.zero, new Vector2(.33f, 1),
+                () => Compare(false));
+            TrainingAction("Recent Training Results", actionBar, font, "", new Vector2(.35f, 0), new Vector2(.65f, 1),
+                () => Compare(true), false);
+            TrainingAction("Open Training Reports", actionBar, font, "", new Vector2(.67f, 0), Vector2.one,
+                () => openReports(), false);
 
             sidebar = new LegacyOpeningTrainingSidebar(original, contract, emotion, () =>
             {

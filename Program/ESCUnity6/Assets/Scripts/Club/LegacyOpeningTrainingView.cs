@@ -12,8 +12,7 @@ namespace ESportsClub.Club
 {
     internal sealed partial class LegacyOpeningTrainingView
     {
-        private static readonly Color NormalRow = new Color32(54, 61, 74, 255);
-        private static readonly Color SelectedRow = new Color32(40, 93, 120, 255);
+        private readonly RectTransform comparisonHint;
         private readonly RectTransform comparisonTabs;
         private readonly Button comparison;
         private readonly Transform[] comparisonHeads = new Transform[8];
@@ -26,6 +25,7 @@ namespace ESportsClub.Club
         private readonly Action refreshCaptions;
         private readonly Button[] memberRows = new Button[8];
         private readonly Button[] planRows = new Button[7];
+        private readonly Image[] planIcons;
         private readonly Button[] pageNumbers = new Button[5];
         private int firstPage, displayedPage;
         private readonly Button locatePlan;
@@ -34,9 +34,6 @@ namespace ESportsClub.Club
         private LegacyOpeningMobaPickSelector trainingHeroes;
         private Action showPlayers;
         private readonly Text plansHeading;
-        private static readonly Lazy<Sprite> PageArrow = new(() =>
-            Resources.Load<GameObject>("UI/Club/create_club").GetComponentsInChildren<Image>(true)
-                .Select(image => image.sprite).FirstOrDefault(sprite => sprite != null && sprite.name == "btn_arrow6"));
         private readonly Button previousMember, nextMember, previousPlan, nextPlan, guide, start, stop, reports, research;
         private readonly Text memberTitle, memberStats, planTitle, planDetails, progress, restriction;
         private readonly Image trainingIcon;
@@ -113,11 +110,27 @@ namespace ESportsClub.Club
             plansHeading = Heading("Training Plans Heading", programs, "训练计划", 0.06f, 0.94f);
             locatePlan = TrainingAction("Locate Training Plan", programs, font, "", new Vector2(.53f, .9f),
                 new Vector2(.95f, .98f), () => { planPage = displayedPage; Refresh(); }, false);
+            var activities = Resources.Load<GameObject>("UI/Club/training_plan").transform
+                .Find("Scroll View/Viewport/Content/Activities/Title");
+            Button Choice(string name, Transform parent, Vector2 min, Vector2 max, Action click)
+            {
+                var rect = (RectTransform)UnityEngine.Object.Instantiate(activities.Find("Navigation/1"), parent, false);
+                rect.anchorMin = min;
+                rect.anchorMax = max;
+                rect.offsetMin = rect.offsetMax = Vector2.zero;
+                var label = CopyText(rect, "Text", "");
+                label.font = font;
+                label.fontSize = label.resizeTextMaxSize = 18;
+                label.raycastTarget = false;
+                var button = BindAction(rect, name, click);
+                button.image.sprite = null;
+                return button;
+            }
             for (int i = 0; i < memberRows.Length; i++)
             {
                 int row = i;
                 float top = .891f - i * .089f;
-                var button = memberRows[i] = AddButton($"Training Member {i}", roster, font, "",
+                var button = memberRows[i] = Choice($"Training Member {i}", roster,
                     new Vector2(.035f, top - .082f), new Vector2(.965f, top), () =>
                     {
                         memberIndex = memberPage * memberRows.Length + row;
@@ -137,16 +150,30 @@ namespace ESportsClub.Club
                 foreach (var graphic in head.GetComponentsInChildren<Graphic>(true))
                     graphic.raycastTarget = false;
             }
+            planIcons = new Image[planRows.Length];
             for (int i = 0; i < planRows.Length; i++)
             {
                 int row = i;
                 float top = 0.88f - i * 0.107f;
-                planRows[i] = AddButton($"Training Plan {i}", programs, font, "", new Vector2(0.05f, top - 0.089f),
+                var button = planRows[i] = Choice($"Training Plan {i}", programs, new Vector2(0.05f, top - 0.089f),
                     new Vector2(0.95f, top), () =>
                     {
                         planIndex = planPage * planRows.Length + row;
                         Refresh();
                     });
+                var label = button.GetComponentInChildren<Text>();
+                label.rectTransform.anchorMin = new Vector2(.19f, 0);
+                label.rectTransform.anchorMax = new Vector2(.985f, 1);
+                label.alignment = TextAnchor.MiddleLeft;
+                label.supportRichText = true;
+                var icon = planIcons[i] = UnityEngine.Object.Instantiate(
+                    activities.Find("TrainingPlan1/Bg/Icon").GetComponent<Image>(), button.transform, false);
+                icon.name = "Icon";
+                icon.rectTransform.anchorMin = new Vector2(.018f, .09f);
+                icon.rectTransform.anchorMax = new Vector2(.17f, .91f);
+                icon.rectTransform.offsetMin = icon.rectTransform.offsetMax = Vector2.zero;
+                icon.preserveAspect = true;
+                icon.raycastTarget = false;
             }
             Button Page(string name, RectTransform target, bool next, Action action) =>
                 TrainingAction(name, target, font, next ? "下一页" : "上一页", new Vector2(next ? 0.52f : 0.05f, .094f),
@@ -155,18 +182,18 @@ namespace ESportsClub.Club
             nextMember = Page("Next Training Members", roster, true, () => { memberPage++; Refresh(); });
             Button Arrow(string name, float left, int step)
             {
-                var button = AddButton(name, programs, font, "", new Vector2(left, .03f),
-                    new Vector2(left + .12f, .105f), () => { planPage += step; Refresh(); });
-                button.image.color = NormalRow;
-                var arrow = Rect("Image (1)", button.transform, new Vector2(.18f, .08f), new Vector2(.82f, .92f))
-                    .gameObject.AddComponent<Image>();
-                arrow.sprite = PageArrow.Value;
+                var rect = (RectTransform)UnityEngine.Object.Instantiate(
+                    activities.Find(step < 0 ? "BtnLeft" : "BtnRight"), programs, false);
+                rect.anchorMin = new Vector2(left, .03f);
+                rect.anchorMax = new Vector2(left + .12f, .105f);
+                rect.offsetMin = rect.offsetMax = Vector2.zero;
+                // The planner's full-card hit area would cover the rows above compact pagination.
+                rect.Find("Image").gameObject.SetActive(false);
+                var arrow = rect.Find("Image (1)").GetComponent<Image>();
+                arrow.rectTransform.sizeDelta = new Vector2(20, 40);
                 arrow.preserveAspect = true;
                 arrow.raycastTarget = false;
-                arrow.color = new Color32(159, 161, 169, 255);
-                if (step < 0)
-                    arrow.rectTransform.localRotation = Quaternion.Euler(0, 0, 180);
-                return button;
+                return BindAction(rect, name, () => { planPage += step; Refresh(); });
             }
             previousPlan = Arrow("Previous Training Plans", .05f, -1);
             nextPlan = Arrow("Next Training Plans", .83f, 1);
@@ -174,7 +201,7 @@ namespace ESportsClub.Club
             {
                 int slot = i;
                 float left = .18f + i * .13f;
-                pageNumbers[i] = AddButton($"Training Page {i}", programs, font, "", new Vector2(left, .03f),
+                pageNumbers[i] = Choice($"Training Page {i}", programs, new Vector2(left, .03f),
                     new Vector2(left + .12f, .105f), () => { planPage = firstPage + slot; Refresh(); });
             }
 
@@ -260,7 +287,7 @@ namespace ESportsClub.Club
             for (int i = 0; i < periods.Length; i++)
             {
                 int choice = i;
-                periods[i] = AddButton($"Training Period {i}", trends, font, "", new Vector2(.04f + i * .23f, .88f),
+                periods[i] = Choice($"Training Period {i}", trends, new Vector2(.04f + i * .23f, .88f),
                     new Vector2(.25f + i * .23f, .96f), () => { period = choice; Refresh(); });
             }
             leaveChanges = TrainingAction("Return From Training Changes", trends, font, "", new Vector2(.73f, .88f),
@@ -286,6 +313,7 @@ namespace ESportsClub.Club
                 trendRows[i] = (row.Find("name").GetComponent<Text>(), row.Find("Slider/num").GetComponent<Text>(),
                     row.Find("Slider/add").GetComponent<Text>(), current, (RectTransform)row.Find("Slider/Slider (1)"));
             }
+            comparisonHint = LegacyOpeningTrainingHint.Create(root, font, "Training Comparison Hint");
             refreshCaptions = BindCaptions(root.gameObject);
             CreateOriginal(font, close, openResearch, openReports, assets, contract, emotion);
             Close();
@@ -338,6 +366,15 @@ namespace ESportsClub.Club
         private static Color32 ChangeColor(float delta) => delta > 0 ? new Color32(166, 240, 101, 255) :
             delta < 0 ? new Color32(253, 110, 110, 255) : new Color32(224, 229, 238, 255);
 
+        private void SetComparisonAbility(Text label, string name, int index)
+        {
+            label.text = name;
+            label.raycastTarget = true;
+            if (!label.TryGetComponent<LegacyOpeningTrainingHint>(out var hint))
+                hint = label.gameObject.AddComponent<LegacyOpeningTrainingHint>();
+            hint.Bind(comparisonHint, league.GameType == LegacyOpeningConfig.Game.FPS, index);
+        }
+
         private void RefreshChanges(Member member)
         {
             SetRow(periods[0], Localize("周（周五起）", "Week (Fri)"), period == 0);
@@ -354,7 +391,7 @@ namespace ESportsClub.Club
                 var row = trendRows[i];
                 float before = baseline.values[i], current = member.Draft.Abilities[i];
                 float delta = current - before;
-                row.Name.text = names[i];
+                SetComparisonAbility(row.Name, names[i], i);
                 row.Start.text = before.ToString("0.00");
                 row.Fill.sizeDelta = new Vector2(245.6f * Mathf.Clamp01(before / 100f), row.Fill.sizeDelta.y);
                 row.Change.text = delta.ToString("+0.00;-0.00;0.00");
@@ -457,7 +494,7 @@ namespace ESportsClub.Club
                 var row = historyRows[i];
                 float before = result.Before[i], after = result.After[i];
                 float delta = after - before;
-                row.Name.text = labels[i];
+                SetComparisonAbility(row.Name, labels[i], i);
                 row.Before.text = FormattableString.Invariant($"{before:0.00}");
                 row.After.text = FormattableString.Invariant($"{after:0.00}");
                 row.Delta.text = FormattableString.Invariant($"{delta:+0.00;-0.00;0.00}");
@@ -602,7 +639,9 @@ namespace ESportsClub.Club
                     row.interactable && member.Draft.Endurance < plan.EnduranceCost);
                 string xpCost = Cost(plan.ExperienceCost, Localize("经验", "XP"),
                     row.interactable && member.Experience < plan.ExperienceCost);
-                row.GetComponentInChildren<Text>().supportRichText = true;
+                var icon = planIcons[index];
+                icon.sprite = LegacyOpeningPlayerCardArt.TrainingIcon(plan.Icon);
+                icon.gameObject.SetActive(icon.sprite != null);
                 SetRow(row, $"{LegacyOpeningCoachView.TrainingPlanName(plan)}\n{Duration(plan.Days)} · {staminaCost} · {xpCost}",
                     displayed?.Id == plan.Id);
             }
@@ -1044,7 +1083,7 @@ namespace ESportsClub.Club
 
         private static void SetRow(Button row, string caption, bool selected)
         {
-            row.image.color = selected ? SelectedRow : NormalRow;
+            row.image.color = selected ? new Color32(89, 98, 120, 255) : new Color32(59, 65, 80, 255);
             row.GetComponentInChildren<Text>().text = caption;
         }
 

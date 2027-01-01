@@ -4,6 +4,7 @@ using System.Collections;
 using System.IO;
 using System.Linq;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 using Email = ESportsClub.Club.LegacyOpeningSettings.EmailType;
 
@@ -154,6 +155,48 @@ namespace ESportsClub.Club
                 details.Find("Training History Title").GetComponent<Text>().text == LegacyOpeningTrainingView.ResultTitle(league, finished),
                 "Keep the selected finisher in the original training frame without confirming.");
             var abilityNames = LegacyOpeningTrainingView.AbilityNames(league);
+            var help = (RectTransform)panel.parent.Find("Training Comparison Hint");
+            var descriptions = new string[5];
+            IEnumerable InspectAbilityHints(Transform page, bool history)
+            {
+                var hits = new System.Collections.Generic.List<RaycastResult>();
+                var corners = new Vector3[4];
+                var text = help.Find("content/content").GetComponent<Text>();
+                for (int i = 0; i < descriptions.Length; i++)
+                {
+                    var row = page.Find((history ? "Completed Training Ability " : "Training Ability Row ") + i);
+                    var name = row.Find("name").GetComponent<Text>();
+                    var target = name.rectTransform;
+                    var point = target.TransformPoint(new Vector2(target.rect.xMin + 20, target.rect.center.y));
+                    var pointer = new PointerEventData(EventSystem.current)
+                    {
+                        position = RectTransformUtility.WorldToScreenPoint(name.canvas.worldCamera, point)
+                    };
+                    EventSystem.current.RaycastAll(pointer, hits);
+                    require(name.text == abilityNames[i] && hits.Count > 0 && hits[0].gameObject == name.gameObject,
+                        $"Reach the ability name on {row.name}.");
+                    ExecuteEvents.Execute(name.gameObject, pointer, ExecuteEvents.pointerEnterHandler);
+                    Canvas.ForceUpdateCanvases();
+                    if (history) descriptions[i] = text.text;
+                    if (i == (history ? 0 : 4))
+                    {
+                        string keyword = history
+                            ? LegacyTitleGameSettings.Localize(fps ? "命中率" : "一对一", fps ? "accuracy" : "duels")
+                            : LegacyTitleGameSettings.Localize(fps ? "战术强度" : "支援队友", fps ? "tactic strength" : "supports");
+                        require(text.text.Contains(keyword), "Use the selected game's localized ability explanation.");
+                        foreach (var step in Capture(history ? "ResultHint" : "ChangeHint")) yield return step;
+                    }
+                    help.GetWorldCorners(corners);
+                    require(help.gameObject.activeInHierarchy && text.text.Length > 0 && descriptions[i] == text.text &&
+                        text.preferredHeight <= text.rectTransform.rect.height + 1 &&
+                        corners.All(p => p.x >= 0 && p.y >= 0 && p.x <= Screen.width && p.y <= Screen.height) &&
+                        !help.GetComponentsInChildren<Graphic>().Any(g => g.raycastTarget) && !letter.IsAcknowledged,
+                        $"Read the same nonblocking ability explanation on {row.name} without confirming mail.");
+                    ExecuteEvents.Execute(name.gameObject, pointer, ExecuteEvents.pointerExitHandler);
+                    require(!help.gameObject.activeSelf, "Dismiss the comparison hint on pointer exit.");
+                }
+                require(descriptions.Distinct().Count() == 5, "Each of the five abilities needs its own explanation.");
+            }
             for (int i = 0; i < 5; i++)
             {
                 var row = details.Find($"Completed Training Ability {i}");
@@ -165,6 +208,7 @@ namespace ESportsClub.Club
                         $"{finished.After[i] - finished.Before[i]:+0.00;-0.00;0.00}"),
                     "Keep all five recorded before, net and after values on the original ability rows.");
             }
+            foreach (var step in InspectAbilityHints(details, true)) yield return step;
             int firstRow = Array.FindIndex(team, m => m.Id == letter.Completions[0].MemberId);
             int secondRow = Array.FindIndex(team, m => m.Id == finished.MemberId);
             require(firstRow / 8 == secondRow / 8, "Expected both finishers on the same roster page.");
@@ -183,12 +227,40 @@ namespace ESportsClub.Club
             foreach (var step in Capture("Changes")) yield return step;
             press("Training Period 1");
             yield return null;
+            foreach (var step in InspectAbilityHints(panel.Find("Training Trends"), false)) yield return step;
             press("Recent Training Results");
             yield return null;
             press("Select Previous Training Plan");
             foreach (var step in Capture("Comparison")) yield return step;
             require(!letter.IsAcknowledged && !button("Show Training Comparison").IsInteractable() &&
                 league.Training.GetActive(finished.MemberId) == null, "Reusing a course must only preselect it.");
+            var options = league.Training.PlansOn(day);
+            require(options[0].Id == finished.PlanId, "Revisit the fixture's first basic training plan.");
+            var selectedButton = button("Training Plan 0");
+            var icon = selectedButton.transform.Find("Icon").GetComponent<Image>();
+            require(icon.gameObject.activeInHierarchy && icon.sprite != null && !icon.raycastTarget &&
+                icon.sprite == LegacyOpeningPlayerCardArt.TrainingIcon(options[0].Icon),
+                "The preselected training card must show its own original icon.");
+            if (button("Next Training Plans").IsInteractable())
+            {
+                press("Next Training Plans");
+                yield return null;
+                require(button("Locate Training Plan").IsInteractable() &&
+                    icon.sprite == LegacyOpeningPlayerCardArt.TrainingIcon(options[7].Icon),
+                    "Paging must refresh the card art and preserve the previous selection.");
+                press("Previous Training Plans");
+                yield return null;
+                require(icon.sprite == LegacyOpeningPlayerCardArt.TrainingIcon(options[0].Icon),
+                    "Return to the original plan icon.");
+            }
+            var before = league.AllPlayerMembers.Single(m => m.Id == finished.MemberId);
+            var resources = (before.Draft.Endurance, before.Experience);
+            press(selectedButton.name);
+            yield return null;
+            var after = league.AllPlayerMembers.Single(m => m.Id == finished.MemberId);
+            require(league.Training.GetActive(finished.MemberId) == null && !letter.IsAcknowledged &&
+                resources == (after.Draft.Endurance, after.Experience),
+                "Inspecting the training card must not start or charge for it.");
             press("Compare Training Players");
             foreach (var step in Capture("ComparePlayer")) yield return step;
             press("Cancel Training Player");
@@ -200,8 +272,17 @@ namespace ESportsClub.Club
                 press("Cancel Training Coach");
                 yield return null;
             }
+            press("Return to Training Overview");
+            foreach (var step in Capture("Overview")) yield return step;
+            press("Compare Training Plans");
+            yield return null;
+            press("Return to Training Overview");
+            yield return null;
             press("Recent Training Results");
             yield return null;
+            require(details.Find("Training History Title").GetComponent<Text>().text ==
+                LegacyOpeningTrainingView.ResultTitle(league, finished) && !letter.IsAcknowledged,
+                "The overview shortcuts must retain the selected finisher and unconfirmed report.");
             press("Open Training Reports");
             foreach (var step in Capture("Return")) yield return step;
             require(!letter.IsAcknowledged && button("Training Table Row " + second) != null,
