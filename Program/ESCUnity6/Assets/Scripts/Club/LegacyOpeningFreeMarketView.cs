@@ -243,7 +243,6 @@ namespace ESportsClub.Club
         private readonly Font font;
         private readonly Action changed;
         private readonly Text count, details, total, status, reserveHeading;
-        private readonly Text[] clauses = new Text[5];
         private readonly Button[] clauseButtons = new Button[10];
         private readonly LegacyPlayerOfferReactions reactions = new();
         private readonly RectTransform chances;
@@ -380,7 +379,7 @@ namespace ESportsClub.Club
                 RefreshFilteredOffers();
             });
             reportHeading = Label("Scout Report Source", panel, "", 17, .215f, .895f, .615f, .985f);
-            budgetButton = Button("Free Agent Budget", panel, "", () =>
+            budgetButton = LegacyOpeningContractMarketView.LineupButton(font, "Free Agent Budget", panel, "", () =>
                 budget.Show(root, marketControls, font, options, index => Change(index, -1),
                     selected != null && league.Recruitment.OffersLeft(selected, date) == 0), .62f, .90f, .775f, .96f);
             count = Label("Roster Count", panel, "", 15, 0.79f, 0.9f, 0.86f, 0.98f);
@@ -459,7 +458,8 @@ namespace ESportsClub.Club
             startSearch = Button("Start Renewal Search", panel, "", StartSearch, 0.26f, 0.006f, 0.45f, 0.058f);
             searchInfo = Label("Renewal Search Status", panel, "", 16, 0.46f, 0.006f, 0.975f, 0.058f);
             contract = Rect("Free Agent Contract", panel, 0.41f, 0.065f, 0.975f, 0.87f);
-            details = Label("Candidate Details", contract, "", 21, 0, 0.84f, .745f, 1);
+            squadPortrait = ContractHeader();
+            details = Label("Candidate Details", contract, "", 20, .155f, .852f, .751f, .994f);
             // UIContractStaff shares UIContractPlayer's chance1–3 layout, crossed boxes and common atlas.
             var chance = UnityEngine.Object.Instantiate(Resources.Load<GameObject>("UI/Club/staff_contract_offer")
                 .transform.Find("Player/chance"), contract, false);
@@ -487,15 +487,15 @@ namespace ESportsClub.Club
             contractRole.onValueChanged.AddListener(_ => InvalidateOffer());
 
             string[] terms = { "月薪", "合同赛季", "违约金", "签字费", "胜场奖金" };
-            for (int i = 0; i < clauses.Length; i++)
+            for (int i = 0; i < squadClauses.Length; i++)
             {
                 int index = i;
                 float top = .748f - i * .063f;
                 float bottom = top - .057f;
                 reactions.Attach(i + 1, Label("Clause " + i, contract, terms[i], 18, 0, bottom, 0.38f, top), 26);
-                clauseButtons[i * 2] = Button("Previous Clause " + i, contract, "‹", () => Change(index, -1), 0.38f, bottom, 0.47f, top);
-                clauses[i] = Label("Contract Value " + i, contract, "", 18, 0.48f, bottom, 0.89f, top, TextAnchor.MiddleCenter);
-                clauseButtons[i * 2 + 1] = Button("Next Clause " + i, contract, "›", () => Change(index, 1), 0.91f, bottom, 1, top);
+                clauseButtons[i * 2] = Button("Previous Clause " + i, contract, "‹", () => Change(index, -1), .38f, bottom, .446f, top);
+                squadClauses[i] = SquadClause(i, bottom, top);
+                clauseButtons[i * 2 + 1] = Button("Next Clause " + i, contract, "›", () => Change(index, 1), .934f, bottom, 1, top);
             }
             reactions.Attach(6, Label("Clause 5", contract, "联赛冠军奖", 18, 0, .367f, .38f, .433f), 26);
             titleBonus = new LegacyPlayerSeasonBonus(contract, font, "Free Agent Title Bonus", new Vector2(.69f, .40f),
@@ -1624,6 +1624,7 @@ namespace ESportsClub.Club
                         Localize("已过期 · 最后签约日 ", "Expired · Last day to sign ") + FormatDate(candidate.Expires.AddDays(-1));
                     var previous = Button("Past Scout Candidate", candidates, $"{label} · {state}",
                         () => ReviewSigningRequested?.Invoke(member), 0, top - 0.9f / candidateRows, 1, top);
+                    SquadMember(previous, player, i);
                     previous.interactable = member != null && ReviewSigningRequested != null;
                     continue;
                 }
@@ -1639,6 +1640,7 @@ namespace ESportsClub.Club
                 var follow = Button("Follow Free Agent", candidates, "", () => ToggleFreeFollow(candidate),
                     .745f, top - .9f / candidateRows, 1, top);
                 LegacyOpeningHomeView.StyleMarketFollow(follow, IsFollowed(candidate));
+                SquadMember(button, player, i);
                 button.image.color = CandidateRowColor(candidate, i);
             }
 
@@ -1656,8 +1658,11 @@ namespace ESportsClub.Club
             var identity = draft.PlayerIdentity;
             string origin = LegacyRegionLabels.Origin(league.IdentityEditConfig.DisplayNation(identity.Nation, identity.Nation),
                 identity.Nation, identity.Region);
+            LegacyOpeningContractPortrait.Show(squadPortrait, identity);
+            string rating = RatingKnown(selected) ? $"{draft.GetOverallRating(league.RatingMagnification):0.0}" :
+                Localize("未知", "Unknown");
             details.text = $"{identity.Nickname}  ·  {Role(draft)}\n" +
-                $"{origin}  |  {LegacyTitleGameSettings.Localize("能力", "Rating")} {draft.GetOverallRating(league.RatingMagnification):0.0}";
+                $"{origin}  |  {Localize("评分", "Rating")} {rating}";
             if (selected.ScoutKnowledge.HasValue)
             {
                 var info = league.Scouting.ProspectReport(selected, date);
@@ -1677,12 +1682,6 @@ namespace ESportsClub.Club
                         $"\nShort by {Dollars(combined - league.Balance)} for both fees")
                     : Localize($"\n两笔合计 {Dollars(combined)}", $"\nBoth fees: {Dollars(combined)}");
             }
-            clauses[0].text = Dollars(offer.Terms.MonthlySalary);
-            string expiry = FormatDate(offer.Terms.EndDate);
-            clauses[1].text = FormatContractSeasons(offer.Terms.Seasons) + Localize($" · {expiry} 到期", $" · Ends {expiry}");
-            clauses[2].text = Dollars(offer.Terms.Penalty);
-            clauses[3].text = Dollars(offer.SigningFee);
-            clauses[4].text = Dollars(offer.Terms.MatchBonus);
             int left = market.OffersLeft(selected, date);
             ShowChances(draft.Growth.Patience, left);
             reactions.Refresh(market.KnownReactions(selected, date, Choice()));
@@ -1724,6 +1723,8 @@ namespace ESportsClub.Club
             foreach (var button in clauseButtons)
                 button.interactable = usable;
             contractRole.interactable = usable;
+            if (!showFreeList || !CanBrowseAgents)
+                RefreshSquadClauses(offer, usable);
             titleBonus.Refresh(market.Rules, offer, options[5], usable);
             bool affordable = market.CanAfford(offer);
             negotiate.interactable = usable && affordable;
@@ -1783,6 +1784,7 @@ namespace ESportsClub.Club
                         if (league.AllPlayerMembers.Contains(player))
                             ReviewSigningRequested?.Invoke(player);
                     }, 0, top - 0.18f, 1, top);
+                    SquadMember(row, player.Draft, i);
                     row.interactable = ReviewSigningRequested != null;
                 }
                 return;
@@ -1801,6 +1803,7 @@ namespace ESportsClub.Club
                     () => Promote(reserve, RoleIndex(reserve.Draft)), 0, top - 0.18f, contractTemplate == null ? .73f : .52f, top);
                 var choose = Button("Choose Reserve Slot", reserves, Localize("指定位置", "Pick slot"),
                     () => OpenSlots(reserve), contractTemplate == null ? .74f : .53f, top - 0.18f, contractTemplate == null ? 1 : .75f, top);
+                SquadMember(quick, reserve.Draft, i);
                 quick.interactable = choose.interactable = !league.MobaLineupLocked && salary > 0;
                 if (contractTemplate == null)
                     continue;
@@ -2093,6 +2096,21 @@ namespace ESportsClub.Club
         private Button Button(string name, Transform parent, string text, Action click,
             float left, float bottom, float right, float top)
         {
+            if (parent == marketBody || parent == contract || name is "Choose Reserve Slot" or
+                "Free Agent Squad Options" or "Scout Report Options")
+            {
+                bool primary = name is "Submit Free Agent Offer" or "Confirm Free Agent Signing" or "Start Renewal Search";
+                var control = FilterAction(parent, font, primary ? "btnSearch" : "btnReset", name, left, right, click);
+                var area = (RectTransform)control.transform;
+                area.anchorMin = new Vector2(left, bottom);
+                area.anchorMax = new Vector2(right, top);
+                area.offsetMin = area.offsetMax = Vector2.zero;
+                var label = control.GetComponentInChildren<Text>(true);
+                label.name = "Label";
+                label.text = text;
+                label.supportRichText = false;
+                return control;
+            }
             var rect = Rect(name, parent, left, bottom, right, top);
             var background = rect.gameObject.AddComponent<Image>();
             background.color = ButtonColor;

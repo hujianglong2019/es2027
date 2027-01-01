@@ -220,7 +220,7 @@ namespace ESportsClub.Club
                 return sortColumn switch
                 {
                     "follow" => IsFollowed(row.candidate),
-                    "rating" => player.GetOverallRating(league.RatingMagnification),
+                    "rating" => RatingKnown(row.candidate) ? player.GetOverallRating(league.RatingMagnification) : 0,
                     "id" => player.PlayerIdentity.Nickname,
                     "age" => date.Year - player.PlayerIdentity.BirthDate.Year,
                     "position" => RoleIndex(player),
@@ -274,7 +274,8 @@ namespace ESportsClub.Club
             Cell("Age").text = (date.Year - identity.BirthDate.Year).ToString();
             Cell("position").text = Role(player);
             Cell("style").text = player.Development.Styles.Count.ToString();
-            Cell("rating").text = $"{player.GetOverallRating(league.RatingMagnification):0.0}";
+            Cell("rating").text = RatingKnown(candidate) ? $"{player.GetOverallRating(league.RatingMagnification):0.0}" :
+                Localize("未知", "Unknown");
             var flag = row.Find("Nation").GetComponent<Image>();
             LegacyRosterPortraits.ShowNationFlag(flag, identity.Nation);
             flag.rectTransform.anchoredPosition += Vector2.up * 9;

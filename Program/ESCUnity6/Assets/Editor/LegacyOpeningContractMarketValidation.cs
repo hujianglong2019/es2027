@@ -3431,8 +3431,9 @@ namespace ESportsClub.Editor
                 }
                 Click(home, "Confirm Free Agent Signing");
                 int displayOrder = priorOrder is >= 0 and <= 2 ? priorOrder : 0;
-                Check(term.Contains(Reserves(league)[i].Contract.EndDate.ToString(patterns[displayOrder], CultureInfo.InvariantCulture)),
-                    "The displayed expiry must match the signed contract.");
+                string signedEnd = Reserves(league)[i].Contract.EndDate.ToString(patterns[displayOrder], CultureInfo.InvariantCulture);
+                Check(term.Contains(signedEnd),
+                    $"The displayed expiry must match the signed contract. Offer {i + 1} showed '{term}', expected {signedEnd}.");
                 Check(league.Balance == before - (long)Read(revised, "SigningFee") && league.Balance < before &&
                     Reserves(league).Length == i + 1 && Reserves(league)[i].Contract.MatchBonus > 0 &&
                     Reserves(league)[i].Contract.SeasonBonus == (long)Read(revised, "BaseSalary") * (i == 0 ? 5 : 8),

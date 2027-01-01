@@ -255,18 +255,27 @@ namespace ESportsClub.Club
             return FormatMoney(offer.Terms.MonthlySalary - before, true);
         }
 
-        private List<string> ClauseOptions(int clause, Choice initial)
+        internal static IEnumerable<Offer> ClauseOffers(LegacyOpeningLeague league, int clause, Choice initial,
+            Func<Choice, Offer> quote)
         {
-            if (clause == 0)
-                return new List<string> { Localize("首发", "Starter"), Localize("替补", "Bench") };
-            var items = new List<string>();
             var values = Enumerable.Range(1, 6).Select(initial.Option).ToArray();
             for (int i = 0; i < league.Recruitment.Rules.Choices[clause - 1].Length; i++)
             {
                 values[clause - 1] = i;
                 var choice = new Choice(values[0], values[1], values[2], values[3], values[4],
                     initial.Starter, values[5]);
-                var offer = Quote(choice);
+                yield return quote(choice);
+            }
+        }
+
+        private List<string> ClauseOptions(int clause, Choice initial)
+        {
+            if (clause == 0)
+                return new List<string> { Localize("首发", "Starter"), Localize("替补", "Bench") };
+            var items = new List<string>();
+            foreach (var offer in ClauseOffers(league, clause, initial, Quote))
+            {
+                int i = items.Count;
                 items.Add(clause switch
                 {
                     1 => FormatMoney(offer.Terms.MonthlySalary) +

@@ -518,6 +518,61 @@ namespace ESportsClub.Club
             }
             if (!fromLetter)
             {
+                var beforePlan = league.PlayerTeam.Members.ToArray();
+                int planPoints = league.CupPoints;
+                var freeRow = home.GetComponentsInChildren<Button>().First(b => b.name == "Free Agent");
+                var freeScroll = freeRow.GetComponentInParent<ScrollRect>();
+                freeScroll.StopMovement();
+                freeScroll.verticalNormalizedPosition = 1;
+                yield return null;
+                var agentName = freeRow.transform.Find("nickName").GetComponent<Text>().text;
+                ClickStandalone(freeRow);
+                foreach (var step in Capture("Options")) yield return step;
+                press("Free Agent Squad Options");
+                foreach (var step in Capture("Squad")) yield return step;
+                var teamPanel = GameObject.Find("Signed Reserves").transform;
+                var portraits = teamPanel.GetComponentsInChildren<LegacyRosterFaceView>();
+                require(portraits.Length == beforePlan.Length && portraits.All(p =>
+                {
+                    var rowRect = (RectTransform)p.transform.parent;
+                    var bounds = RectTransformUtility.CalculateRelativeRectTransformBounds(rowRect, p.transform);
+                    return bounds.min.y >= rowRect.rect.yMin - 1 && bounds.max.y <= rowRect.rect.yMax + 1 &&
+                        bounds.max.x < rowRect.rect.xMin + 45;
+                }), "Starter portraits must stay inside their own rows and clear the nation flags.");
+                var salaryMenu = home.GetComponentsInChildren<Dropdown>().Single(d => d.name == "Squad Clause 0");
+                var salaryText = salaryMenu.captionText.text;
+                int nextSalary = (salaryMenu.value + 1) % salaryMenu.options.Count;
+                ClickStandalone(salaryMenu);
+                foreach (var step in Capture("SquadSalary")) yield return step;
+                ClickStandalone(salaryMenu.GetComponentsInChildren<Toggle>().ElementAt(nextSalary));
+                for (int i = 0; i < 40 && salaryMenu.transform.Find("Dropdown List") != null; i++) yield return null;
+                require(salaryMenu.value == nextSalary && salaryMenu.captionText.text != salaryText &&
+                    !button("Confirm Free Agent Signing").IsInteractable() && league.Balance == cash,
+                    "Choosing the next salary must update the offer without signing it.");
+                press("Previous Clause 0");
+                yield return null;
+                require(salaryMenu.captionText.text == salaryText, "The menu and its step buttons must edit one offer.");
+                press("Plan Free Agent Placement");
+                foreach (var step in Capture("Plan")) yield return step;
+                var incoming = GameObject.Find("Incoming Reserve Card").transform;
+                require(incoming.Find("Name").GetComponent<Text>().text == agentName &&
+                    !incoming.Find("Overall").gameObject.activeSelf && button("Compare Reserve Slot 0") == null,
+                    "A free agent can plan a position without a contracted player's rating or comparison controls.");
+                press("Plan Free Agent Slot 2");
+                foreach (var step in Capture("Planned")) yield return step;
+                string Summary() => home.GetComponentsInChildren<Text>().Single(t => t.name == "Signing Summary").text;
+                string replaced = beforePlan[2].Draft.PlayerIdentity.Nickname;
+                require(Summary().Contains(replaced), "Show the outgoing starter before signing.");
+                press("Plan Free Agent Placement");
+                yield return null;
+                press("Plan Free Agent Bench");
+                foreach (var step in Capture("Bench")) yield return step;
+                require(!Summary().Contains(replaced) && beforePlan.SequenceEqual(league.PlayerTeam.Members) &&
+                    league.Balance == cash && league.CupPoints == planPoints &&
+                    league.AllPlayerMembers.Count() == roster,
+                    "Returning to the bench must clear the plan without signing, charging or changing the team.");
+                press("Free Market Tab");
+                yield return null;
                 press("Toggle Scout Candidates");
                 yield return null;
             }

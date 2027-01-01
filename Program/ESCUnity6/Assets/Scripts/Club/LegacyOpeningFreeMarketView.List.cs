@@ -116,7 +116,7 @@ namespace ESportsClub.Club
                     followOrder = FollowOrder.Default;
                     IComparable Value(Candidate c) => id switch
                     {
-                        "potential" => c.Player.GetOverallRating(league.RatingMagnification),
+                        "potential" => RatingKnown(c) ? c.Player.GetOverallRating(league.RatingMagnification) : 0,
                         "id" => c.Player.PlayerIdentity.Nickname,
                         "age" => date.Year - c.Player.PlayerIdentity.BirthDate.Year,
                         "position" => RoleIndex(c.Player),
@@ -382,8 +382,20 @@ namespace ESportsClub.Club
             }
             Cell("nickName").text = identity.Nickname;
             Cell("Age").text = (date.Year - identity.BirthDate.Year).ToString();
-            LegacyRosterStars.Bind(row.Find("potential/potential")).Show(
-                player.GetPotentialRating(league.RatingMagnification), player.GetOverallRating(league.RatingMagnification));
+            var rating = (RectTransform)row.Find("potential/potential");
+            if (RatingKnown(candidate))
+                LegacyRosterStars.Bind(rating).Show(player.GetPotentialRating(league.RatingMagnification),
+                    player.GetOverallRating(league.RatingMagnification));
+            else
+            {
+                rating.gameObject.SetActive(false);
+                var unknown = Label("Unknown Agent Rating", rating.parent, Localize("未知", "Unknown"),
+                    16, 0, 0, 1, 1, TextAnchor.MiddleCenter);
+                unknown.rectTransform.anchorMin = rating.anchorMin;
+                unknown.rectTransform.anchorMax = rating.anchorMax;
+                unknown.rectTransform.offsetMin = rating.offsetMin;
+                unknown.rectTransform.offsetMax = rating.offsetMax;
+            }
             row.Find("Position/Position3").gameObject.SetActive(false);
             row.Find("Position/Position2").gameObject.SetActive(false);
             Cell("Position/Position1/Text").text = Role(player);
