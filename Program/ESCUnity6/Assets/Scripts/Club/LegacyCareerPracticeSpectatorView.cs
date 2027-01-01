@@ -80,6 +80,17 @@ namespace ESportsClub.Club
                 {
                     int player = side * 5 + slot;
                     var row = team.Find(slot == 0 ? $"Player{number}Info" : $"Player{number}Info ({slot})");
+                    // The career prefab inherited a left-facing timer from the wider manager row.
+                    // Put both timers in the narrow gutter facing the map.
+                    var countdown = row.Find("dead/Text").GetComponent<Text>();
+                    var timer = countdown.rectTransform;
+                    timer.anchorMin = timer.anchorMax = new Vector2(side == 0 ? 1f : 0f, .5f);
+                    timer.anchoredPosition = new Vector2(side == 0 ? 21f : -21f, 0f);
+                    timer.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, 38f);
+                    countdown.resizeTextForBestFit = true;
+                    countdown.resizeTextMinSize = 18;
+                    countdown.resizeTextMaxSize = 24;
+                    countdown.raycastTarget = false;
                     var member = starting[player];
                     var data = career.PracticeMember(member.MemberId);
                     portraits[player] = Resources.Load<Sprite>(championList[member.HeroId].portrait);

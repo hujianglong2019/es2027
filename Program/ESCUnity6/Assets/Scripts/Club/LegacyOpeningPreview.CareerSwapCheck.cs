@@ -293,6 +293,7 @@ namespace ESportsClub.Club
                 }
                 return null;
             }
+            int timerSides = 0;
             foreach (string route in new[] { "Withdraw", "Quick", "Full" })
             {
                 int key = seed;
@@ -392,9 +393,42 @@ namespace ESportsClub.Club
                 }
                 map.Show(match.Capture());
                 foreach (var step in Page("Map")) yield return step;
+                // Respawn time starts on the first map tick after combat, not on the scorecard.
+                match.AdvanceTick();
+                var after = match.Capture();
+                map.Show(after);
+                if (after.Players.Any(player => player.RespawnSeconds > 0))
+                    foreach (var step in Page("Timers")) yield return step;
+                var hud = transform.Find("Original Player Career Match Spectator");
+                var bounds = new Vector3[4];
+                for (int i = 0; i < 10; ++i)
+                {
+                    int team = i / 5 + 1, slot = i % 5;
+                    string item = $"PlayerInfo{team}/Player{team}Info" + (slot == 0 ? "" : $" ({slot})");
+                    var card = (RectTransform)hud.Find(item);
+                    var timer = card.Find("dead/Text").GetComponent<Text>();
+                    timer.rectTransform.GetWorldCorners(bounds);
+                    float left = RectTransformUtility.WorldToScreenPoint(null, bounds[0]).x;
+                    float right = RectTransformUtility.WorldToScreenPoint(null, bounds[2]).x;
+                    card.GetWorldCorners(bounds);
+                    float edge = RectTransformUtility.WorldToScreenPoint(null, bounds[team == 1 ? 2 : 0]).x;
+                    require(left >= 0 && right <= Screen.width && (team == 1 ? left > edge : right < edge),
+                        $"{item} countdown must fit on the map side of the card.");
+                    var actor = after.Players[i];
+                    if (actor.Health > 0 || actor.RespawnSeconds <= 0)
+                    {
+                        require(!timer.isActiveAndEnabled || timer.text.Length == 0, "Hide expired timers.");
+                        continue;
+                    }
+                    require(timer.isActiveAndEnabled && timer.text == actor.RespawnSeconds.ToString() &&
+                        timer.cachedTextGenerator.characterCountVisible == timer.text.Length,
+                        $"{item} must show every digit of the respawn time.");
+                    timerSides |= team;
+                }
                 map.Dispose();
                 yield return null;
             }
+            require(timerSides == 3, $"Expected live respawn timers on both teams, got {timerSides}.");
         }
 
         private IEnumerable InspectMatchControls(Action<string> press, Action<bool, string> require,
