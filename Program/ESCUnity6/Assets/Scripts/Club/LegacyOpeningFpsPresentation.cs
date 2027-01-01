@@ -117,6 +117,78 @@ namespace ESportsClub.Club
                 badge.ShowFigure(figure, league.IdentityEditConfig.Colors);
         }
 
+        // Both UIPerGame overviews use UICompetitionScheduleItem's two UIClubIcon.ai_club links.
+        internal static Action BindPregameClubs(Transform overview, Font font, LegacyOpeningLeague league,
+            LegacyOpeningLeague.PlayerFixture fixture, DateTime day, Action changed) =>
+            BindPregameClubs(overview.parent, overview.Find("overview/clubicon1/club").GetComponent<TMP_Text>(),
+                overview.Find("overview/clubicon2/club").GetComponent<TMP_Text>(), font, league, fixture, day, changed);
+
+        internal static Action BindPregameClubs(Transform content, Graphic firstName, Graphic secondName, Font font,
+            LegacyOpeningLeague league, LegacyOpeningLeague.PlayerFixture fixture, DateTime day, Action changed)
+        {
+            var page = content.parent;
+            Action closeTeam = null;
+            var unbindFirst = Bind(firstName, fixture.Team1Id);
+            var unbindSecond = Bind(secondName, fixture.Team2Id);
+            return () =>
+            {
+                closeTeam?.Invoke();
+                unbindFirst();
+                unbindSecond();
+            };
+
+            Action Bind(Graphic name, int teamId)
+            {
+                name.raycastTarget = true;
+                if (name is TMP_Text title)
+                    title.fontStyle |= FontStyles.Underline;
+                else
+                {
+                    // UIPerGameCupRecordItem uses centred Text in the converted template. Keep the
+                    // rest of its wide name columns available for the containing map/game report.
+                    name.color = new Color32(110, 235, 255, 255);
+                    float inset = Mathf.Max(0f, (name.rectTransform.rect.width - ((Text)name).preferredWidth - 12f) * .5f);
+                    name.raycastPadding = new Vector4(inset, 0, inset, 0);
+                }
+                var link = name.GetComponent<Button>() ?? name.gameObject.AddComponent<Button>();
+                link.targetGraphic = name;
+                link.onClick.AddListener(Open);
+                return () => link.onClick.RemoveListener(Open);
+
+                void Open()
+                {
+                    if (closeTeam != null || !link.isActiveAndEnabled || !link.IsInteractable()) return;
+                    // Keep UIPerGame itself active for navigation and CapturePreparation, including
+                    // checkpoints made by watching or scouting a rival during an unfinished series.
+                    var controls = page.Cast<Transform>().Where(item => item != content && item.gameObject.activeSelf).ToArray();
+                    var home = (RectTransform)page.parent;
+                    var host = LegacyOpeningScheduleView.Rect("Pregame Club Browser", page, Vector2.one * .5f, Vector2.one * .5f);
+                    host.sizeDelta = home.rect.size;
+                    host.position = home.TransformPoint(home.rect.center);
+                    closeTeam = LegacyOpeningCupView.OpenClubLink(link, content, "Pregame Team", league, day,
+                        teamId, changed, Return, font, host);
+                    if (closeTeam == null)
+                    {
+                        Return();
+                        return;
+                    }
+                    foreach (var item in controls)
+                        item.gameObject.SetActive(false);
+
+                    void Return()
+                    {
+                        closeTeam = null;
+                        host.gameObject.SetActive(false);
+                        UnityEngine.Object.Destroy(host.gameObject);
+                        content.gameObject.SetActive(true);
+                        foreach (var item in controls)
+                            if (item != null) item.gameObject.SetActive(true);
+                        if (link.isActiveAndEnabled) link.Select();
+                    }
+                }
+            }
+        }
+
         internal static GameObject ShowPregame(Transform parent, LegacyOpeningLeague league,
             LegacyOpeningLeague.PlayerFixture fixture, Action start, Action changed, DateTime viewDay, LegacyOpeningFpsCupView cup,
             Action<LegacyOpeningFpsMatchResult> reviewMap)
@@ -221,6 +293,7 @@ namespace ESportsClub.Club
             var second = league.GetMatchTeam(fixture.Team2Id);
             Badge(title, "clubicon1", first, league);
             Badge(title, "clubicon2", second, league);
+            BindPregameClubs(overview, pageTitle.font, league, fixture, viewDay, changed);
             Label(title, "competitionName").text = CompetitionName(league, fixture);
             var phase = Label(title, "competitionPhase");
             if (fixture.IsPromotionPlayoff)

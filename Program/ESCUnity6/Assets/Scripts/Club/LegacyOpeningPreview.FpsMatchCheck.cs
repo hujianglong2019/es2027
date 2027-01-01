@@ -50,6 +50,22 @@ namespace ESportsClub.Club
                 Canvas.ForceUpdateCanvases();
                 foreach (var step in WaitForScreen(snapshot("FpsReport" + name))) yield return step;
             }
+            IEnumerable WaitForFeed(Transform replay, string feed)
+            {
+                // The replay index advances by a bounded number of ticks per Update. The history
+                // shell appears immediately, but its controls only become raycastable after layout.
+                const string root = "FPS Round History/Rounds/";
+                double deadline = Time.realtimeSinceStartupAsDouble + 16;
+                while (replay != null && replay.gameObject.activeInHierarchy && Time.realtimeSinceStartupAsDouble < deadline)
+                {
+                    var title = replay.Find(root + feed + "/Round")?.GetComponent<Text>();
+                    if (title != null && title.isActiveAndEnabled && title.depth >= 0 && !title.canvasRenderer.cull &&
+                        title.cachedTextGenerator.vertexCount >= 4 && replay.Find(root + "Progress")?.gameObject.activeInHierarchy != true)
+                        yield break;
+                    yield return null;
+                }
+                require(false, "The replay index did not draw " + feed + " before opening the report.");
+            }
             var stats = common.Find("Statistics");
             var accuracy = stats.Find("team1/title/Accuracy").GetComponent<Button>();
             ClickStandalone(accuracy);
@@ -77,7 +93,7 @@ namespace ESportsClub.Club
                 var viewer = GetComponentsInChildren<Transform>().Single(t => t.name == "FPS Replay");
                 var history = viewer.Find("FPS Round History/Rounds");
                 require(history != null && !report.gameObject.activeInHierarchy, "Open the selected player's history.");
-                yield return new WaitForSecondsRealtime(.45f);
+                foreach (var step in WaitForFeed(viewer, tab == "Fights" ? "Kill Feed" : "Utility Feed")) yield return step;
                 foreach (var step in Capture(tab)) yield return step;
                 if (result.SeriesMorale)
                 {
@@ -96,9 +112,7 @@ namespace ESportsClub.Club
                 ClickStandalone(stats.Find("team1/player1/AvgDamage").GetComponent<Button>());
                 yield return null;
                 var replay = GetComponentsInChildren<Transform>().Single(t => t.name == "FPS Replay");
-                double deadline = Time.realtimeSinceStartupAsDouble + 16;
-                while (replay.Find("FPS Round History/Rounds/Spending") == null &&
-                    Time.realtimeSinceStartupAsDouble < deadline) yield return null;
+                foreach (var step in WaitForFeed(replay, "Spending")) yield return step;
                 foreach (var step in CheckFpsReplayLogs(replay, "Spending", Capture, require)) yield return step;
                 require(report.gameObject.activeInHierarchy && cell.text == units &&
                     !report.Find("FPS Report Map 1").GetComponent<Button>().IsInteractable(),
@@ -499,6 +513,12 @@ namespace ESportsClub.Club
                 press("FPS " + tab + " Tab");
                 yield return null;
                 foreach (var step in capture("Lineup" + tab)) yield return step;
+                if (tab == "Cup")
+                {
+                    var record = button("Cup Map 2").transform;
+                    foreach (var step in InspectPregameClubs(record, fixture, press, button, capture, require, cupRecord: true))
+                        yield return step;
+                }
                 var active = (RectTransform)button("FPS " + tab + " Tab").transform;
                 var marker = (RectTransform)active.parent.Find("Btn_Select");
                 require(Vector2.Distance(active.anchoredPosition, marker.anchoredPosition) < 1f, "Wrong FPS tab highlight.");
@@ -1298,6 +1318,72 @@ namespace ESportsClub.Club
             finally { viewer.Dispose(); }
         }
 
+        private IEnumerable InspectPregameClubs(Transform section, LegacyOpeningLeague.PlayerFixture fixture,
+            Action<string> press, Func<string, Button> button, Func<string, IEnumerable> capture, Action<bool, string> require,
+            Action<int> checkSavedFollow = null, bool cupRecord = false)
+        {
+            var day = home.CurrentDate;
+            var balance = league.Balance;
+            var roster = league.AllPlayerMembers.Select(member => member.Id).ToArray();
+            var start = button("Btn_StartMatch");
+            string caption = start.GetComponentInChildren<Text>().text;
+            var page = section.GetComponentInParent<LegacyOpeningMobaOverview>()?.transform ?? home.transform.Find("FPS Match Preparation");
+            var list = cupRecord ? section.GetComponentInParent<ScrollRect>() : null;
+            var scrollPosition = cupRecord ? list.content.anchoredPosition : Vector2.zero;
+            foreach (int side in new[] { 1, 2 })
+            {
+                int id = side == 1 ? fixture.Team1Id : fixture.Team2Id;
+                var team = league.GetMatchTeam(id);
+                bool own = id == league.PlayerTeam.Id;
+                var member = own ? league.AllPlayerMembers.First() : league.GetAiRosterOn(team, day).Members[0];
+                string nickname = member.Draft.PlayerIdentity.Nickname;
+                var link = section.Find(cupRecord ? $"Team{side}/name" : $"overview/clubicon{side}/club").GetComponent<Button>();
+                var label = link.targetGraphic;
+                string clubName = label is Text text ? text.text : ((TMPro.TMP_Text)label).text;
+                require(clubName == team.Name && label.raycastTarget && link.IsInteractable(),
+                    "Use the original clickable pregame club name.");
+                ClickStandalone(link);
+                foreach (var item in capture((cupRecord ? "Record" : "") + (own ? "OwnTeam" : "RivalTeam"))) yield return item;
+                require(!label.isActiveAndEnabled && !start.isActiveAndEnabled && button("Team Open Transfers") == null &&
+                    button("Team Member 0").transform.Find("person/nickname").GetComponent<Text>().text == nickname &&
+                    home.GetComponentsInChildren<Text>().Single(t => t.name == "Team Home Title").text
+                        .Contains(LegacyTitleGameSettings.FormatDate(day)), "Open the selected team's current roster over preparation.");
+                press("Team Member 0");
+                yield return null;
+                var name = own ? button("Close Cup Member").transform.parent.Find("Title/Text").GetComponent<Text>()
+                    : home.GetComponentsInChildren<Text>().Single(t => t.name == "Listed Name");
+                require(name.text == nickname && button("Review Rival Offer") == null, "Inspect the correct player without a transfer offer.");
+                if (!own && checkSavedFollow != null)
+                {
+                    bool followed = league.ContractMarket.IsFollowed(member.Id);
+                    press("Follow Rival Member");
+                    yield return null;
+                    require(league.ContractMarket.IsFollowed(member.Id) != followed, "Follow the selected opponent.");
+                    checkSavedFollow(member.Id);
+                    press("Follow Rival Member");
+                    yield return null;
+                    require(league.ContractMarket.IsFollowed(member.Id) == followed, "Restore the original follow choice.");
+                    checkSavedFollow(member.Id);
+                }
+                press(own ? "Close Cup Member" : "Close Rival Member");
+                yield return null;
+                press("Close Team Home");
+                yield return null;
+                require(link.isActiveAndEnabled && EventSystem.current.currentSelectedGameObject == link.gameObject &&
+                    page.Find("Pregame Club Browser") == null && button("Close Team Home") == null &&
+                    start.IsInteractable() && start.GetComponentInChildren<Text>().text == caption &&
+                    home.CurrentDate == day && league.Balance == balance && league.AllPlayerMembers.Select(p => p.Id).SequenceEqual(roster),
+                    "Remove the roster and restore the selected name, preparation action, date, funds and lineup.");
+                if (cupRecord)
+                {
+                    var hit = DraftPointerAt(section.Find("Text")).pointerCurrentRaycast.gameObject;
+                    require(Vector2.Distance(scrollPosition, list.content.anchoredPosition) < .5f && hit != null &&
+                        ExecuteEvents.GetEventHandler<IPointerClickHandler>(hit) == section.gameObject,
+                        "Preserve the cup record scroll and keep the score linked to the match report.");
+                }
+            }
+        }
+
         private IEnumerator InspectFpsMatch(Action<string> press, Func<string, Button> button,
             Func<string, string> snapshot, Action<bool, string> require, bool manual)
         {
@@ -1339,6 +1425,12 @@ namespace ESportsClub.Club
             }
             require(home.TryShowMatchDay(day, _ => false), "Open the regular match from the FPS calendar.");
             foreach (var step in Capture("Overview")) yield return step;
+            if (!manual)
+            {
+                var overview = home.transform.Find("FPS Match Preparation/content/FPS Overview");
+                foreach (var step in InspectPregameClubs(overview, fixture, press, button, Capture, require)) yield return step;
+                require(source.PendingFpsVeto(fixture) == null, "Visiting either roster must not start map selection.");
+            }
             var starters = source.GetFpsLineups(fixture).Player;
             var original = starters[0].Id;
             var alternate = starters[1].Id;

@@ -85,6 +85,21 @@ namespace ESportsClub.Club
             foreach (var step in capture("CupReturn")) yield return step;
             require(IsSelected(1) && record.isActiveAndEnabled && !report.Pending && league.Balance == balance + campaigns.Total(report),
                 "Collect once and return to this series.");
+            var preparation = pregame.CapturePreparation();
+            void CheckFollow(int memberId)
+            {
+                var checkpoint = recoverySave.Load();
+                var saved = checkpoint.mobaPreparation;
+                require((checkpoint.followedPlayerIds?.Contains(memberId) == true) == league.ContractMarket.IsFollowed(memberId) &&
+                    saved.fixtureTicks == fixture.Date.Ticks && saved.seasonId == fixture.SeasonId && saved.matchId == fixture.MatchId &&
+                    saved.page == preparation.page && saved.step == preparation.step &&
+                    saved.gameNumber == 2 && saved.opponent == fixture.Team2Id && previous == league.GetMobaGames(fixture).Single(),
+                    "Save the rival follow without replacing the completed game or advancing preparation.");
+            }
+            foreach (var item in InspectPregameClubs(record.transform, fixture, press, button, capture, require, CheckFollow, cupRecord: true))
+                yield return item;
+            require(preparation.page == LegacyOpeningSave.MobaPreparation.Page.Cup && pregame.CapturePreparation().Equals(preparation) &&
+                IsSelected(1) && record.isActiveAndEnabled, "Keep the cup page, sponsor and first game available after inspecting each team.");
             ClickStandalone(record);
             foreach (var step in capture("FirstResult")) yield return step;
             press("Close MOBA Result");
@@ -95,6 +110,16 @@ namespace ESportsClub.Club
             {
                 ClickStandalone(tabs[tab]);
                 foreach (var step in capture("Tab" + tab)) yield return step;
+                if (tab == 1)
+                {
+                    preparation = pregame.CapturePreparation();
+                    var overview = pregame.transform.Find("content/UIPerGameOverviewMoba");
+                    foreach (var item in InspectPregameClubs(overview, fixture, press, button, capture, require, CheckFollow))
+                        yield return item;
+                    require(preparation.page == LegacyOpeningSave.MobaPreparation.Page.Overview &&
+                        pregame.CapturePreparation().Equals(preparation) && overview.gameObject.activeInHierarchy &&
+                        sponsors.Selected(fixture) == 1, "Return to the same overview with the locked sponsor unchanged.");
+                }
             }
             require(record.isActiveAndEnabled && pregame.isActiveAndEnabled && home.CurrentDate == day &&
                 previous == league.GetMobaGames(fixture).Single() && league.Balance == balance + campaigns.Total(report),

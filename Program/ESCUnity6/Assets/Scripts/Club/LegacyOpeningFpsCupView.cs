@@ -19,6 +19,7 @@ namespace ESportsClub.Club
         private readonly RectTransform[] cards = new RectTransform[LegacyOpeningCupSponsors.SlotCount];
         private Transform section;
         internal GameObject Root { get; private set; }
+        internal Action ReleaseClubLinks { get; private set; }
 
         internal LegacyOpeningFpsCupView(LegacyOpeningLeague league, Fixture fixture, Action sponsors, Action details)
         {
@@ -39,7 +40,7 @@ namespace ESportsClub.Club
                     : Localize("本场战绩 · 点击查看战报", "Series · Select a map to view its report"),
                 game => ($"Cup Map {game.GameNumber}", game.GameNumber, game.WinnerTeamId,
                     $"{LegacyOpeningFpsResearch.MapName(game.MapId)}\n{game.PlayerRounds} : {game.OpponentRounds}"),
-                (game, _) => review(game));
+                (game, _) => review(game), changed);
         }
 
         internal void BindMoba(Transform parent, Action changed, Action<LegacyOpeningMobaResult, Button> review)
@@ -50,7 +51,7 @@ namespace ESportsClub.Club
                 games.Count == 0 ? Localize("本场战绩 · 尚未开赛", "Series · No games played")
                     : Localize("本场战绩 · 点击查看战报", "Series · Select a game to view its report"),
                 game => ($"Cup Game {game.GameNumber}", game.GameNumber, game.WinnerTeamId,
-                    Localize("击杀", "Kills") + $"\n{game.Player.Kills} : {game.Opponent.Kills}"), review);
+                    Localize("击杀", "Kills") + $"\n{game.Player.Kills} : {game.Opponent.Kills}"), review, changed);
         }
 
         private void BindPage(Transform parent, Action changed, bool moba)
@@ -190,7 +191,8 @@ namespace ESportsClub.Club
         }
 
         private void BindRecords<T>(IReadOnlyList<T> games, (int first, int second) score,
-            string title, Func<T, (string name, int number, int winner, string caption)> describe, Action<T, Button> review)
+            string title, Func<T, (string name, int number, int winner, string caption)> describe, Action<T, Button> review,
+            Action changed)
         {
             var records = Root.transform.Find("RecordInfo");
             var (first, second) = score;
@@ -226,6 +228,9 @@ namespace ESportsClub.Club
                 button.targetGraphic = background;
                 button.onClick.AddListener(() => review(game, button));
                 row.gameObject.SetActive(true);
+                var firstName = Label(row, "Team1/name");
+                ReleaseClubLinks += BindPregameClubs(Root.transform.parent, firstName, Label(row, "Team2/name"),
+                    firstName.font, league, fixture, fixture.Date, changed);
             }
         }
     }

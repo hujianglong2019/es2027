@@ -85,6 +85,7 @@ namespace ESportsClub.Club
         private Action requestDraft;
         private Button sponsorButton, reportOrigin, cupTab;
         private LegacyOpeningFpsCupView cup;
+        private Action releaseClubLinks;
         internal event Action<LegacyOpeningLeague.PlayerFixture> CupDetailsRequested;
         private int matchDayStep;
 
@@ -151,6 +152,8 @@ namespace ESportsClub.Club
             if (state.Stage != LegacyOpeningLeague.OpeningStage.Confirmed)
                 throw new InvalidOperationException("Confirm the lineup before displaying the original pregame overview.");
 
+            releaseClubLinks?.Invoke();
+            releaseClubLinks = null;
             RefreshOverviewCaptions();
             league = state;
             currentFixture = fixture;
@@ -169,6 +172,9 @@ namespace ESportsClub.Club
             OpenOverview();
             gameObject.SetActive(true);
             transform.SetAsLastSibling();
+            if (fixture != null)
+                releaseClubLinks = LegacyOpeningFpsPresentation.BindPregameClubs(body, competition.font, league,
+                    fixture, lineupDay, () => PreparationChanged?.Invoke());
             if (fixture is { IsCup: true })
             {
                 if (cupTab == null)
@@ -192,6 +198,7 @@ namespace ESportsClub.Club
                     button.GetComponentInParent<ScrollRect>()?.StopMovement();
                     ReportRequested?.Invoke(game);
                 });
+                releaseClubLinks += cup.ReleaseClubLinks;
             }
             if (cupTab != null)
                 cupTab.gameObject.SetActive(cup != null);
@@ -401,6 +408,8 @@ namespace ESportsClub.Club
         {
             if (!gameObject.activeSelf)
                 return;
+            releaseClubLinks?.Invoke();
+            releaseClubLinks = null;
             InspectRelations(false);
             requestDraft = null;
             reportOrigin = null;
