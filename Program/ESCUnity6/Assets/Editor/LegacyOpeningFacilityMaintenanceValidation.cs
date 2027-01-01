@@ -174,6 +174,7 @@ namespace ESportsClub.Editor
                     "The existing auto-confirm setting must apply to the actual type 101 mail.");
                 VerifyMaintenanceReceipt(canvas.transform, league, nextMonth, beforeAuto - nextFee);
                 VerifyRehabConstructionPlan(canvas.transform);
+                VerifyConstructionFunding(home);
             }
             finally
             {
@@ -202,6 +203,47 @@ namespace ESportsClub.Editor
                 "The original disabled mail setting suppresses that month's invoice.");
             VerifyFpsMaintenance(due);
             Debug.Log("Facility maintenance validation passed for the day-15 calendar gate, built-room fees, original mail, confirmation history and old saves.");
+        }
+
+        private static void VerifyConstructionFunding(LegacyOpeningHomeView home)
+        {
+            var league = CreateLeague();
+            var day = league.OpeningDate;
+            var model = RetireProperty(league, "Construction");
+            var quote = InvokeRetirement(model, "GetQuote", "BedRoom");
+            long price = (long)RecruitmentField(RecruitmentField(quote, "Terms"), "Price");
+            void ChangeFunds(long debit, long credit) =>
+                Require((bool)InvokeRetirement(league, "TryPostDiplomacyCash", day, "Validation", debit, credit),
+                    "Adjust the disposable club's balance using the ledger.");
+            void Click(string name) => SaleButton(home, name).onClick.Invoke();
+            InvokeRetirement(home, "CloseFacility");
+            SetStaffHome(home, league, day);
+            InvokeRetirement(home, "OpenFacility");
+            Click("Room BedRoom");
+            Click("BtnBuild");
+            var confirm = SaleButton(home, "Confirm Construction");
+            Require(confirm.IsInteractable(), "The bedroom can be built before the balance changes.");
+            ChangeFunds(league.Balance - price + 1, 0);
+            confirm.onClick.Invoke();
+            confirm.onClick.Invoke();
+            var changed = InvokeRetirement(model, "GetQuote", "BedRoom");
+            Require(!confirm.IsInteractable() && (bool)RecruitmentField(changed, "CanReview") &&
+                !(bool)RetireProperty(changed, "IsAvailable") && RetireProperty(model, "Active") == null &&
+                league.Balance == price - 1 && home.GetComponentsInChildren<Text>().Single(t => t.name == "Construction Balance")
+                    .text.Contains("Short by $1"), "A stale invoice must show the shortfall without ordering.");
+            Click("Cancel Construction Quote");
+            Require(SaleButton(home, "BtnBuild").IsInteractable(), "A shortfall cannot hide a valid construction quote.");
+            Click("BtnBuild");
+            Require(!confirm.IsInteractable(), "Reopening an unfunded building cannot enable payment.");
+            Click("Cancel Construction Quote");
+            ChangeFunds(0, 1);
+            Click("BtnBuild");
+            Require(confirm.IsInteractable(), "The exact construction price is sufficient.");
+            confirm.onClick.Invoke();
+            confirm.onClick.Invoke();
+            Require(league.Balance == 0 && RetireProperty(model, "Active") != null && !confirm.gameObject.activeInHierarchy,
+                "An exactly funded project debits once and closes the invoice.");
+            Click("Close Facility");
         }
 
         private static void VerifyRehabConstructionPlan(Transform parent)

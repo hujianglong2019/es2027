@@ -68,13 +68,52 @@ namespace ESportsClub.Club
                 Canvas.ForceUpdateCanvases();
                 foreach (var step in WaitForScreen(snapshot("RoomMax" + page))) yield return step;
             }
+            var final = model.GetQuote(training);
+            long oldFee = model.MonthlyFee(training);
+            long shortBy = Math.Min(2500L, final.Terms.Price);
+            long held = league.Balance - final.Terms.Price + shortBy;
+            void VerifyInvoice(bool funded)
+            {
+                var pay = button("Confirm Construction");
+                var expense = pay.transform.parent.parent;
+                var panel = expense.Find("Panel");
+                var row = panel.Find("detailMultiple/Scroll View/Viewport/Content/detailDouble");
+                var status = expense.Find("Facility Status").GetComponent<Text>();
+                var remainder = panel.Find("Construction Balance").GetComponent<Text>();
+                string debit = LegacyTitleGameSettings.FormatMoney(-final.Terms.Price);
+                bool Visible(Text label) => !label.canvasRenderer.cull &&
+                    label.cachedTextGenerator.characterCountVisible >= label.text.Replace("\n", "").Length;
+                require(pay.IsInteractable() == funded && button("Cancel Construction Quote").IsInteractable() &&
+                    row.Find("name").GetComponent<Text>().text.Contains(LegacyOpeningFacilityCatalog.DisplayName(training)) &&
+                    row.Find("cost").GetComponent<Text>().text == debit && panel.Find("total/cost").GetComponent<Text>().text == debit &&
+                    panel.Find("current/finance").GetComponent<Text>().text == LegacyTitleGameSettings.FormatMoney(league.Balance) &&
+                    remainder.text.Contains(LegacyTitleGameSettings.FormatMoney(funded ? league.Balance - final.Terms.Price : shortBy)) &&
+                    status.text.Contains(LegacyTitleGameSettings.FormatDate(day.AddDays(final.Terms.Days))) &&
+                    Visible(remainder) && Visible(status), "Check the room, charge, balance, shortfall and completion date.");
+            }
+            // This isolated base has no recovery save. Use ledger postings to exercise the funding boundary.
+            require(final.IsAvailable && held > 0 && league.TryPostDiplomacyCash(day, "Validation", held, 0) &&
+                model.GetQuote(training).CanReview && !model.GetQuote(training).IsAvailable, "Prepare a shortfall.");
             foreach (var step in Open()) yield return step;
             press("Room " + training);
             yield return null;
-            var final = model.GetQuote(training);
-            long oldFee = model.MonthlyFee(training);
+            press("BtnLevelUp");
+            foreach (var step in Capture("Shortfall")) yield return step;
+            VerifyInvoice(false);
+            press("Cancel Construction Quote");
+            yield return null;
+            require(model.Active == null && league.Balance == start - cost - held &&
+                button("Confirm Construction") == null && button("BtnLevelUp").IsInteractable(),
+                "Cancelling an unfunded quote returns to the same room without an order.");
+            press("Close Facility");
+            yield return null;
+            require(league.TryPostDiplomacyCash(day, "Validation", 0, held), "Restore funds before reopening.");
+            foreach (var step in Open()) yield return step;
+            press("Room " + training);
+            yield return null;
             press("BtnLevelUp");
             foreach (var step in Capture("Quote")) yield return step;
+            VerifyInvoice(true);
             require(league.Balance == start - cost && model.Active == null, "Wait for confirmation before charging.");
             press("Confirm Construction");
             yield return null;

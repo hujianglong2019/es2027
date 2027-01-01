@@ -24,13 +24,17 @@ namespace ESportsClub.Club
             internal readonly string RoomId, Requirement;
             internal readonly int Level;
             internal readonly LegacyOpeningFacilityCatalog.Level Terms;
+            internal readonly bool CanReview;
 
-            internal Quote(string roomId, int level, LegacyOpeningFacilityCatalog.Level terms, string requirement)
+            internal Quote(string roomId, int level, LegacyOpeningFacilityCatalog.Level terms, string requirement,
+                bool insufficientFunds = false)
             {
                 RoomId = roomId;
                 Level = level;
                 Terms = terms;
-                Requirement = requirement;
+                // UIFacilityInfoBase opens the invoice on an eligible site. UIFinanceExpense checks its funding.
+                CanReview = requirement.Length == 0;
+                Requirement = insufficientFunds ? Localize("资金不足", "Insufficient funds") : requirement;
             }
 
             internal bool IsAvailable => Requirement.Length == 0;
@@ -177,9 +181,8 @@ namespace ESportsClub.Club
             }
             if (requirement.Length == 0 && Active != null)
                 requirement = Localize("已有工程在施工", "Another project is underway");
-            if (requirement.Length == 0 && !league.CanAffordCash(terms.Price))
-                requirement = Localize("资金不足", "Insufficient funds");
-            return new Quote(roomId, target, terms, requirement);
+            return new Quote(roomId, target, terms, requirement,
+                insufficientFunds: requirement.Length == 0 && !league.CanAffordCash(terms.Price));
         }
 
         internal bool TryOrder(string roomId, DateTime date)

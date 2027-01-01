@@ -184,7 +184,7 @@ namespace ESportsClub.Club
                     continue;
                 bool build = path == "BtnBuild";
                 action.gameObject.SetActive(!building && build == (level == 0));
-                action.GetComponent<Button>().interactable = quote.IsAvailable;
+                action.GetComponent<Button>().interactable = quote.CanReview;
                 Copy(action, "Text").text = build ? Localize("建造", "Build") : Localize("升级", "Upgrade");
             }
             Progress(next.Find("slider"), building ? model.Active : null);

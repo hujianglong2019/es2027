@@ -13,9 +13,9 @@ namespace ESportsClub.Club
     internal sealed partial class LegacyOpeningFacilityView
     {
         private readonly GameObject root, confirmation;
-        private readonly Transform card;
+        private readonly Transform card, expensePane, expenseRow;
         private readonly Font font;
-        private readonly Text title, notice, forecast, confirmLabel, cancelLabel, quoteTitle;
+        private readonly Text title, notice, forecast, confirmLabel, cancelLabel, quoteTitle, afterPayment;
         private readonly Button confirm, billButton, rehab;
         private readonly Text billLabel, healthLabel, rehabLabel;
         private readonly Action<string> placeOrder;
@@ -27,6 +27,10 @@ namespace ESportsClub.Club
         private DateTime day;
         private string current, selected;
         private bool planningRehab;
+        private GameObject rehabNotice;
+        private long reviewedBalance;
+        private int reviewedLevel;
+        private DateTime reviewedDay;
 
         internal bool IsOpen => root.activeInHierarchy;
         internal event Action<LegacyOpeningFacilityMaintenance.Statement> BillRequested;
@@ -91,26 +95,31 @@ namespace ESportsClub.Club
             (_, healthLabel) = CreateButton(card, font, "Open Club Health", "", new Vector2(87, 31),
                 new Vector2(420, 404), openHealth);
 
-            confirmation = Menu.Instantiate("Title/dialog", card, "Facility Quote", font);
-            var cover = (RectTransform)confirmation.transform;
-            var shade = cover.GetComponent<Image>();
-            shade.color = new Color(.02f, .03f, .06f, .48f);
-            shade.enabled = true;
-            shade.raycastTarget = true;
-            cover.anchoredPosition = new Vector2(76, 0);
-            cover.sizeDelta = new Vector2(3000, 1800);
-            var dialog = confirmation.transform.Find("Animation");
-            dialog.localScale = Vector3.one;
-            dialog.GetComponent<Image>().color = new Color(.09f, .105f, .15f, .96f);
-            quoteTitle = Copy(dialog, "title");
-            notice = Copy(dialog, "content");
-            notice.name = "Facility Status";
-            var cancel = Menu.Bind(dialog, "btn/btnCancel", "Cancel Construction Quote", Cancel);
-            confirm = Menu.Bind(dialog, "btn/btnConfirm", "Confirm Construction", Confirm);
+            // UIFinanceExpense covers the entire canvas, including the room navigation outside UICenter.
+            var cover = Place("Facility Quote", card, overlay.rect.size, -((RectTransform)card).anchoredPosition);
+            confirmation = cover.gameObject;
+            var expense = Menu.Instantiate("UI/Club/health_treatment_expense", cover, "Animation", font).transform;
+            expensePane = expense.Find("Panel");
+            expenseRow = expensePane.Find("detailMultiple/Scroll View/Viewport/Content/detailDouble");
+            quoteTitle = Copy(expensePane, "title");
+            var pane = (RectTransform)expensePane;
+            var actions = Place("btn", expense, pane.sizeDelta, pane.anchoredPosition);
+            var cancel = Menu.Bind(pane, "btnCancel", "Cancel Construction Quote", Cancel);
+            confirm = Menu.Bind(pane, "btnConfirm", "Confirm Construction", Confirm);
+            cancel.transform.SetParent(actions, false);
+            confirm.transform.SetParent(actions, false);
             cancelLabel = Copy(cancel.transform, "Text");
             confirmLabel = Copy(confirm.transform, "Text");
-            foreach (var label in confirmation.GetComponentsInChildren<Text>(true))
+            foreach (var label in expense.GetComponentsInChildren<Text>(true))
+            {
+                label.supportRichText = false;
                 Fit(label);
+            }
+            notice = Label(expense, font, "Facility Status", "", 17, new Vector2(443, 109), new Vector2(-186, -10));
+            afterPayment = Label(expensePane, font, "Construction Balance", "", 20,
+                new Vector2(337, 38), new Vector2(241, -38));
+            afterPayment.alignment = TextAnchor.MiddleCenter;
+            expense.gameObject.SetActive(false);
             confirmation.SetActive(false);
             root.SetActive(false);
         }
@@ -176,7 +185,7 @@ namespace ESportsClub.Club
             planningRehab &= needsCenter;
             var plan = planningRehab ? construction.RehabPlan(day) : default;
             if (planningRehab)
-                selected = construction.Active == null && plan.Next != null && construction.GetQuote(plan.Next).IsAvailable
+                selected = construction.Active == null && plan.Next != null && construction.GetQuote(plan.Next).CanReview
                     ? plan.Next : null;
 
             title.text = Catalog.DisplayName(current);
@@ -196,27 +205,42 @@ namespace ESportsClub.Club
             RefreshNavigation(construction);
             RefreshRoom(construction);
             confirm.gameObject.SetActive(false);
+            expensePane.parent.gameObject.SetActive(false);
+            rehabNotice?.SetActive(false);
             confirmation.SetActive(false);
+            ((RectTransform)confirmation.transform).sizeDelta = ((RectTransform)root.transform).rect.size;
             if (selected != null)
             {
                 var quote = construction.GetQuote(selected);
-                if (quote.IsAvailable)
+                if (quote.CanReview)
                 {
-                    confirmation.SetActive(true);
                     ShowForecast(quote);
+                    reviewedBalance = league.Balance;
+                    reviewedDay = day;
+                    reviewedLevel = quote.Level;
                     string name = Catalog.DisplayName(selected);
-                    string price = Currency(quote.Terms.Price);
-                    string balance = Currency(league.Balance - quote.Terms.Price);
+                    long remaining = reviewedBalance - quote.Terms.Price;
                     string date = FormatDate(day.Date.AddDays(quote.Terms.Days));
                     string fee = Currency(LegacyOpeningFacilityMaintenance.RoomFee(selected, quote.Terms.MonthlyFee));
                     quoteTitle.text = quote.Level == 1 ? Localize($"建造{name}", $"Build {name}") :
                         Localize($"{name} · 升至 {quote.Level} 级", $"{name} · Upgrade to level {quote.Level}");
-                    notice.text = Localize($"立即支付 {price}，扣后余额 {balance}\n预计 {date} 完工，完工后每月维护费 {fee}",
-                        $"Pay {price} now. Remaining funds {balance}\nDue {date}. Monthly upkeep {fee}") + "\n" + forecast.text;
+                    Copy(expenseRow, "name").text = quote.Level == 1 ? Localize($"建造{name}", $"Build {name}") :
+                        Localize($"升级{name}", $"Upgrade {name}");
+                    Copy(expenseRow, "cost").text = Copy(expensePane, "total/cost").text = Currency(-quote.Terms.Price);
+                    Copy(expensePane, "current/finance").text = Currency(reviewedBalance);
+                    afterPayment.text = quote.IsAvailable
+                        ? Localize($"扣后余额 {Currency(remaining)}", $"Remaining funds {Currency(remaining)}")
+                        : Localize($"资金不足，还差 {Currency(-remaining)}", $"Insufficient funds · Short by {Currency(-remaining)}");
+                    afterPayment.color = quote.IsAvailable ? Color.white : new Color32(255, 172, 118, 255);
+                    notice.text = Localize($"预计 {date} 完工 · 每月维护费 {fee}", $"Due {date} · Monthly upkeep {fee}") +
+                        "\n" + forecast.text;
                     if (planningRehab)
                         notice.text += "\n" + RehabEstimate(plan.Remaining, plan.Earliest);
                     confirmLabel.text = quote.Level == 1 ? Localize("确认建造", "Confirm build") : Localize("确认升级", "Confirm upgrade");
+                    confirm.interactable = quote.IsAvailable;
                     confirm.gameObject.SetActive(true);
+                    confirmation.SetActive(true);
+                    LegacyOpeningExpenseDialog.Show(expensePane);
                     return;
                 }
                 selected = null;
@@ -225,24 +249,39 @@ namespace ESportsClub.Club
             ShowForecast(null);
             if (planningRehab)
             {
+                if (rehabNotice == null)
+                {
+                    rehabNotice = Menu.Instantiate("Title/dialog", confirmation.transform, "Rehab Construction Plan", font);
+                    var shade = rehabNotice.GetComponent<Image>();
+                    shade.enabled = shade.raycastTarget = true;
+                    shade.color = new Color(0, 0, 0, .48f);
+                    var box = rehabNotice.transform.Find("Animation");
+                    box.Find("btn/btnCancel").gameObject.SetActive(false);
+                    var close = Menu.Bind(box, "btn/btnConfirm", "Cancel Construction Quote", Cancel);
+                    ((RectTransform)close.transform).anchoredPosition = Vector2.zero;
+                    foreach (var text in rehabNotice.GetComponentsInChildren<Text>(true)) Fit(text);
+                }
+                var dialog = rehabNotice.transform.Find("Animation");
+                Copy(dialog, "title").text = rehabLabel.text;
+                Copy(dialog, "btn/Cancel Construction Quote/Text").text = Localize("关闭", "Close");
+                var message = Copy(dialog, "content");
+                rehabNotice.SetActive(true);
                 confirmation.SetActive(true);
-                quoteTitle.text = rehabLabel.text;
-                cancelLabel.text = Localize("关闭", "Close");
                 if (construction.Active is { } building)
                 {
                     string roomName = Catalog.DisplayName(building.Quote.RoomId);
                     string due = FormatDate(building.CompletionDay);
-                    notice.text = Localize($"{roomName}施工中 · {due} 完工后再查看计划",
+                    message.text = Localize($"{roomName}施工中 · {due} 完工后再查看计划",
                         $"{roomName} under construction · Check again on {due}");
                 }
                 else if (plan.Next != null)
                 {
                     var blocked = construction.GetQuote(plan.Next);
-                    notice.text = Catalog.DisplayName(plan.Next) + " · " + Currency(blocked.Terms.Price) + " · " + blocked.Requirement;
+                    message.text = Catalog.DisplayName(plan.Next) + " · " + Currency(blocked.Terms.Price) + " · " + blocked.Requirement;
                 }
                 else
-                    notice.text = string.Empty;
-                notice.text += "\n" + RehabEstimate(plan.Remaining, plan.Earliest);
+                    message.text = string.Empty;
+                message.text += "\n" + RehabEstimate(plan.Remaining, plan.Earliest);
             }
         }
 
@@ -281,7 +320,7 @@ namespace ESportsClub.Club
 
         private void Select(string id)
         {
-            if (!IsOpen || id != current || confirmation.activeSelf || !league.Construction.GetQuote(id).IsAvailable)
+            if (!IsOpen || id != current || confirmation.activeSelf || !league.Construction.GetQuote(id).CanReview)
                 return;
             planningRehab = false;
             selected = id;
@@ -290,8 +329,14 @@ namespace ESportsClub.Club
 
         private void Confirm()
         {
-            if (!IsOpen || !confirmation.activeSelf || selected == null)
+            if (!IsOpen || !confirm.isActiveAndEnabled || !confirm.IsInteractable() || selected == null)
                 return;
+            var quote = league.Construction.GetQuote(selected);
+            if (!quote.IsAvailable || quote.Level != reviewedLevel || reviewedDay != day || reviewedBalance != league.Balance)
+            {
+                Refresh();
+                return;
+            }
             string id = selected;
             selected = null;
             planningRehab = false;
