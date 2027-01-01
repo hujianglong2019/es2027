@@ -431,6 +431,18 @@ namespace ESportsClub.Club
                     header.Find("gameType").GetComponent<Image>().sprite.name == league.GameType.ToString() &&
                     summary.Find("salaryUnitl").GetComponent<Text>().cachedTextGenerator.lineCount >= 2,
                     "Staff sidebar must preserve the roster and show the current name, game and terms.");
+                var clubName = summary.Find("clubicon/Name").GetComponent<Graphic>();
+                ScrollTo(clubName.rectTransform);
+                yield return null;
+                float position = scroll.verticalNormalizedPosition;
+                foreach (var step in InspectClubLink(clubName, league.PlayerTeam.Id, press, button, Capture, require,
+                    prefix + "Club")) yield return step;
+                require(Center().activeInHierarchy && header.Find("name/name").GetComponent<Text>().text == names[index] &&
+                    Mathf.Abs(position - scroll.verticalNormalizedPosition) < .01f && league.Balance == funds &&
+                    model.TermsFor(edited[index].StaffId, day).Value.EndDate == terms.EndDate,
+                    "Return to the same employee and contract, preserving scroll, terms and funds.");
+                scroll.verticalNormalizedPosition = 1f;
+                yield return null;
                 press("Edit Profile Staff");
                 foreach (var step in Capture(prefix + "Direct")) yield return step;
                 require(EditorName().text == names[index], "Opening a profile must select that employee.");

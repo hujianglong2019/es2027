@@ -28,6 +28,23 @@ namespace ESportsClub.Club
         }
 
         private LegacyOpeningTeamHomeView profileTeamPage;
+        private Action closeStaffClub;
+
+        private void OpenStaffClub(Button source)
+        {
+            if (closeStaffClub != null || !source.isActiveAndEnabled || !source.IsInteractable() ||
+                !league.StaffRecruitment.TermsFor(profileStaffId, day).HasValue)
+                return;
+            LegacyTitleSettingsView.PlayClick();
+            if (profileTeamPage?.IsOpen == true)
+            {
+                // The coach sidebar was opened from that very roster.
+                CloseProfile();
+                return;
+            }
+            closeStaffClub = LegacyOpeningCupView.OpenClubLink(source, root, "Staff Club", league, day,
+                league.PlayerTeam.Id, changed, () => closeStaffClub = null, font);
+        }
 
         internal void OpenProfile(LegacyOpeningLeague state, DateTime date, int id, bool fromCenter = false,
             LegacyOpeningTeamHomeView teamPage = null)
@@ -106,6 +123,11 @@ namespace ESportsClub.Club
                 // The team setup overlay deliberately absorbs clicks before a career begins.
                 contractPanel.Find("Cover").gameObject.SetActive(false);
                 var summary = contractPanel.Find("contractSelf");
+                var club = summary.Find("clubicon/Name").GetComponent<Graphic>();
+                club.raycastTarget = true;
+                var link = club.gameObject.AddComponent<Button>();
+                link.targetGraphic = club;
+                link.onClick.AddListener(() => OpenStaffClub(link));
                 Bind(summary, "btnRenewal", "Open Staff Renewal Offer",
                     () => ShowOffer(league, day, null, profileStaffId, true));
                 Bind(summary, "btnTerminate", "Open Staff Dismissal Expense", OpenDismissal);

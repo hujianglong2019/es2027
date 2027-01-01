@@ -47,7 +47,7 @@ namespace ESportsClub.Club
         internal Action OnDismissed { get; set; }
         internal bool EmbeddedProfile { get; set; }
 
-        internal bool IsOpen => root.gameObject.activeInHierarchy;
+        internal bool IsOpen => root.gameObject.activeInHierarchy || closeStaffClub != null;
 
         internal LegacyOpeningStaffCenterView(Transform parent, Font font, Action changed, Action scout)
         {
@@ -109,6 +109,7 @@ namespace ESportsClub.Club
 
         internal void Close()
         {
+            closeStaffClub?.Invoke();
             OnDismissed = null;
             CancelTutorial();
             CloseTaskOverlays();

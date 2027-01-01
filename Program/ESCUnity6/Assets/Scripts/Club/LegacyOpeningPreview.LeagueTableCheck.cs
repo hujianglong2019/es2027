@@ -277,15 +277,16 @@ namespace ESportsClub.Club
             }
         }
 
-        private IEnumerable InspectClubLink(Text name, int teamId, Action<string> press, Func<string, Button> button,
+        private IEnumerable InspectClubLink(Graphic name, int teamId, Action<string> press, Func<string, Button> button,
             Func<string, IEnumerable> capture, Action<bool, string> require, string screen = null)
         {
             bool own = teamId == league.PlayerTeam.Id;
             var team = league.GetMatchTeam(teamId);
             string first = (own ? league.AllPlayerMembers.First() : league.GetAiRosterOn(team, home.CurrentDate).Members[0])
                 .Draft.PlayerIdentity.Nickname;
+            string Caption() => name is Text label ? label.text : ((TMPro.TMP_Text)name).text;
             var sourceClose = button("Close Team Home");
-            require(name.text == team.Name && name.raycastTarget, "Use the club name link on the selected row.");
+            require(Caption() == team.Name && name.raycastTarget, "Use the club name link on the selected row.");
             ClickStandalone(name.GetComponent<Button>());
             foreach (var step in capture(screen ?? (own ? "DigestCurrentTeam" : "RankedOpponent"))) yield return step;
             var title = home.GetComponentsInChildren<Text>().Single(text => text.name == "Team Home Title");
@@ -302,7 +303,7 @@ namespace ESportsClub.Club
             yield return null;
             press("Close Team Home");
             yield return null;
-            require(name.isActiveAndEnabled && name.text == team.Name && button("Close Team Home") == sourceClose,
+            require(name.isActiveAndEnabled && Caption() == team.Name && button("Close Team Home") == sourceClose,
                 "Closing the club must restore the same source row.");
         }
 
