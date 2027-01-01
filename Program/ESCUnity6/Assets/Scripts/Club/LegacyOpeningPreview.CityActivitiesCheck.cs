@@ -58,6 +58,56 @@ namespace ESportsClub.Club
                     foreach (var step in capture(label)) yield return step;
             }
 
+            IEnumerable CheckSlips(bool registered, string label)
+            {
+                string before = File.ReadAllText(save);
+                var months = Reload().BallotSlipMonths;
+                require(months.Contains(career.Date.Month) == registered && career.BallotSlipMonths.SequenceEqual(months),
+                    "The saved and active bag must agree on which registrations are still held.");
+                press("Open Career Menu");
+                yield return new WaitForSecondsRealtime(.6f);
+                press("Open Career Food Bag");
+                yield return null;
+                press("Career Bag Tools Tab");
+                yield return null;
+                var panel = button("Career Bag Food Tab").transform.parent.parent;
+                var title = panel.Find("Career Food Name").GetComponent<Text>();
+                var detail = title.transform.Find("Career Food Details").GetComponent<Text>();
+                var empty = panel.Find("Text_NoGood").GetComponent<Text>();
+                var rows = panel.Find("Items/Viewport/Content").GetComponentsInChildren<Button>();
+                require(rows.Length == months.Length && button("Use Career Food") == null &&
+                    empty.gameObject.activeInHierarchy == (months.Length == 0), "Only unredeemed slips belong in Tools.");
+                if (months.Length == 0)
+                    require(empty.text == LegacyTitleGameSettings.Localize("没有道具。", "No tools.") &&
+                        title.text.Length == 0 && detail.text.Length == 0, "An empty bag must clear the previous slip.");
+                else
+                    require(rows[0].transform.Find("Selected").gameObject.activeInHierarchy,
+                        "Opening Tools must select the first available registration.");
+                foreach (int month in months)
+                {
+                    string id = "Career Ballot Slip " + month;
+                    press(id);
+                    yield return null;
+                    var row = button(id).transform;
+                    string name = System.Globalization.CultureInfo.InvariantCulture.DateTimeFormat.GetMonthName(month);
+                    require(row.Find("Selected").gameObject.activeInHierarchy &&
+                        rows.Count(item => item.transform.Find("Selected").gameObject.activeInHierarchy) == 1 &&
+                        row.Find("Image").GetComponent<Image>().sprite.name == "icon_The props" &&
+                        row.Find("Text_Count").GetComponent<Text>().text == "×1" &&
+                        title.text == LegacyTitleGameSettings.Localize($"{month}月参加登记", name + " registration") &&
+                        row.Find("Text").GetComponent<Text>().text == title.text &&
+                        detail.text.Contains(LegacyTitleGameSettings.Localize($"{month}月最受欢迎电竞选手票选", "vote in " + name)) &&
+                        detail.text.Contains("28") && detail.cachedTextGenerator.characterCountVisible >= detail.text.Length,
+                        "The selected slip must show its month, original icon and complete draw instructions.");
+                }
+                foreach (var step in capture(label)) yield return step;
+                press("Close Career Goods");
+                yield return null;
+                require(File.ReadAllText(save) == before, "Inspecting registration slips must not change the save.");
+            }
+
+            if (!bar)
+                foreach (var step in CheckSlips(results || phase == "BallotRegistered", "Tools")) yield return step;
             press("Back to Free Time Map");
             yield return null;
             press("Back to Free Time Map");
@@ -124,6 +174,7 @@ namespace ESportsClub.Club
                 require(button(interact) != null && Reload().Money == after && Reload().CurrentBallot.roll == outcome.roll &&
                     !saved.TryCheckVoteResult() && !career.TryCheckVoteResult() && File.ReadAllText(save) == committed,
                     "Reopening a ballot may not roll or pay again.");
+                foreach (var step in CheckSlips(false, "RedeemedTools")) yield return step;
                 yield break;
             }
 
@@ -158,6 +209,7 @@ namespace ESportsClub.Club
                     require(imported.startAtNoon && imported.day == day, "Expected an imported lunch today.");
                 }
                 require(receipt.RegisteredForVote && receipt.CurrentBallot.registered == day &&
+                    receipt.BallotSlipMonths.Contains(career.Date.Month) && career.BallotSlipMonths.SequenceEqual(receipt.BallotSlipMonths) &&
                     artwork.color == Color.black && receipt.CareerDayOffset == day && receipt.Money == cash &&
                     !receipt.IsNoonFreeTime && !receipt.TryRegisterForVote() &&
                     !receipt.TryCheckVoteResult(), "Registration must spend just this lunch.");

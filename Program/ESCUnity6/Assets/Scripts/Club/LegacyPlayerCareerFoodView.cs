@@ -44,6 +44,8 @@ namespace ESportsClub.Club
         }
         private int scene, quantity, recipient, previousQuantity;
         private bool confirming, tools;
+        private int[] slipMonths = Array.Empty<int>();
+        private int selectedSlip = -1;
         private readonly GameObject transaction, optionsGroup, waitInput;
         private readonly Button acknowledge;
         private readonly int[] recipientIds;
@@ -89,9 +91,10 @@ namespace ESportsClub.Club
             marker = (RectTransform)bagPanel.Find("Panel/Selected");
             marker.GetComponent<Image>().raycastTarget = false;
             var item = storePanel.Find("detail/Items/Viewport/Content/Item");
-            storeRows = Rows(item);
-            planRows = Rows(item, true);
-            bagRows = Rows(bagPanel.Find("Items/Viewport/Content/Item"));
+            storeRows = Rows(item, LegacyPlayerCareer.RestaurantCatalogSize);
+            planRows = Rows(item, LegacyPlayerCareer.TrainingCatalogSize, true);
+            bagRows = Rows(bagPanel.Find("Items/Viewport/Content/Item"),
+                Math.Max(LegacyPlayerCareer.RestaurantCatalogSize, LegacyPlayerCareer.BallotMonthCount));
             recipients = Enumerable.Range(0, LegacyPlayerCareer.Practice.squad.Length)
                 .Select(index => Recipient(picker.Find("PlayerSelect/Item"), index)).ToArray();
             recipientIds = new int[recipients.Length];
@@ -195,9 +198,9 @@ namespace ESportsClub.Club
             return button;
         }
 
-        private Button[] Rows(Transform template, bool plans = false)
+        private Button[] Rows(Transform template, int count, bool plans = false)
         {
-            return Enumerable.Range(0, plans ? LegacyPlayerCareer.TrainingCatalogSize : LegacyPlayerCareer.RestaurantCatalogSize).Select(index =>
+            return Enumerable.Range(0, count).Select(index =>
             {
                 var row = Object.Instantiate(template, template.parent, false);
                 row.name = plans ? $"Select Career Training Offer {index}" : $"Career Food Row {index}";
@@ -209,6 +212,11 @@ namespace ESportsClub.Club
                     {
                         offer = merchant.goods[index];
                         Select(null);
+                    }
+                    else if (tools)
+                    {
+                        selectedSlip = index;
+                        Refresh();
                     }
                     else
                         Select(VisibleFoods()[index]);
@@ -343,7 +351,7 @@ namespace ESportsClub.Club
                 if (picker.gameObject.activeSelf)
                     target = recipients[0];
                 else
-                    target = selected != null ? use : tools ? foodTab : back;
+                    target = selectedSlip >= 0 ? bagRows[selectedSlip] : selected != null ? use : tools ? foodTab : back;
             }
             var events = EventSystem.current;
             if (events != null && !events.alreadySelecting)
@@ -391,6 +399,8 @@ namespace ESportsClub.Club
         {
             trade = page;
             tools = showTools;
+            slipMonths = tools ? career.BallotSlipMonths : Array.Empty<int>();
+            selectedSlip = slipMonths.Length == 0 ? -1 : 0;
             picker.gameObject.SetActive(false);
             Select(BrowsingPlans ? null : VisibleFoods().FirstOrDefault());
         }
@@ -416,17 +426,17 @@ namespace ESportsClub.Club
         private string MemberName(int id) => id == 0 ? Localize("自己", "Self") : career.PracticeMember(id).nickname;
 
         // Automatic navigation can otherwise move to the team sheet or the map behind the bag.
-        private void BagNavigation(Food[] visible)
+        private void BagNavigation(int length, int index)
         {
             var tab = tools ? foodTab : toolsTab;
-            int index = Array.IndexOf(visible, selected);
             var item = index < 0 ? tab : bagRows[index];
-            tab.navigation = Links(null, visible.Length == 0 ? back : bagRows[0], null, back);
-            for (int i = 0; i < visible.Length; i++)
+            var action = tools ? back : use;
+            tab.navigation = Links(null, length == 0 ? back : bagRows[0], null, back);
+            for (int i = 0; i < length; i++)
                 bagRows[i].navigation = Links(i == 0 ? tab : bagRows[i - 1],
-                    i + 1 < visible.Length ? bagRows[i + 1] : use, null, use);
+                    i + 1 < length ? bagRows[i + 1] : action, null, action);
             use.navigation = Links(item, null, item, back);
-            back.navigation = Links(item, null, index < 0 ? tab : use, null);
+            back.navigation = Links(item, null, tools || index < 0 ? item : use, null);
 
             static Navigation Links(Button up, Button down, Button left, Button right) => new Navigation
             {
@@ -494,20 +504,26 @@ namespace ESportsClub.Club
 
             var visible = VisibleFoods();
             var rows = gifting ? bagRows : storeRows;
+            int length = tools ? slipMonths.Length : visible.Length;
+            int index = tools ? selectedSlip : Array.IndexOf(visible, selected);
+            var bagIcon = gifting ? (tools ? toolsTab : foodTab).transform.Find("Image").GetComponent<Image>().sprite : null;
             for (int i = 0; i < rows.Length; i++)
             {
                 var row = rows[i];
-                row.gameObject.SetActive(i < visible.Length);
-                if (i >= visible.Length)
+                row.gameObject.SetActive(i < length);
+                if (i >= length)
                     continue;
-                var item = visible[i];
                 row.interactable = !confirming;
-                row.transform.Find("Selected").gameObject.SetActive(item == selected);
-                At(row.transform, "Text").text = item.DisplayName;
+                row.transform.Find("Selected").gameObject.SetActive(i == index);
+                At(row.transform, "Text").text = tools ? SlipName(slipMonths[i]) : visible[i].DisplayName;
                 if (gifting)
-                    At(row.transform, "Text_Count").text = $"×{career.FoodCount(item.id)}";
+                {
+                    row.name = tools ? $"Career Ballot Slip {slipMonths[i]}" : $"Career Food Row {i}";
+                    row.transform.Find("Image").GetComponent<Image>().sprite = bagIcon;
+                    At(row.transform, "Text_Count").text = tools ? "×1" : $"×{career.FoodCount(visible[i].id)}";
+                }
                 else
-                    At(row.transform, "Text_cost").text = $"{(buying ? item.cost : item.cost / 2)}G";
+                    At(row.transform, "Text_cost").text = $"{(buying ? visible[i].cost : visible[i].cost / 2)}G";
             }
 
             if (gifting)
@@ -518,14 +534,23 @@ namespace ESportsClub.Club
                 toolsTab.interactable = !tools && !confirming;
                 marker.anchoredPosition = new Vector2(tools ? 370 : 260, marker.anchoredPosition.y);
                 var empty = At(bagPanel, "Text_NoGood");
-                empty.gameObject.SetActive(selected == null);
+                empty.gameObject.SetActive(length == 0);
                 empty.text = tools ? Localize("没有道具。", "No tools.") : Localize("没有食品。", "No food.");
+                bagName.gameObject.SetActive(length > 0);
                 bagName.text = selected?.DisplayName ?? "";
                 use.gameObject.SetActive(selected != null && !modal && !picker.gameObject.activeSelf);
                 Caption(use, Localize("使用", "Use"));
                 if (!modal && !picker.gameObject.activeSelf)
-                    BagNavigation(visible);
+                    BagNavigation(length, index);
                 FocusConfirm();
+                if (selectedSlip >= 0)
+                {
+                    int month = slipMonths[selectedSlip];
+                    bagName.text = SlipName(month);
+                    bagDetail.text = Localize($"登记参加“本市{month}月最受欢迎电竞选手票选”活动的登记表，每月28至月底揭晓结果，当选的人可以获得奖金！",
+                        $"Registration for the city's most popular esports player vote in {MonthName(month)}. Check the results from the 28th through the end of the month. The winner receives a cash prize!");
+                    return;
+                }
             }
             else
             {
@@ -577,6 +602,9 @@ namespace ESportsClub.Club
                     $"\n{Localize("当前压力", "Current stress")} {before.Stress:0.#}    {Localize("当前精神", "Current spirit")} {before.Spirit:0.#}";
             }
         }
+
+        private static string MonthName(int month) => CultureInfo.InvariantCulture.DateTimeFormat.GetMonthName(month);
+        private static string SlipName(int month) => Localize($"{month}月参加登记", $"{MonthName(month)} registration");
 
         private static string ConditionChange((float Stress, float Spirit) before, (float Stress, float Spirit) after) =>
             $"{Localize("压力", "Stress")} {before.Stress:0.#} → {after.Stress:0.#}    " +

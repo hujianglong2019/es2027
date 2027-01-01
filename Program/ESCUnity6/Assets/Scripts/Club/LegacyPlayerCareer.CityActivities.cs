@@ -39,6 +39,15 @@ namespace ESportsClub.Club
             month is >= 4 and <= 6 && (save.imported.ballotMask & (1 << (month - 4))) != 0;
         internal CityBallot CurrentBallot => Ballots(current).FirstOrDefault(entry => entry.month == Date.Month);
         internal bool RegisteredForVote => CurrentBallot.registered > 0 || ImportedBallot(current, Date.Month);
+        // Goods_MMP_P_01..03 are non-usable bag items. Keep unredeemed slips from earlier
+        // months. Resolved draws remain in the ledger for replay, even after consuming the item.
+        internal const int BallotMonthCount = 3;
+        internal int[] BallotSlipMonths => Enumerable.Range(4, BallotMonthCount).Where(month =>
+        {
+            var entry = Ballots(current).FirstOrDefault(item => item.month == month);
+            return entry.resolved == 0 && (entry.registered > 0 || ImportedBallot(current, month));
+        }).ToArray();
+
         private bool AtArena => IsNoonFreeTime && !InNpcDialogue && Date.Month is >= 4 and <= 6;
         internal bool TryRegisterForVote()
         {
