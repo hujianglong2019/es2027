@@ -186,10 +186,16 @@ namespace ESportsClub.Club
             var viewport = new GameObject("Viewport", typeof(RectTransform), typeof(RectMask2D)).GetComponent<RectTransform>();
             viewport.SetParent(leagueResultPaper, false);
             FitBody(viewport);
+            // Catch the wheel over the gutters as well as links in the letter.
+            viewport.gameObject.AddComponent<Image>().color = Color.clear;
             leagueResultScroll = leagueResultPaper.gameObject.AddComponent<ScrollRect>();
             leagueResultScroll.viewport = viewport;
             leagueResultScroll.horizontal = false;
             leagueResultScroll.movementType = ScrollRect.MovementType.Clamped;
+            // Use UIEmail's body settings, keeping the welcome letter's handle independent.
+            leagueResultScroll.scrollSensitivity = messageScroll.scrollSensitivity;
+            leagueResultScroll.verticalScrollbar = Instantiate(messageScroll.verticalScrollbar, leagueResultPaper, false);
+            leagueResultScroll.verticalScrollbarVisibility = messageScroll.verticalScrollbarVisibility;
         }
 
         private void RenderLeagueResultMail(Round round)

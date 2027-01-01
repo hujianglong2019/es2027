@@ -179,6 +179,23 @@ namespace ESportsClub.Editor
                     !body.Find("DetailMember/seasonReport").GetComponent<Text>().text.Contains("MVP") &&
                     body.Find("Promoted/bg/Team1").gameObject.activeInHierarchy,
                     "Archives without player KDA must still show valid promotion without inventing individual winners.");
+                if (!string.IsNullOrEmpty(samples))
+                {
+                    // A seeded regular season can finish outside the prize places. Also provide
+                    // a positive receipt after the letter expires and the club changes division.
+                    var (winner, _) = Reload(legacy, delivery);
+                    winner.Settings.SetEmailAutoConfirmed(Email.LeagueSeasonResultTeam, false);
+                    InvokeRegionalCup(winner, "AdvanceLeagueResultMail", teamDelivery);
+                    WriteFinanceSample(samples, winner, "WinnerDue", teamDelivery);
+                    long startingFunds = winner.Balance;
+                    winner.Settings.SetEmailAutoConfirmed(Email.LeagueSeasonResultTeam, true);
+                    mailbox.Show(winner, teamDelivery);
+                    yield return null;
+                    InvokeRegionalCup(winner, "AdvanceLeagueResultMail", afterExpiry);
+                    Require(winner.Balance == startingFunds + prizeTable[0] && ReadTeamSeasonMail(winner, afterExpiry).Length == 0,
+                        "Keep the champion prize after the original 903 expires.");
+                    WriteFinanceSample(samples, winner, "WinnerArchive", afterExpiry);
+                }
                 var july = legacy.NextSeasonStartDate;
                 InvokeRegionalCup(legacy, "AdvanceLeagueResultMail", july);
                 (legacy, _) = Reload(legacy, july);

@@ -381,6 +381,31 @@ namespace ESportsClub.Club
                 var names = new[] { stars.Find("P1/Head"), stars.Find("P1 (1)/Head") }
                     .Concat(Enumerable.Range(0, 5).Select(i => best.Find(i.ToString())))
                     .Select(head => head.GetComponentInChildren<TMPro.TMP_Text>()).ToArray();
+                // The margin has no text or portrait. A wheel notch must still scroll the real paper.
+                var viewport = scroll.viewport;
+                var wheel = new PointerEventData(EventSystem.current)
+                {
+                    position = RectTransformUtility.WorldToScreenPoint(null,
+                        viewport.TransformPoint(viewport.rect.center + Vector2.left * (viewport.rect.width * .46f))),
+                    scrollDelta = Vector2.down
+                };
+                var wheelHits = new System.Collections.Generic.List<RaycastResult>();
+                EventSystem.current.RaycastAll(wheel, wheelHits);
+                float top = body.anchoredPosition.y;
+                require(wheelHits.Count > 0 && ExecuteEvents.ExecuteHierarchy(wheelHits[0].gameObject, wheel,
+                    ExecuteEvents.scrollHandler) == scroll.gameObject, "Wheel over the empty margin must reach the season paper.");
+                yield return null;
+                var bar = scroll.verticalScrollbar;
+                require(Mathf.Abs(body.anchoredPosition.y - top - 50f) < 1f &&
+                    bar != null && bar.gameObject.activeInHierarchy && bar.value > 0f && bar.value < 1f,
+                    "Move by one original UIEmail step and update its scrollbar.");
+                bar.value = 0f;
+                yield return null;
+                require(Returned(0f), "The original scrollbar must reveal the report without changing the mail.");
+                foreach (var step in capture("DigestReport")) yield return step;
+                bar.value = 1f;
+                yield return null;
+                require(Returned(1f), "Return to the promotion section with the same record.");
                 ScrollTo(names[2].rectTransform);
                 foreach (var step in capture("DigestAwards")) yield return step;
                 bool isEnglish = LegacyTitleGameSettings.English;
