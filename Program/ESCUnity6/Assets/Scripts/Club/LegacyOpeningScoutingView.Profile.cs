@@ -8,6 +8,56 @@ namespace ESportsClub.Club
     internal sealed partial class LegacyOpeningScoutingView
     {
         private Transform rivalCard;
+        private readonly RectTransform analystCard, targetCard;
+        private LegacyOpeningStaffCenterView analystProfile;
+
+        // The rival desk and the assignment picker use the same UIObserverTaskPanel cards.
+        private RectTransform DeskCard(Transform template, string title, float y, string button, string key,
+            System.Action action)
+        {
+            var card = (RectTransform)Object.Instantiate(template, scoutingControls.transform, false);
+            card.name = title;
+            card.anchorMin = card.anchorMax = new Vector2(.698f, y);
+            card.anchoredPosition = Vector2.zero;
+            card.localScale = Vector3.one * .84f;
+            foreach (var label in card.GetComponentsInChildren<Text>(true))
+            {
+                label.font = font;
+                label.supportRichText = false;
+                label.resizeTextForBestFit = true;
+                label.resizeTextMinSize = 13;
+                label.resizeTextMaxSize = label.fontSize;
+            }
+            foreach (var graphic in card.GetComponentsInChildren<Graphic>(true))
+                graphic.raycastTarget = false;
+            LegacyOpeningCareerMenu.Bind(card, button, key, () => action());
+            card.gameObject.SetActive(true);
+            return card;
+        }
+
+        private void InspectAnalyst()
+        {
+            // Investigation records use 0 for the original analyst. Contracts need the actual employee ID.
+            if (!IsOpen || !scoutingControls.interactable || league.ObserverOn(SelectedObserverId(), date) is not { } analyst)
+                return;
+            analystProfile ??= new LegacyOpeningStaffCenterView(root, font, () => UpdateTask(true), null)
+            {
+                InvestigationRequested = (owner, target) =>
+                {
+                    analystProfile.Close();
+                    if (league.Scouting.Prospect(target) is { } prospect)
+                        ProspectRequested?.Invoke(prospect);
+                    else if (FindPlayer(target, out int club, out int member))
+                    {
+                        SelectTeam(club, member);
+                        OpenProfile();
+                    }
+                    else
+                        RivalReportRequested?.Invoke(owner, target);
+                }
+            };
+            analystProfile.OpenProfile(league, date, analyst.Staff.Id);
+        }
 
         private void CloseRivalCard()
         {

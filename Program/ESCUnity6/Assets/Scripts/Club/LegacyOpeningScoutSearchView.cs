@@ -99,6 +99,16 @@ namespace ESportsClub.Club
             }
         }
 
+        internal static void ObserverDetails(Transform icon, LegacyOpeningStaff staff, DateTime date)
+        {
+            icon.GetComponent<Image>().sprite = LegacyRosterPortraits.ResolveStaff(staff.Portrait);
+            LegacyRosterPortraits.ShowNationFlag(icon.Find("Nation").GetComponent<Image>(), staff.Nation);
+            int age = date.Year - staff.BirthDate.Year;
+            icon.Find("Age").GetComponent<Text>().text = Localize($"{age} 岁", $"Age {age}");
+            icon.Find("observer/observer").GetComponent<Text>().text = Localize("分析师", "Analyst");
+            Stars(icon.Find("Overall"), staff.Abilities.Average());
+        }
+
         private void RefreshAnalysts(int preferred)
         {
             var page = panel.Find(Searching ? "Seek" : "Investigate");
@@ -127,13 +137,8 @@ namespace ESportsClub.Club
                 card.anchoredPosition = Searching ? new Vector2((i % 3 - 1) * 336, 215 - 248 * (i / 3))
                     : new Vector2(-7 + (i % 3 - 1) * 325, 24 - 220 * (i / 3));
                 var icon = card.Find("Icon");
-                icon.GetComponent<Image>().sprite = LegacyRosterPortraits.ResolveStaff(staff.Portrait);
-                LegacyRosterPortraits.ShowNationFlag(icon.Find("Nation").GetComponent<Image>(), staff.Nation);
+                ObserverDetails(icon, staff, date);
                 icon.Find("Name").GetComponent<Text>().text = staff.Name;
-                int age = date.Year - staff.BirthDate.Year;
-                icon.Find("Age").GetComponent<Text>().text = Localize($"{age} 岁", $"Age {age}");
-                icon.Find("observer/observer").GetComponent<Text>().text = Localize("分析师", "Analyst");
-                Stars(icon.Find("Overall"), staff.Abilities.Average());
                 // The original busy and selected overlays sit over the card's Select button.
                 foreach (var graphic in card.GetComponentsInChildren<Graphic>(true))
                     graphic.raycastTarget = false;
@@ -182,9 +187,15 @@ namespace ESportsClub.Club
         private void RefreshTarget(Transform target, LegacyOpeningScouting.Report report)
         {
             var draft = rival != null ? league.ContractMarket.PlayerAfterAgingOn(rival, date).Draft : prospect.Player;
+            TargetDetails(target, league, date, draft, report);
+            target.Find("Name").GetComponent<Text>().text = draft.PlayerIdentity.Nickname;
+        }
+
+        internal static void TargetDetails(Transform target, LegacyOpeningLeague league, DateTime date,
+            LegacyStarterRoster.Starter draft, LegacyOpeningScouting.Report report)
+        {
             var identity = draft.PlayerIdentity;
             target.Find("Head").GetComponent<LegacyRosterFaceView>().Show(identity.Figure, identity.CustomFigure ?? "");
-            target.Find("Name").GetComponent<Text>().text = identity.Nickname;
             int age = date.Year - identity.BirthDate.Year;
             target.Find("Age").GetComponent<Text>().text = Localize($"{age} 岁", $"Age {age}");
             LegacyRosterPortraits.ShowNationFlag(target.Find("Nation").GetComponent<Image>(), identity.Nation);

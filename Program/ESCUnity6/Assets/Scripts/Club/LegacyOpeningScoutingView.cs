@@ -28,7 +28,7 @@ namespace ESportsClub.Club
         private readonly Text division, listingStatus, assignmentBlock;
         private readonly Button checkListing, profileButton, nextFollowed;
         private RectTransform profile;
-        private readonly Text observer, candidate, knowledge, status, capacity, searchState;
+        private readonly Text observer, noAnalyst, candidate, knowledge, status, capacity, searchState;
         private readonly Button assign, cancel, selectObserver, seek;
         private LegacyManagerTutorialOverlay tutorial;
         private LegacyOpeningScoutSearchView searchPicker;
@@ -73,10 +73,20 @@ namespace ESportsClub.Club
             follows = Rect("Rival Follows", rosterList.content, new Vector2(.65f, 0), Vector2.one);
             checkListing = MakeButton("Check Scouted Listing", panel, "", CheckListing, 0.275f, 0.108f, 0.55f, 0.18f);
             listingStatus = Label("Scouted Listing Status", panel, "", 16, TextAnchor.MiddleCenter, 0.275f, 0.025f, 0.55f, 0.105f);
-            observer = Label("Assigned Observer", panel, "", 19, TextAnchor.MiddleLeft, 0.58f, 0.76f, 0.86f, 0.84f);
-            selectObserver = MakeButton("Select Scouting Observer", panel, "切换", NextObserver, 0.86f, 0.76f, 0.975f, 0.83f);
-            candidate = Label("Scouting Candidate", panel, "", 23, TextAnchor.MiddleLeft, 0.58f, 0.65f, 0.975f, 0.75f);
-            knowledge = Label("Knowledge", panel, "", 18, TextAnchor.MiddleLeft, 0.58f, 0.56f, 0.975f, 0.64f);
+            var investigate = Resources.Load<GameObject>("UI/Club/observer_search").transform.Find("Investigate");
+            analystCard = DeskCard(investigate.Find("Item/Observer"), "Desk Analyst", .817f, "Select",
+                "Inspect Scouting Analyst", InspectAnalyst);
+            analystCard.Find("Busy").gameObject.SetActive(false);
+            analystCard.Find("SelectBtn").gameObject.SetActive(false);
+            observer = analystCard.Find("Icon/Name").GetComponent<Text>();
+            observer.name = "Assigned Observer";
+            noAnalyst = Label("Vacant Scouting Analyst", panel, "", 19, TextAnchor.MiddleLeft, .58f, .75f, .815f, .89f);
+            selectObserver = MakeButton("Select Scouting Observer", panel, "切换", NextObserver, .836f, .754f, .975f, .821f);
+            targetCard = DeskCard(investigate.Find("TargetPlayer"), "Desk Target", .65f, "Button",
+                "Inspect Scouting Target", OpenProfile);
+            candidate = targetCard.Find("Name").GetComponent<Text>();
+            candidate.name = "Scouting Candidate";
+            knowledge = Label("Knowledge", panel, "", 18, TextAnchor.MiddleLeft, .836f, .582f, .975f, .719f);
             status = Label("Investigation Status", panel, "", 18, TextAnchor.MiddleLeft, 0.58f, 0.46f, 0.975f, 0.55f);
             assign = MakeButton("Start Investigation", panel, "安排考察", Assign, 0.58f, 0.37f, 0.765f, 0.445f);
             cancel = MakeButton("Cancel Investigation", panel, "取消当前考察", Cancel, 0.785f, 0.37f, 0.975f, 0.445f);
@@ -84,7 +94,7 @@ namespace ESportsClub.Club
             assignmentBlock = Label("Investigation Block", panel, "", 16, TextAnchor.MiddleRight, 0.74f, 0.27f, 0.975f, 0.35f);
             tasks = Rect("Active Investigations", panel, new Vector2(0.58f, 0.04f), new Vector2(0.975f, 0.27f));
             investigationRows = LegacyOpeningScoutSearchView.InvestigationSlots(tasks, font);
-            searchState = Label("Scouting Search Status", panel, "", 16, TextAnchor.MiddleRight, .58f, .843f, .975f, .91f);
+            searchState = Label("Scouting Search Status", panel, "", 16, TextAnchor.MiddleLeft, .836f, .823f, .975f, .894f);
             seek = MakeButton("Find Free Agent Candidates", panel, "搜寻选手", Search, .605f, .925f, .755f, .981f);
             refreshCaptions = BindCaptions(root.gameObject);
             Close();
@@ -94,6 +104,7 @@ namespace ESportsClub.Club
         {
             searchPicker?.Close();
             CloseProfile();
+            analystProfile?.Close();
             refreshCaptions();
             if (league != state)
             {
@@ -270,6 +281,7 @@ namespace ESportsClub.Club
         {
             CloseStopDialog();
             searchPicker?.Close();
+            analystProfile?.Close();
             CloseProfile();
             CancelTutorial();
             root.gameObject.SetActive(false);
@@ -369,6 +381,7 @@ namespace ESportsClub.Club
                 : Localize($"下一位关注选手（{count}）", $"Next followed rival ({count})");
             profileButton.GetComponentInChildren<Text>().text = Localize("查看选手资料", "Player profile");
             checkListing.GetComponentInChildren<Text>().text = Localize("查看转会报价", "Review transfer offer");
+            targetCard.gameObject.SetActive(opponents.Length > 0);
             profileButton.interactable = opponents.Length > 0;
             if (opponents.Length == 0)
             {
@@ -389,9 +402,11 @@ namespace ESportsClub.Club
                 : Localize("转会窗口已关闭，仍可考察。", "Window closed. Scouting is still available.");
             var scouting = league.Scouting;
             var report = scouting.GetReport(member.Id, date);
-            candidate.text = member.Draft.PlayerIdentity.Nickname + " · " + team.Name;
+            var draft = league.ContractMarket.PlayerAfterAgingOn(member, date).Draft;
+            LegacyOpeningScoutSearchView.TargetDetails(targetCard, league, date, draft, report);
+            candidate.text = draft.PlayerIdentity.Nickname + " · " + team.Name;
             knowledge.text = Localize("当前能力了解 ", "Ability known ") + Percent(report.Current) +
-                Localize("   潜力了解 ", "   Potential known ") + Percent(report.Potential);
+                Localize("\n潜力了解 ", "\nPotential known ") + Percent(report.Potential);
             status.text = InvestigationStatus(report.Remaining, report.Completed, scouting.Duration);
             assign.interactable = scouting.CanAssignTo(member.Id, date, analystId);
             cancel.interactable = report.Remaining > 0;
@@ -410,8 +425,16 @@ namespace ESportsClub.Club
                 selectedObserver = 0;
             int analystId = SelectedObserverId();
             int active = scouting.ActiveCountFor(date, analystId);
-            observer.text = observerSlots.Length == 0 ? Localize("没有在任分析师", "No analyst assigned") :
-                Localize("分析师 · ", "Analyst · ") + observerSlots[selectedObserver].Staff.Name;
+            analystCard.gameObject.SetActive(observerSlots.Length != 0);
+            noAnalyst.gameObject.SetActive(observerSlots.Length == 0);
+            if (observerSlots.Length == 0)
+                noAnalyst.text = Localize("没有在任分析师", "No analyst assigned");
+            else
+            {
+                var staff = observerSlots[selectedObserver].Staff;
+                LegacyOpeningScoutSearchView.ObserverDetails(analystCard.Find("Icon"), staff, date);
+                observer.text = staff.Name;
+            }
             selectObserver.gameObject.SetActive(observerSlots.Length > 1);
             RefreshCandidate(analystId, observerSlots.Length > 0);
             var search = scouting.CurrentSeek(analystId);

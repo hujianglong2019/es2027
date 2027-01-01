@@ -2062,6 +2062,35 @@ namespace ESportsClub.Club
             press("Close Rival Player Side");
             yield return null;
 
+            int? assignedId = league.Scouting.ActiveInvestigator(rival.Id, day);
+            var assignedAnalyst = league.ObserverOn(assignedId.Value, day).Value.Staff;
+            var scoutDesk = button("Inspect Scouting Analyst").transform.parent.parent;
+            var assignedName = scoutDesk.Find("Desk Analyst/Icon/Assigned Observer").GetComponent<Text>();
+            var scoutTargetName = scoutDesk.Find("Desk Target/Scouting Candidate").GetComponent<Text>();
+            require(assignedName.text == assignedAnalyst.Name && scoutTargetName.text.StartsWith(rival.Draft.PlayerIdentity.Nickname) &&
+                assignedName.cachedTextGenerator.characterCountVisible >= assignedName.text.Length &&
+                scoutTargetName.cachedTextGenerator.characterCountVisible >= scoutTargetName.text.Length &&
+                scoutDesk.Find("Desk Analyst/Icon").GetComponent<Image>().sprite != null &&
+                scoutDesk.Find("Desk Target/Overall").gameObject.activeInHierarchy == league.Scouting.GetReport(rival.Id, day).FullKnowledge,
+                "Keep the scout, rival and the known rating on their original cards.");
+            press("Inspect Scouting Analyst");
+            foreach (var step in Capture("DeskAnalyst")) yield return step;
+            var staffSheet = home.GetComponentsInChildren<LegacyOpeningStaffDetail>().Single();
+            var staffContent = staffSheet.transform.Find("Observer").GetComponent<ScrollRect>().content;
+            require(staffContent.Find("Original Staff Profile Header/name/name").GetComponent<Text>().text == assignedAnalyst.Name,
+                "Open the selected analyst without replacing the investigation.");
+            press("Staff Analyst Tasks");
+            foreach (var step in Capture("DeskTasks")) yield return step;
+            press("Close Staff Contract Profile");
+            yield return null;
+            press("Inspect Scouting Target");
+            foreach (var step in Capture("DeskTarget")) yield return step;
+            require(button("Close Scouting Profile") != null && league.Scouting.ActiveInvestigator(rival.Id, day) == assignedId &&
+                league.Scouting.GetReport(rival.Id, day).Remaining == recoverySave.Load().Restore().League.Scouting.GetReport(rival.Id, day).Remaining,
+                "Inspecting the rival must not restart or transfer the assignment.");
+            press("Close Scouting Profile");
+            yield return null;
+
             var targets = league.Scouting.OpponentsOn(day).First().Members.Take(3).ToArray();
             Button[] ActiveRows() => home.GetComponentsInChildren<Button>().Where(b => b.name == "Active Investigation").ToArray();
             void CheckRows(int count)
