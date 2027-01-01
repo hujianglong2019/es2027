@@ -169,7 +169,8 @@ namespace ESportsClub.Club
             costs = Label("Contract Costs", body, "", 17, 0.44f, 0.265f, 0.975f, 0.39f);
             feedback = Label("Contract Status", body, "", 17, 0.44f, 0.055f, 0.975f, 0.18f);
             offer = ContractAction("Submit Renewal Offer", body, "续约谈判", () => BeginRenewal(false), 0.44f, 0.18f, 0.68f, 0.255f, primary: true);
-            reviewPurchase = Button("Review Transfer Terms", body, "", OpenTransferReview, .44f, .18f, .68f, .255f);
+            reviewPurchase = Button("Review Transfer Terms", body, "", () => OpenTransferReview(returnToMarket: false),
+                .44f, .18f, .68f, .255f);
             confirm = Button("Confirm Contract Transaction", body, "确认", Confirm, 0.705f, 0.18f, 0.975f, 0.255f);
 
             sale = ContractAction("Manage Player Listing", body, "挂牌出售", OpenListing,
@@ -671,7 +672,7 @@ namespace ESportsClub.Club
             panel.gameObject.SetActive(true);
         }
 
-        private void OpenTransferReview()
+        private void OpenTransferReview(bool returnToMarket)
         {
             if (listing == null || !reviewPurchase.isActiveAndEnabled || transferReview != null)
                 return;
@@ -778,14 +779,19 @@ namespace ESportsClub.Club
             Label("Club Adjusted Fee", form, Localize($"基础转会费 {Money(fee.BaseCash)} · 当日俱乐部好感调整 {adjustment} · 应付 {Money(fee.Cash)}",
                 $"Base fee {Money(fee.BaseCash)} · Club reputation adjustment {adjustment} · Due {Money(fee.Cash)}"),
                 18, .04f, .11f, .96f, .185f, TextAnchor.MiddleCenter);
-            Field("BtnCancel/Text").text = Localize("返回报价", "Back to quote");
-            Field("BtnOffer/Text").text = confirm.GetComponentInChildren<Text>(true).text;
+            Field("BtnCancel/Text").text = returnToMarket ? Localize("返回名单", "Back to list") :
+                Localize("返回报价", "Back to quote");
+            Field("BtnOffer/Text").text = league.Recruitment.IsFullOn(date) ? Localize("队伍已满员", "Squad full") :
+                confirm.GetComponentInChildren<Text>(true).text;
             void Back()
             {
                 if (transferReview != shell)
                     return;
                 CloseTransferReview();
-                reviewPurchase.Select();
+                if (returnToMarket)
+                    Select(null, null);
+                else
+                    reviewPurchase.Select();
             }
             LegacyOpeningCareerMenu.Bind(shell, "Btn_Close", "Close Transfer Terms", Back);
             var cancel = LegacyOpeningCareerMenu.Bind(form, "BtnCancel", "Cancel Transfer Review", Back);

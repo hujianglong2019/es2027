@@ -14,6 +14,27 @@ namespace ESportsClub.Club
 {
     public sealed partial class LegacyOpeningPreview
     {
+        private void CheckMarketAnalystSeats(Transform desk, DateTime date, Action<bool, string> require)
+        {
+            var seats = desk.Find("Staffer");
+            var goals = LegacyTitleGameSettings.English
+                ? new[] { "", "Play 3 matches", "Win 5 matches", "Reach Division 1", "Reach the Super League" }
+                : new[] { "", "战队进行3场比赛", "战队获得5场比赛的胜利", "战队进入甲级联赛", "战队进入超级联赛" };
+            require(seats.childCount == goals.Length, "Keep all five original analyst seats.");
+            for (int i = 0; i < goals.Length; i++)
+            {
+                var slot = seats.GetChild(i);
+                var locked = slot.Find("Locked");
+                var label = locked.Find("Text").GetComponent<Text>();
+                bool available = league.IsStaffSlotUnlocked(Role.Observer, i, date);
+                require(locked.gameObject.activeInHierarchy == !available && (available ||
+                    label.isActiveAndEnabled && label.text == goals[i] &&
+                    label.cachedTextGenerator.characterCountVisible == label.text.Length &&
+                    !slot.Find("Empty").gameObject.activeSelf && !slot.Find("ObserverHead").gameObject.activeSelf),
+                    $"Show the complete unlock condition only on locked analyst seat {i + 1}.");
+            }
+        }
+
         private IEnumerator InspectStaffUnlock(string phase, Action<string> press, Func<string, Button> button,
             Func<string, string> snapshot, Action<bool, string> require)
         {
@@ -117,6 +138,7 @@ namespace ESportsClub.Club
                     button("Market Observer Vacancy 0") == null && button("Market Observer Vacancy 4") == null,
                     "Expose the promoted analyst slot without replacing a staff portrait or unlocking the last slot.");
                 var desk = button("Market Scout Search").transform.parent;
+                CheckMarketAnalystSeats(desk, day, require);
                 if (!recruiting)
                 {
                     var analyst = league.ObserversOn(day).First().Staff;

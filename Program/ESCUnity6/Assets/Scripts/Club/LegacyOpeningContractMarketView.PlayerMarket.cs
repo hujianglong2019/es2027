@@ -16,7 +16,7 @@ namespace ESportsClub.Club
     internal sealed partial class LegacyOpeningContractMarketView
     {
         private readonly RectTransform marketBody;
-        private RectTransform originalMarket, results, rules, openMarketMenu;
+        private RectTransform originalMarket, results, rules, openMarketMenu, marketOfferHint;
         private bool includeUnlisted;
         private const float RowHeight = 60;
         private ScrollRect marketScroll;
@@ -97,6 +97,7 @@ namespace ESportsClub.Club
         {
             originalMarket = (RectTransform)LegacyOpeningCareerMenu.Instantiate(
                 "UI/Club/player_market", panel, "Original Transfer Player Market", font).transform;
+            marketOfferHint = LegacyOpeningTrainingHint.Create(originalMarket, font, "Market Negotiation Hint");
             var team = originalMarket.Find("TeamMember");
             var bar = team.Find("FilterResult");
             var view = marketScroll = team.Find("Scroll View").GetComponent<ScrollRect>();
@@ -457,10 +458,7 @@ namespace ESportsClub.Club
                 Cell("value").text = knowledge.FullKnowledge ? Money(market.RivalValue(player, date)) : "";
                 Cell("signbtn/Text").text = Localize("转会窗关闭", "Window closed");
                 var disabled = row.Find("signbtn");
-                disabled.Find("gray").gameObject.SetActive(true);
-                disabled.Find("yellow").gameObject.SetActive(false);
-                disabled.Find("green").gameObject.SetActive(false);
-                disabled.GetComponent<Button>().interactable = false;
+                MarketProfile.BindMarketOfferHint(disabled.GetComponent<Button>(), marketOfferHint, league, date, free: false);
                 disabled.name = "Closed Transfer";
                 var rival = Connect(row, "Registered Rival", () => InspectRival(entry, row.GetComponent<Image>()));
                 rival.image.color = ListingRowColor(index, false);
@@ -479,8 +477,10 @@ namespace ESportsClub.Club
                 row.Find("signbtn/gray").gameObject.SetActive(!canSign);
                 row.Find("signbtn/yellow").gameObject.SetActive(false);
                 row.Find("signbtn/green").gameObject.SetActive(canSign);
-                Connect(row.Find("signbtn"), free ? "Negotiate Market Agent" : "Own Player Transfer",
-                    () => RequestAgent(entry.Agent, AgentAction.Contract)).interactable = canSign;
+                var offer = Connect(row.Find("signbtn"), free ? "Negotiate Market Agent" : "Own Player Transfer",
+                    () => RequestAgent(entry.Agent, AgentAction.Contract));
+                offer.interactable = canSign;
+                MarketProfile.BindMarketOfferHint(offer, marketOfferHint, league, date, free, own: !free);
                 var inspectOther = Connect(row, free ? "Market Free Agent" : "Market Teammate",
                     () => InspectOtherPlayer(entry, row.GetComponent<Image>()));
                 inspectOther.image.color = ListingRowColor(index, false);
@@ -492,7 +492,7 @@ namespace ESportsClub.Club
             Cell("signbtn/Text").text = Localize("协商转会", "Negotiate");
             row.Find("signbtn/yellow").gameObject.SetActive(quote.Direct);
             row.Find("signbtn/green").gameObject.SetActive(!quote.Direct);
-            Connect(row.Find("signbtn"), "Negotiate Transfer", () =>
+            var negotiate = Connect(row.Find("signbtn"), "Negotiate Transfer", () =>
             {
                 if (!market.CurrentOffer(quote, date))
                 {
@@ -500,8 +500,9 @@ namespace ESportsClub.Club
                     return;
                 }
                 Select(player, quote);
-                if (reviewPurchase.interactable) OpenTransferReview();
+                if (reviewPurchase.interactable) OpenTransferReview(returnToMarket: league.Recruitment.IsFullOn(date));
             });
+            MarketProfile.BindMarketOfferHint(negotiate, marketOfferHint, league, date, free: false);
             var candidate = Connect(row, "Contract Candidate", () => InspectMarketPlayer(quote, row.GetComponent<Image>()));
             candidate.image.color = ListingRowColor(index, false);
             row.gameObject.SetActive(true);

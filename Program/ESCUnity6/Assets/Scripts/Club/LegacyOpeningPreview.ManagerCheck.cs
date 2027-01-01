@@ -1258,6 +1258,64 @@ namespace ESportsClub.Club
             }
             Button Row(string name) => home.GetComponentsInChildren<Button>().First(b => b.name == name);
             string PlayerName() => Row("Contract Candidate").transform.Find("nickName").GetComponent<Text>().text;
+            IEnumerable CheckGreyOffer(string name, string reason, string stage, bool preview = false)
+            {
+                var offer = Row(name);
+                require(offer.IsInteractable() == preview && offer.transform.Find("gray").gameObject.activeInHierarchy &&
+                    !offer.transform.Find("green").gameObject.activeSelf && !offer.transform.Find("yellow").gameObject.activeSelf,
+                    $"Only a full squad can still inspect terms through a grey action on {name}.");
+                var pointer = LetterPointer(offer, require);
+                ExecuteEvents.Execute(offer.gameObject, pointer, ExecuteEvents.pointerEnterHandler);
+                foreach (var step in Capture(stage + "Hint")) yield return step;
+                var popup = GameObject.Find("Market Negotiation Hint");
+                var label = popup?.transform.Find("content/content").GetComponent<Text>();
+                require(label && label.text == reason && label.cachedTextGenerator.characterCountVisible >=
+                    reason.Replace("\n", "").Length && popup.GetComponentsInChildren<Graphic>().All(g => !g.raycastTarget),
+                    $"Show the complete reason on {name} without blocking the row.");
+                if (preview)
+                {
+                    string Player(Button action) => action.transform.parent.Find("nickName").GetComponent<Text>().text;
+                    string nickname = Player(offer);
+                    var roster = league.AllPlayerMembers.Select(m => m.Id).ToArray();
+                    int[] Patience() => league.Recruitment.Market(day).Select(agent =>
+                        league.Recruitment.OffersLeft(agent, day)).ToArray();
+                    var before = Patience();
+                    bool transfer = name == "Negotiate Transfer";
+                    string send = transfer ? "Accept Listed Transfer" : "Send Player Terms";
+                    string cancel = transfer ? "Cancel Transfer Review" : "Cancel Player Contract";
+                    ClickStandalone(offer);
+                    foreach (var step in Capture(stage + "Terms")) yield return step;
+                    var submit = button(send);
+                    require(submit && !submit.IsInteractable() && button(cancel)?.IsInteractable() == true &&
+                        (!popup || !popup.activeInHierarchy) && submit.transform.parent.Find(transfer ? "Member/Head/name" :
+                            "Player/Show Contract Profile/name")?.GetComponent<Text>()?.text == nickname,
+                        $"Open the original contract for {nickname} from the full squad list.");
+                    var caption = submit.transform.Find("Text").GetComponent<Text>();
+                    require(caption.text == (transfer ? LegacyTitleGameSettings.Localize("队伍已满员", "Squad full") :
+                            LegacyTitleGameSettings.Localize("队伍已满（10 人）", "Squad full (10/10)")) &&
+                        caption.cachedTextGenerator.characterCountVisible == caption.text.Length,
+                        "The disabled submit button must explain that the squad is full.");
+                    ClickStandalone(submit);
+                    yield return null;
+                    require(button(send) == submit && !submit.IsInteractable() && button("Confirm Player Terms") == null,
+                        "Clicking submit on a full squad must leave the review open.");
+                    press(cancel);
+                    foreach (var step in Capture(stage + "Return")) yield return step;
+                    require(button(send) == null && Row(name).IsInteractable() && Player(Row(name)) == nickname &&
+                        roster.SequenceEqual(league.AllPlayerMembers.Select(m => m.Id)) && before.SequenceEqual(Patience()) &&
+                        league.Balance == cash && league.CupPoints == points,
+                        "Return directly to the same player list without charging, signing or using a negotiation attempt.");
+                    yield break;
+                }
+                ClickStandalone(offer);
+                yield return null;
+                require(offer.isActiveAndEnabled && button("Close Listed Profile") == null &&
+                    button("Close Free Player Side") == null && button("Cancel Player Contract") == null &&
+                    button("Accept Listed Transfer") == null && league.Balance == cash && league.CupPoints == points,
+                    $"A blocked click on {name} must not open an offer, click through or incur a charge.");
+                ExecuteEvents.Execute(offer.gameObject, pointer, ExecuteEvents.pointerExitHandler);
+                require(!popup.activeSelf, "Hide the negotiation reason when leaving the button.");
+            }
             IEnumerable CheckDispatch(int player, string nickname, bool registered)
             {
                 string rowName = registered ? "Registered Rival" : "Contract Candidate";
@@ -1319,6 +1377,12 @@ namespace ESportsClub.Club
             }
             if (fullPreview)
             {
+                string full = LegacyTitleGameSettings.Localize("队伍已满员", "Your squad is full.");
+                foreach (var step in CheckGreyOffer("Negotiate Free Agent", full, "FullFree", true)) yield return step;
+                CheckMarketAnalystSeats(button("Market Scout Search").transform.parent, day, require);
+                // Follow this visible free agent before scrolling to the player whose relationships are known.
+                ClickStandalone(Row("Follow Free Agent"));
+                yield return null;
                 var rows = home.GetComponentsInChildren<Button>().Where(b => b.name == "Free Agent").ToArray();
                 var known = league.Recruitment.Market(day).Where(c => league.Scouting.ProspectReport(c, day).CanViewRelations)
                     .Select(c => c.Player.PlayerIdentity.Nickname).ToArray();
@@ -1340,6 +1404,20 @@ namespace ESportsClub.Club
                 require(league.AllPlayerMembers.Count() == 10 && button("Open Free Player Relationships").IsInteractable() &&
                     button("Open Side Contract").IsInteractable() == canNegotiate && cash == league.Balance && points == league.CupPoints,
                     "Return to the candidate on a full roster without offering a contract.");
+                press("Close Free Player Side");
+                yield return null;
+                press("Open Listed Transfers");
+                yield return null;
+                foreach (var step in CheckGreyOffer("Negotiate Transfer", full, "FullTransfer", true)) yield return step;
+                ClickStandalone(Row("Contract Candidate"));
+                yield return null;
+                require(button("Close Listed Profile")?.IsInteractable() == true && league.Balance == cash,
+                    "The full squad must still be able to open a listed player's profile.");
+                press("Close Listed Profile");
+                yield return null;
+                press("Toggle Followed Listings");
+                yield return null;
+                foreach (var step in CheckGreyOffer("Negotiate Market Agent", full, "FullAgent", true)) yield return step;
                 yield break;
             }
             if (moved != null)
@@ -1374,6 +1452,11 @@ namespace ESportsClub.Club
                     home.GetComponentsInChildren<Text>().Single(t => t.name == "Listed Transfer Filter Result").text.Contains(total.ToString()) &&
                     home.GetComponentsInChildren<Button>().Where(b => b.name == "Closed Transfer").Count(b => !b.IsInteractable()) == 10 &&
                     button("Negotiate Transfer") == null, "Browse the whole roster without opening an offer.");
+                string windows = string.Join(" · ", market.WindowsInYear(day.Year).Select(period =>
+                    LegacyTitleGameSettings.FormatShortDate(period.Start) + "–" + LegacyTitleGameSettings.FormatShortDate(period.End)));
+                foreach (var step in CheckGreyOffer("Closed Transfer", LegacyTitleGameSettings.Localize(
+                    "转会窗口已关闭。本年转会期", "Window closed. This year's transfer periods") + "\n" + windows, "Closed"))
+                    yield return step;
                 var target = rivals[0];
                 ClickStandalone(Row("Follow Registered Rival"));
                 yield return null;
@@ -1840,6 +1923,8 @@ namespace ESportsClub.Club
             require(market.IsFollowed(first.Id) && PlayerName() == name &&
                 !button("Own Player Transfer").IsInteractable() && button("Negotiate Market Agent").IsInteractable(),
                 "Favourites must include the listed player, a non-purchasable teammate and a free agent.");
+            foreach (var step in CheckGreyOffer("Own Player Transfer", LegacyTitleGameSettings.Localize(
+                "选手已经在你的队伍里", "This player is already on your team."), "Own")) yield return step;
             press("Market Teammate");
             foreach (var step in Capture("Teammate")) yield return step;
             string ProfileName(string side) => home.GetComponentsInChildren<Transform>().Single(t => t.name == side)

@@ -12,7 +12,7 @@ namespace ESportsClub.Club
     internal sealed partial class LegacyOpeningFreeMarketView
     {
         private bool showFreeList;
-        private RectTransform originalList, agentRows;
+        private RectTransform originalList, agentRows, freeOfferHint;
         private Button seekButton, rivalClubs, reportOptions;
         private LegacyOpeningStaffCenterView analystProfile;
 
@@ -65,6 +65,7 @@ namespace ESportsClub.Club
         {
             originalList = (RectTransform)LegacyOpeningCareerMenu.Instantiate(
                 "UI/Club/free_market", shell, "Original Transfer Free Market", font).transform;
+            freeOfferHint = LegacyOpeningTrainingHint.Create(originalList, font, "Market Negotiation Hint");
             var team = originalList.Find("TeamMember");
             var view = team.Find("Scroll View").GetComponent<ScrollRect>();
             agentRows = view.content;
@@ -212,7 +213,17 @@ namespace ESportsClub.Club
                 bool unlocked = league.IsStaffSlotUnlocked(LegacyOpeningStaff.Role.Observer, i, date);
                 bool occupied = unlocked && rosterIndex < observers.Length;
                 person.gameObject.SetActive(occupied);
-                seat.Find("Locked").gameObject.SetActive(!unlocked);
+                var locked = seat.Find("Locked");
+                locked.gameObject.SetActive(!unlocked);
+                if (!unlocked)
+                {
+                    var claim = locked.Find("Text").GetComponent<Text>();
+                    claim.text = LegacyOpeningStaffCenterView.AnalystSlotRequirement(i);
+                    claim.horizontalOverflow = HorizontalWrapMode.Wrap;
+                    claim.resizeTextMaxSize = 16;
+                    claim.resizeTextMinSize = 12;
+                    claim.resizeTextForBestFit = true;
+                }
                 var vacancy = seat.Find("Empty");
                 vacancy.gameObject.SetActive(unlocked && !occupied);
                 if (!occupied)
@@ -315,6 +326,37 @@ namespace ESportsClub.Club
             }, prospect: candidate, replaceList: true);
         }
 
+        // UITransferMarketResultItem.Show keeps a full squad's grey action clickable for contract review.
+        internal static void BindMarketOfferHint(Button button, RectTransform hint, LegacyOpeningLeague league,
+            DateTime day, bool free, bool own = false)
+        {
+            string reason;
+            bool closed = !free && !league.ContractMarket.WindowOpen(day);
+            if (closed)
+            {
+                var windows = league.ContractMarket.WindowsInYear(day.Year)
+                    .Select(window => FormatShortDate(window.Start) + "–" + FormatShortDate(window.End));
+                reason = Localize("转会窗口已关闭。本年转会期", "Window closed. This year's transfer periods") +
+                    "\n" + string.Join(" · ", windows);
+            }
+            else if (own)
+                reason = Localize("选手已经在你的队伍里", "This player is already on your team.");
+            else if (league.Recruitment.IsFullOn(day))
+                reason = Localize("队伍已满员", "Your squad is full.");
+            else
+                return;
+
+            if (closed || own)
+            {
+                button.interactable = false;
+                button.onClick.RemoveAllListeners();
+            }
+            button.transform.Find("gray").gameObject.SetActive(true);
+            button.transform.Find("green").gameObject.SetActive(false);
+            button.transform.Find("yellow").gameObject.SetActive(false);
+            button.gameObject.AddComponent<LegacyOpeningTrainingHint>().BindText(hint, reason, null, preferAbove: true);
+        }
+
         private void AddFreeOffer(RectTransform source, Candidate candidate, int index, bool past)
         {
             var row = Object.Instantiate(source, agentRows, false);
@@ -398,6 +440,7 @@ namespace ESportsClub.Club
             offer.interactable = CanOffer(candidate);
             offer.onClick.AddListener(() => OpenPlayerContract(candidate));
             offer.name = "Negotiate Free Agent";
+            BindMarketOfferHint(offer, freeOfferHint, league, date, free: true);
             row.gameObject.SetActive(true);
         }
     }

@@ -232,6 +232,15 @@ namespace ESportsClub.Club
             editor.ShowCurrentTeam(league, day, focus, applicant ? profileReport : null);
         }
 
+        internal static string AnalystSlotRequirement(int index) => index switch
+        {
+            1 => Localize("战队进行3场比赛", "Play 3 matches"),
+            2 => Localize("战队获得5场比赛的胜利", "Win 5 matches"),
+            3 => Localize("战队进入甲级联赛", "Reach Division 1"),
+            4 => Localize("战队进入超级联赛", "Reach the Super League"),
+            _ => ""
+        };
+
         private void ShowCenter()
         {
             var list = center.transform.Find("List");
@@ -248,10 +257,8 @@ namespace ESportsClub.Club
             var observerPanel = list.Find("Observer");
             RefreshSlots(coachPanel, Role.Coach, "Coach", "Coach", "Lock", 2);
             RefreshSlots(observerPanel, Role.Observer, "O", "ObserverHead", "Locked", 5);
-            string[] observerRequirements = { Localize("战队进行3场比赛", "Play 3 matches"), Localize("战队获得5场比赛的胜利", "Win 5 matches"),
-                Localize("战队进入甲级联赛", "Reach Division 1"), Localize("战队进入超级联赛", "Reach the Super League") };
-            for (int index = 0; index < observerRequirements.Length; index++)
-                observerPanel.Find("O" + (index + 2) + "/Locked/Text").GetComponent<Text>().text = observerRequirements[index];
+            for (int index = 1; index < 5; index++)
+                observerPanel.Find("O" + (index + 1) + "/Locked/Text").GetComponent<Text>().text = AnalystSlotRequirement(index);
             RefreshRecruiting(coachPanel, recruitCoach, Role.Coach);
             RefreshRecruiting(observerPanel, recruit, Role.Observer);
         }
