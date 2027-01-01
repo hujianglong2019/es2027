@@ -28,6 +28,7 @@ namespace ESportsClub.Club
         private readonly string[] roundScores;
         private readonly Button previous, next, report, prepare;
         private readonly bool archive, reportAvailable;
+        private Action closeClub;
         private Match[][] rounds;
         private int roundIndex;
         private LegacyOpeningLeague league;
@@ -99,6 +100,12 @@ namespace ESportsClub.Club
                 // Player club names can take two lines. Keep tags literal on every page.
                 rows[i][1].supportRichText = false;
                 LegacyOpeningExpenseDialog.FitLine(rows[i][1], 11, 19);
+                int slot = i;
+                var name = rows[i][1];
+                name.raycastTarget = true;
+                var link = name.gameObject.AddComponent<Button>();
+                link.targetGraphic = name;
+                link.onClick.AddListener(() => OpenClub(link, slot));
             }
             coverage = Footer("Standings Coverage", 627, 67);
             coverage.color = HeaderText;
@@ -191,6 +198,17 @@ namespace ESportsClub.Club
             else if (index == 3)
                 ShowAbout();
             SetActions();
+        }
+
+        private void OpenClub(Button source, int slot)
+        {
+            if (closeClub != null || !source.isActiveAndEnabled || !source.IsInteractable()) return;
+            LegacyTitleSettingsView.PlayClick();
+            // Resolve the row at click time because the same panel is reused across rounds and seasons.
+            closeClub = LegacyOpeningCupView.OpenClubLink(source, root.parent, "League Team", league,
+                archive ? default : throughDate, standings.Rows[slot].TeamId, null, () => closeClub = null);
+            if (closeClub == null)
+                coverage.text = Localize("该战队当前未注册。", "This team is not currently registered.");
         }
 
         private void SetActions()
@@ -311,6 +329,7 @@ namespace ESportsClub.Club
         internal void Show(LegacyOpeningLeague state, LegacyOpeningStandings standings, Fixture pending, string action,
             LegacyOpeningLeague.RegularSeasonResult? result, string nextSeason, bool summerComplete)
         {
+            closeClub?.Invoke();
             this.standings = standings;
             // Keep the season context on the ranking panel. UICompetitionDetail uses the
             // same league abbreviation above all four tabs, including the overview.
@@ -379,6 +398,7 @@ namespace ESportsClub.Club
                     field.color = tint;
                 fields[0].text = entry.Rank.ToString(CultureInfo.InvariantCulture);
                 fields[1].text = entry.TeamName;
+                if (!entry.IsPlayer) fields[1].color = new Color32(110, 235, 255, 255);
                 badges[i].ShowFigure(league.GetMatchTeam(entry.TeamId).BadgeFigure, league.IdentityEditConfig.Colors);
                 fields[2].text = entry.Wins.ToString(CultureInfo.InvariantCulture);
                 fields[3].text = entry.Draws.ToString(CultureInfo.InvariantCulture);
@@ -409,7 +429,11 @@ namespace ESportsClub.Club
             }
         }
 
-        internal void Close() => root.gameObject.SetActive(false);
+        internal void Close()
+        {
+            closeClub?.Invoke();
+            root.gameObject.SetActive(false);
+        }
 
     }
 }

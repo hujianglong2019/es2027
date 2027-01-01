@@ -14,31 +14,40 @@ namespace ESportsClub.Club
         private void OpenEntrant(Button source, int teamId)
         {
             if (closeEntrant != null || !source.isActiveAndEnabled || !source.IsInteractable()) return;
-            // The draw keeps its recorded edition. The original ai_club link opens the live club.
-            var home = root.GetComponentInParent<LegacyOpeningHomeView>();
-            var day = home != null && home.CurrentDate >= league.OpeningDate ? home.CurrentDate : today;
-            var layer = LegacyOpeningScheduleView.Rect("Cup Team", root.transform, Vector2.zero, Vector2.one);
+            closeEntrant = OpenClubLink(source, shell, "Cup Team", league, today, teamId, onRegistered, () => closeEntrant = null);
+            if (closeEntrant == null)
+                overviewStatus.text = Localize("该战队当前未注册。", "This team is not currently registered.");
+        }
+
+        // UIClubIcon's ai_club link always resolves today's roster, even in a past draw or league table.
+        internal static System.Action OpenClubLink(Button source, Transform panel, string layerName,
+            LegacyOpeningLeague league, System.DateTime fallback, int teamId, System.Action changed, System.Action closed)
+        {
+            var home = panel.GetComponentInParent<LegacyOpeningHomeView>();
+            var day = home != null && home.CurrentDate >= league.OpeningDate ? home.CurrentDate : fallback;
+            if (day < league.OpeningDate) return null;
+            var layer = LegacyOpeningScheduleView.Rect(layerName, panel.parent, Vector2.zero, Vector2.one);
             LegacyOpeningTeamHomeView team = null;
             void Back()
             {
                 if (layer == null || !layer.gameObject.activeSelf) return;
-                closeEntrant = null;
+                closed();
                 team.Close();
                 layer.gameObject.SetActive(false);
                 Object.Destroy(layer.gameObject);
-                shell.gameObject.SetActive(true);
+                panel.gameObject.SetActive(true);
             }
-            team = new LegacyOpeningTeamHomeView(layer, title.font, null, null, null, null, Back, onRegistered);
+            team = new LegacyOpeningTeamHomeView(layer, source.GetComponent<Text>().font, null, null, null, null,
+                Back, changed ?? (() => home?.SavePlayerIdentity()));
             if (!team.ShowCupEntrant(league, day, teamId))
             {
                 layer.gameObject.SetActive(false);
                 Object.Destroy(layer.gameObject);
-                overviewStatus.text = Localize("该战队当前未注册。", "This team is not currently registered.");
-                return;
+                return null;
             }
             source.GetComponentInParent<ScrollRect>()?.StopMovement();
-            closeEntrant = Back;
-            shell.gameObject.SetActive(false);
+            panel.gameObject.SetActive(false);
+            return Back;
         }
 
         private void PrepareRatings()

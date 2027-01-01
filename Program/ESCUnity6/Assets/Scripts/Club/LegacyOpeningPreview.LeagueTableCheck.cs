@@ -277,6 +277,34 @@ namespace ESportsClub.Club
             }
         }
 
+        private IEnumerable InspectRankedClub(Text name, int teamId, Action<string> press, Func<string, Button> button,
+            Func<string, IEnumerable> capture, Action<bool, string> require)
+        {
+            bool own = teamId == league.PlayerTeam.Id;
+            var team = league.GetMatchTeam(teamId);
+            string first = (own ? league.AllPlayerMembers.First() : league.GetAiRosterOn(team, home.CurrentDate).Members[0])
+                .Draft.PlayerIdentity.Nickname;
+            require(name.text == team.Name && name.raycastTarget, "Use the club name link from the ranking row.");
+            ClickStandalone(name.GetComponent<Button>());
+            foreach (var step in capture(own ? "DigestCurrentTeam" : "RankedOpponent")) yield return step;
+            var title = home.GetComponentsInChildren<Text>().Single(text => text.name == "Team Home Title");
+            require(!name.gameObject.activeInHierarchy && button("Competition Home") == null &&
+                title.text.Contains(LegacyTitleGameSettings.FormatDate(home.CurrentDate)) &&
+                button("Team Member 0").transform.Find("person/nickname").GetComponent<Text>().text == first,
+                "The linked team must show today's roster and date instead of the competition panel.");
+            press("Team Member 0");
+            yield return null;
+            var player = own ? button("Close Cup Member").transform.parent.Find("Title/Text").GetComponent<Text>()
+                : home.GetComponentsInChildren<Text>().Single(text => text.name == "Listed Name");
+            require(player.text == first && button("Review Rival Offer") == null, "Open the selected club's first player.");
+            press(own ? "Close Cup Member" : "Close Rival Member");
+            yield return null;
+            press("Close Team Home");
+            yield return null;
+            require(name.isActiveAndEnabled && name.text == team.Name && button("Close Team Home") == null,
+                "Closing the club must restore the same ranking row.");
+        }
+
         private IEnumerable InspectSeasonDigest(Action<string> press, Func<string, Button> button,
             Func<string, IEnumerable> capture, Action<bool, string> require)
         {
@@ -324,6 +352,7 @@ namespace ESportsClub.Club
             require(Field("Home/Name/cpDate").text.StartsWith("2017, S1") && club.text == league.PlayerClub.Name &&
                 club.isActiveAndEnabled && !club.canvasRenderer.cull && club.cachedTextGenerator.characterCountVisible >= club.text.Length,
                 "Show the complete runner-up name in the spring archive: " + club.text);
+            foreach (var step in InspectRankedClub(club, league.PlayerTeam.Id, press, button, capture, require)) yield return step;
             press("Competition Schedule");
             foreach (var step in capture("DigestSchedule")) yield return step;
             var rounds = page.Find("Schedule/Dropdown_round").GetComponent<Dropdown>();
@@ -460,6 +489,12 @@ namespace ESportsClub.Club
             press("Next League Round");
             foreach (var step in Capture("NextRound")) yield return step;
             require(button("Round Report") == null && button("Round Pregame") == null, "Future games cannot be opened.");
+            if (level == 2)
+            {
+                var opponent = table.Rows.First(row => !row.IsPlayer);
+                var link = Field($"Home/TeamRank/Rank/Viewport/Content/Standing {opponent.Rank}/clubicon/Team");
+                foreach (var step in InspectRankedClub(link, opponent.TeamId, press, button, Capture, require)) yield return step;
+            }
             press("Competition Schedule");
             foreach (var step in Capture("Schedule")) yield return step;
             var rounds = page.Find("Schedule/Dropdown_round").GetComponent<Dropdown>();
