@@ -17,6 +17,7 @@ namespace ESportsClub.Club
             public ImportedFood[] foods;
             public int[] trainingGoods, commonKnowledge, mentorPlans, traits;
             public bool hasLadderScore;
+            public MealKind eveningMeal;
             public int ladderScore, claimedGoals, coachInviteThrough, ballotMask;
             public ImportedMember[] members;
             // Older imported slots left the player list empty to use the original role.
@@ -89,7 +90,7 @@ namespace ESportsClub.Club
                 source.StaminaLimit != Original.startingStamina || source.LadderScore < 0 || player.Integer("_ladderBattleIndex") != 0 ||
                 source.Salary != Original.salary || source.CharacterPoints != 0 || player.Real("_characterExp") != 0 ||
                 player.Integer("_cocahID") != Original.startingCoach ||
-                player.List("EMCareerRole+_buffs", 128).Length != 0 ||
+                !ReadEveningMeal(player, noon, out var eveningMeal) ||
                 game.List("_npcAppointmentWait", 256).Length != 0 ||
                 !ReadTeamInstructions(game, ref next))
                 return false;
@@ -224,7 +225,8 @@ namespace ESportsClub.Club
             }
             next.imported = new ImportedStory
             {
-                startAtNoon = noon, day = day, money = player.Integer("_money"), stamina = source.Stamina, coachInviteThrough = coachInviteThrough,
+                startAtNoon = noon, day = day, money = player.Integer("_money"), stamina = source.Stamina,
+                coachInviteThrough = coachInviteThrough, eveningMeal = eveningMeal,
                 fans = player.Integer("EMCareerRole+<Fans>k__BackingField"), points = source.GamerPoints,
                 defeatedTeams = next.thirdEvening.defeatedTeams, lineup = lineup, understanding = knowledge,
                 commonKnowledge = common, hasLadderScore = true, ladderScore = source.LadderScore,
@@ -233,6 +235,26 @@ namespace ESportsClub.Club
                 members = lineup.Select(id => ReadMember(id, id == 0 ? player : contacts[id], customSkills)).ToArray()
             };
             return ReadImportedGoods(game, next.imported);
+        }
+
+        // DT_NoodleStore and DT_FastfoodStore each leave one daily multiplier on the player.
+        // The original paid for lunch and applied its stamina before writing the evening slot.
+        private static bool ReadEveningMeal(Row player, bool noon, out MealKind meal)
+        {
+            meal = MealKind.None;
+            var buffs = player.List("EMCareerRole+_buffs", 128);
+            if (buffs.Length == 0)
+                return true;
+            if (noon || buffs.Length != 1 || buffs[0] is not Row buff || buff.Type != "EMCareerRole+Buff" ||
+                buff.Integer("_timeType") != 0 || buff.Integer("_time") != 1 || buff.Real("_param") != 1f)
+                return false;
+            meal = buff.Integer("_type") switch
+            {
+                3 => MealKind.Noodles,  // CfgCareerItemBuff.Type.ExpPercent
+                5 => MealKind.FastFood, // CfgCareerItemBuff.Type.UnderstandPercent
+                _ => MealKind.None
+            };
+            return meal != MealKind.None;
         }
 
         private static bool ReadTeamInstructions(Row game, ref Checkpoint save)
@@ -304,6 +326,10 @@ namespace ESportsClub.Club
             var initial = save.imported;
             if (initial == null)
                 return true;
+            if (initial.eveningMeal != MealKind.None &&
+                (initial.day <= 0 || initial.startAtNoon || initial.eveningMeal is not (MealKind.FastFood or MealKind.Noodles) ||
+                 (save.calendar.noonRests ?? Array.Empty<NoonRest>()).Any(rest => rest.day == initial.day)))
+                return false;
             if (initial.day == 0)
                 return !initial.startAtNoon && !initial.customPlayerSkills && !initial.hasLadderScore && initial.coachInviteThrough == 0;
             if (!CanImportFreeTime(initial.day, initial.startAtNoon) ||

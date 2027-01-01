@@ -337,8 +337,11 @@ namespace ESportsClub.Club
             if (day == 0)
                 return true;
             if (!receipt.Won || day < 0 || day > save.calendar.dayOffset ||
-                (day == save.calendar.dayOffset) != (index >= save.calendar.ladderBaseline) ||
-                save.calendar.noonRests == null)
+                (day == save.calendar.dayOffset) != (index >= save.calendar.ladderBaseline))
+                return false;
+            if (day == ImportDay(save) && !save.imported.startAtNoon)
+                return save.imported.eveningMeal is MealKind.FastFood or MealKind.Noodles;
+            if (save.calendar.noonRests == null)
                 return false;
             var meal = Array.Find(save.calendar.noonRests, item => item.day == day);
             return meal.kind is MealKind.FastFood or MealKind.Noodles && index >= meal.priorLadderGames;

@@ -204,6 +204,8 @@ namespace ESportsClub.Club
             (save.calendar.noonRests ?? Array.Empty<NoonRest>()).Count(rest => rest.kind != MealKind.None) * MealPrice;
         private static MealKind MealOn(Checkpoint save, int day)
         {
+            if (day > 0 && day == ImportDay(save) && !save.imported.startAtNoon)
+                return save.imported.eveningMeal;
             var rests = save.calendar.noonRests;
             if (rests == null)
                 return MealKind.None;
@@ -216,6 +218,8 @@ namespace ESportsClub.Club
         private static int StaminaAfterMorning(Checkpoint save, int day, int trainingCost)
         {
             int initial = MorningStamina(save, day, trainingCost);
+            if (day > 0 && day == ImportDay(save) && !save.imported.startAtNoon)
+                return initial;
             return Math.Min(Original.startingStamina, initial + (MealOn(save, day) == MealKind.None ? 0 : MealRecovery));
         }
     }
