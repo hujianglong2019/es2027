@@ -183,9 +183,28 @@ namespace ESportsClub.Club
             void Tap(Vector2Int cell, bool inspect = false) => TapChessCell(view, cell, inspect, require);
 
             var board = new LegacyCareerChessBoard(new Random(1729), Gank(true));
+            IEnumerable AwaitActorCard()
+            {
+                float limit = Time.realtimeSinceStartup + 8;
+                while (!board.IsComplete && board.Capture().ActivePiece == null && Time.realtimeSinceStartup < limit)
+                    yield return null;
+                require(board.Capture().ActivePiece != null, "Expected an active chess turn.");
+                var card = (RectTransform)GameObject.Find("Original Chess Actor").transform;
+                var detail = card.Find("BtnDetail").GetComponent<Image>();
+                float deadline = Time.realtimeSinceStartup + 2;
+                while (card.anchoredPosition.x != 0 && Time.realtimeSinceStartup < deadline)
+                {
+                    require(!detail.raycastTarget, "The sliding actor card intercepted the board pointer.");
+                    yield return null;
+                }
+                // Finish the command layout and the EventSystem pass for the newly
+                // stationary card before sending a single hover or command.
+                yield return null;
+                require(card.gameObject.activeInHierarchy && card.anchoredPosition.x == 0 && detail.raycastTarget,
+                    "The actor card must accept inspection only once it has reached its resting position.");
+            }
             Show(board);
-            while (board.Capture().ActivePiece == null) yield return null;
-            yield return null;
+            foreach (var step in AwaitActorCard()) yield return step;
             Canvas.ForceUpdateCanvases();
             var health = GetComponentsInChildren<Text>()
                 .Where(t => t.name.StartsWith("Career Chess Health Value", StringComparison.Ordinal)).ToArray();
@@ -231,7 +250,6 @@ namespace ESportsClub.Club
                     Enumerable.Range(1, 6).All(i => Read($"Champion/Ability/spirit ({i})/value")
                         .cachedTextGenerator.vertexCount > 0), name + " has missing values.");
             }
-            yield return new WaitForSecondsRealtime(.55f);
             press("Open Chess Tutorial");
             for (int page = 1; page <= 3; page++)
             {
@@ -251,28 +269,20 @@ namespace ESportsClub.Club
             var inspectedRival = board.Capture().Pieces.First(piece => piece.Side != active.Side);
             var field = GetComponentInChildren<LegacyCareerChessViewDriver>();
             var viewportRect = (RectTransform)field.transform;
-            var cursor = new PointerEventData(EventSystem.current)
+            var cursor = new PointerEventData(EventSystem.current);
+            void AimAt(Vector2 point)
             {
-                position = RectTransformUtility.WorldToScreenPoint(viewportRect.GetComponentInParent<Canvas>().worldCamera,
-                    viewportRect.TransformPoint(Rect.NormalizedToPoint(viewportRect.rect, view.CellViewport(inspectedRival.Location))))
-            };
-            void Aim(Vector2Int cell)
-            {
+                Canvas.ForceUpdateCanvases();
                 cursor.position = RectTransformUtility.WorldToScreenPoint(viewportRect.GetComponentInParent<Canvas>().worldCamera,
-                    viewportRect.TransformPoint(Rect.NormalizedToPoint(viewportRect.rect, view.CellViewport(cell))));
+                    viewportRect.TransformPoint(Rect.NormalizedToPoint(viewportRect.rect, point)));
+                var hits = new List<RaycastResult>();
+                EventSystem.current.RaycastAll(cursor, hits);
+                require(hits.Count > 0 && ExecuteEvents.GetEventHandler<IPointerMoveHandler>(hits[0].gameObject) ==
+                    field.gameObject, $"Chess hover blocked at {cursor.position} by {hits.FirstOrDefault().gameObject}.");
+                cursor.pointerCurrentRaycast = hits[0];
                 field.OnPointerMove(cursor);
             }
-            IEnumerable AwaitActorCard()
-            {
-                // The actor's detail button slides across the viewport on turn entry.
-                // Let the EventSystem finish its pointer exits before aiming a single time.
-                var card = (RectTransform)GameObject.Find("Original Chess Actor").transform;
-                float deadline = Time.realtimeSinceStartup + 2;
-                while (card.anchoredPosition.x != 0 && Time.realtimeSinceStartup < deadline) yield return null;
-                yield return null;
-                require(card.gameObject.activeInHierarchy && card.anchoredPosition.x == 0,
-                    "The manual actor card must finish sliding before targeting.");
-            }
+            void Aim(Vector2Int cell) => AimAt(view.CellViewport(cell));
             Transform Tip(int index) => GameObject.Find("Career Chess Health " + index).transform.Find("Tip");
             void RequireTip(int index, bool againstEnemy)
             {
@@ -288,7 +298,7 @@ namespace ESportsClub.Club
                     $"Use the original target cue without blocking the board. Piece {index}, active " +
                     $"{tip.gameObject.activeInHierarchy}, scale {tip.localScale.y}, enemy {op.gameObject.activeSelf}.");
             }
-            field.OnPointerMove(cursor);
+            Aim(inspectedRival.Location);
             yield return new WaitForSecondsRealtime(.55f);
             foreach (var item in WaitForScreen(snapshot("ChessCards"))) yield return item;
             CheckCard("Original Chess Actor", active);
@@ -511,7 +521,6 @@ namespace ESportsClub.Club
 
             board = new LegacyCareerChessBoard(new Random(1729), Gank(true, ability: 30002));
             Show(board);
-            while (board.Capture().ActivePiece == null) yield return null;
             foreach (var step in AwaitActorCard()) yield return step;
             caster = board.Capture().ActiveIndex;
             CheckMarkers(caster);
@@ -550,8 +559,7 @@ namespace ESportsClub.Club
 
             board = new LegacyCareerChessBoard(new Random(1729), Gank(true, ability: 0));
             Show(board);
-            while (board.Capture().ActivePiece == null) yield return null;
-            yield return new WaitForSecondsRealtime(.65f);
+            foreach (var step in AwaitActorCard()) yield return step;
             CheckCard("Original Chess Actor", board.Capture().ActivePiece);
             var empty = GameObject.Find("Player Career Chess Talent").GetComponent<Button>();
             var none = empty.transform.Find("Text_None").GetComponent<Text>();
@@ -588,9 +596,7 @@ namespace ESportsClub.Club
             }
             board = new LegacyCareerChessBoard(new Random(1729), Gank(true, ability: 40001));
             Show(board);
-            while (board.Capture().ActivePiece == null) yield return null;
-            // Let the actor card finish sliding under the desktop pointer before aiming.
-            yield return new WaitForSecondsRealtime(.55f);
+            foreach (var step in AwaitActorCard()) yield return step;
             var beforeAim = board.Capture().ActivePiece;
             var aimCell = board.GetLegalTalentTargets().First();
             press("Player Career Chess Talent");
@@ -632,7 +638,6 @@ namespace ESportsClub.Club
             board = new LegacyCareerChessBoard(new Random(1742), new LegacyCareerChessEventInput(
                 LegacyCareerChessEventKind.Gank, 0, 0, new[] { singer, ally }, new[] { opponent }));
             Show(board);
-            while (board.Capture().ActivePiece == null) yield return null;
             foreach (var step in AwaitActorCard()) yield return step;
             var beforeSong = board.Capture();
             self = beforeSong.ActivePiece.Location;
@@ -670,7 +675,7 @@ namespace ESportsClub.Club
             board = new LegacyCareerChessBoard(new Random(1729), new LegacyCareerChessEventInput(
                 LegacyCareerChessEventKind.Teamfight, 0, 0, new[] { first }, new[] { second }));
             Show(board);
-            while (board.Capture().ActivePiece == null) yield return null;
+            foreach (var step in AwaitActorCard()) yield return step;
             var start = board.Capture();
             int enemyIndex = 1 - start.ActiveIndex;
             var enemy = start.Pieces[enemyIndex];
@@ -754,10 +759,7 @@ namespace ESportsClub.Club
             board = new LegacyCareerChessBoard(new Random(1729), new LegacyCareerChessEventInput(
                 LegacyCareerChessEventKind.Teamfight, 0, 0, new[] { mage }, new[] { second }));
             Show(board);
-            while (board.Capture().ActivePiece == null) yield return null;
-            // Operate was just enabled in Tick. Wait for the first rendered command row
-            // before sending Move through the same pointer raycast as a player.
-            yield return null;
+            foreach (var step in AwaitActorCard()) yield return step;
             enemyIndex = 1 - board.Capture().ActiveIndex;
             enemy = board.Capture().Pieces[enemyIndex];
             approach = board.GetLegalMoves().First(cell => (enemy.Location - cell).sqrMagnitude == 2);
@@ -790,9 +792,7 @@ namespace ESportsClub.Club
             Vector2 oldCenter = lens.WorldToViewportPoint(front.position + Vector3.up * .04f);
             require(Vector2.Distance(facePoint, foot) < Vector2.Distance(facePoint, oldCenter),
                 "The pointer must be closer to the rear tile than the front portrait's centre.");
-            cursor.position = RectTransformUtility.WorldToScreenPoint(viewportRect.GetComponentInParent<Canvas>().worldCamera,
-                viewportRect.TransformPoint(Rect.NormalizedToPoint(viewportRect.rect, facePoint)));
-            field.OnPointerMove(cursor);
+            AimAt(facePoint);
             yield return new WaitForSecondsRealtime(.56f);
             CheckCard("Original Chess Target", enemy);
             RequireTip(enemyIndex, true);
@@ -853,10 +853,7 @@ namespace ESportsClub.Club
                 Show(board);
                 IEnumerable AwaitControl(int index)
                 {
-                    float limit = Time.realtimeSinceStartup + 8;
-                    while (!board.IsComplete && board.Capture().ActivePiece == null && Time.realtimeSinceStartup < limit)
-                        yield return null;
-                    yield return null;
+                    foreach (var step in AwaitActorCard()) yield return step;
                     require(board.Capture().ActiveIndex == index, $"Expected turn {index} during {lockTalent}.");
                 }
                 foreach (var step in AwaitControl(0)) yield return step;
@@ -967,8 +964,7 @@ namespace ESportsClub.Club
                 board = new LegacyCareerChessBoard(new Random(1729), new LegacyCareerChessEventInput(
                     LegacyCareerChessEventKind.Gank, 1, 0, donors, rivals));
                 Show(board);
-                while (board.Capture().ActivePiece == null) yield return null;
-                yield return null;
+                foreach (var step in AwaitActorCard()) yield return step;
                 Canvas.ForceUpdateCanvases();
                 var setup = board.Capture();
                 var partner = setup.Pieces[1].Location;
@@ -1076,7 +1072,7 @@ namespace ESportsClub.Club
             while (board.Capture().ActivePiece == null) yield return null;
             var enemyTurn = board.Capture();
             int commands = board.CaptureCommands().Length;
-            yield return new WaitForSecondsRealtime(.55f);
+            foreach (var step in AwaitActorCard()) yield return step;
             require(enemyTurn.ActivePiece.Side == 1 && !enemyTurn.ActivePiece.Participant.IsManual &&
                 button("Player Career Chess Current Hero") != null && button("Player Career Chess Attack") == null,
                 "An automatic opponent needs inspection controls only.");
@@ -1277,8 +1273,7 @@ namespace ESportsClub.Club
                 commandSample = mode;
                 board = new LegacyCareerChessBoard(new Random(1729), Gank(true));
                 Show(board);
-                while (board.Capture().ActivePiece == null) yield return null;
-                yield return null;
+                foreach (var step in AwaitActorCard()) yield return step;
                 var row = button("Player Career Chess Attack");
                 Canvas.ForceUpdateCanvases();
                 CheckChessAttack(row.transform, board.Capture().ActivePiece.Participant.Combat, require);

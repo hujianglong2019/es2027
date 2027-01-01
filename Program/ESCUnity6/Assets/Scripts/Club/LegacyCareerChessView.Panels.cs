@@ -171,7 +171,7 @@ namespace ESportsClub.Club
             {
                 Piece = null;
                 slide = 0;
-                visible = false;
+                Hide();
                 card.gameObject.SetActive(false);
             }
 
@@ -194,6 +194,10 @@ namespace ESportsClub.Club
                 }
                 float gap = (1 - slide) * (1 - slide);
                 card.anchoredPosition = new Vector2((floating ? 1 : -1) * (card.rect.width * gap), 0);
+                // A moving transparent button must not take the pointer away from
+                // the board or open a profile while the player is choosing a cell.
+                if (detailHit != null)
+                    detailHit.raycastTarget = visible && slide >= 1f;
             }
 
             internal void Show(LegacyCareerChessView view, LegacyCareerChessPiece piece)
@@ -204,8 +208,6 @@ namespace ESportsClub.Club
                     return;
                 }
                 visible = true;
-                if (detailHit != null)
-                    detailHit.raycastTarget = true;
                 if (Piece == piece)
                     return;
                 Piece = piece;
