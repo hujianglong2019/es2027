@@ -78,10 +78,12 @@ namespace ESportsClub.Club
 
         private Action closeMailClub;
 
-        private void BindMailClub(LegacyClubBadgeView badge, int teamId)
+        private void BindMailClub(LegacyClubBadgeView badge, int teamId) =>
+            BindMailClub(badge.ClubNameLabel, teamId);
+
+        private void BindMailClub(Graphic name, int teamId)
         {
             // Source UIClubIcon links the label only. The surrounding letter owns the prize and match actions.
-            var name = badge.ClubNameLabel;
             var link = name.GetComponent<Button>() ?? name.gameObject.AddComponent<Button>();
             name.raycastTarget = true;
             link.targetGraphic = name;

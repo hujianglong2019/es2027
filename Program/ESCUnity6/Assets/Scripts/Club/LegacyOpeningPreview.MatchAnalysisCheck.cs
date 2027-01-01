@@ -70,6 +70,16 @@ namespace ESportsClub.Club
                 foreach (var step in WaitForScreen(snapshot(phase + page))) yield return step;
             }
             foreach (var step in Capture("Letter")) yield return step;
+            var opponent = letter.Find("NextTeam/clubicon/name").GetComponent<Text>();
+            var mailbox = letter.GetComponentInParent<LegacyOpeningMailbox>();
+            int unread = league.UnreadMailCount;
+            require(opponent.cachedTextGenerator.characterCountVisible >= opponent.text.Length,
+                "The separate club link beside the pre-match title must be readable.");
+            foreach (var step in InspectClubLink(opponent, match.Team2Id, press, button, Capture, require,
+                "AnalysisOpponent", mailbox)) yield return step;
+            foreach (var step in Capture("AnalysisReturn")) yield return step;
+            require(league.Balance == funds && notice.Pending && league.UnreadMailCount == unread &&
+                opponent.GetComponent<Button>().IsInteractable(), "Return to the unconfirmed analysis.");
             var key = league.MatchMailKeyPlayer(match, day);
             var keyCard = letter.Find("KeyPlayer/bg/person");
             var name = keyCard.Find("Head/name").GetComponent<Text>();

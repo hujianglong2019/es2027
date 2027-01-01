@@ -151,7 +151,13 @@ namespace ESportsClub.Club
             var title = fixture.IsRelegationPlayoff ? Localize("下一场比赛（保级赛）", "Relegation playoff vs") :
                 fixture.IsPromotionPlayoff ? Localize("下一场比赛（晋级赛）", "Promotion playoff vs") : Localize("下一场比赛", "Next Match vs");
             MatchMailText(matchMailAnalysis, "NextTeam/value", $"{title} {opponent.Name}");
-            MatchMailClub(matchMailAnalysis.Find("NextTeam/clubicon"), opponent, showName: false);
+            // UIEmailContentPreGameAnelyze has a second, clickable club name beside the badge.
+            var next = MatchMailClub(matchMailAnalysis.Find("NextTeam/clubicon"), new LegacyOpeningLeague.RecordedClub(opponent));
+            // Keep the link inside the right edge of the title strip, leaving the badge uncovered.
+            var target = next.rectTransform;
+            target.anchoredPosition = new Vector2(78f, target.anchoredPosition.y);
+            target.sizeDelta = new Vector2(105f, 44f);
+            next.resizeTextMaxSize = 16;
             MatchMailText(matchMailAnalysis, "KeyPlayer/keyplayer", Localize("关键选手", "Key Player"));
             MatchMailText(matchMailAnalysis, "DetailMember/guess", Localize("预测首发阵容", "Starters Prediction"));
             MatchMailText(matchMailAnalysis, "DetailMember/zhanshu/plan", Localize("擅长战术", "Possible Tactics"));
@@ -244,10 +250,8 @@ namespace ESportsClub.Club
                 var row = matchMailGameRows[index];
                 var score = row.Find("GameObject");
                 var archived = fps == null ? new LegacyOpeningLeague.ArchivedGame(game) : new LegacyOpeningLeague.ArchivedGame(fps);
-                var first = archived.Club(league, 0);
-                var second = archived.Club(league, 1);
-                MatchMailClub(score.Find("clubicon1"), first.name, first.badge);
-                MatchMailClub(score.Find("clubicon2"), second.name, second.badge);
+                MatchMailClub(score.Find("clubicon1"), archived.Club(league, 0));
+                MatchMailClub(score.Find("clubicon2"), archived.Club(league, 1));
                 MatchMailText(score, "Text", fps != null
                     ? FormattableString.Invariant($"{fps.PlayerRounds} - {fps.OpponentRounds}")
                     : game.WinnerSide == 0 ? "1 - 0" : "0 - 1");
@@ -348,16 +352,14 @@ namespace ESportsClub.Club
             Layer("glass", custom ? null : face.Glasses);
         }
 
-        private void MatchMailClub(Transform root, LegacyOpeningLeague.LeagueTeam team, bool showName = true) =>
-            MatchMailClub(root, team.Name, team.BadgeFigure, showName);
-
-        private void MatchMailClub(Transform root, string teamName, string badgeFigure, bool showName = true)
+        private Text MatchMailClub(Transform root, LegacyOpeningLeague.RecordedClub team)
         {
-            LegacyClubBadgeView.BindOriginal(root).ShowFigure(badgeFigure, league.IdentityEditConfig.Colors);
+            LegacyClubBadgeView.BindOriginal(root).ShowFigure(team.badge, league.IdentityEditConfig.Colors);
             var name = root.Find("name");
-            name.gameObject.SetActive(showName);
-            if (showName)
-                MatchMailLabel(name, teamName, 18);
+            name.gameObject.SetActive(true);
+            var label = MatchMailLabel(name, team.name, 18);
+            BindMailClub(label, team.teamId);
+            return label;
         }
 
         private RectTransform InstantiateMatchMailPart(string path, Transform parent)

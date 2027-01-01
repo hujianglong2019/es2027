@@ -274,6 +274,31 @@ namespace ESportsClub.Club
         private static Text[] MobaKillTips(Transform hud) => hud.GetComponentsInChildren<Text>()
             .Where(t => t.name == "txt_tip" && t.transform.parent.name == "tip").ToArray();
 
+        private IEnumerable InspectReceiptTeams(Transform receipt, LegacyOpeningLeague.PlayerFixture fixture,
+            Action<string> press, Func<string, Button> button, Func<string, IEnumerable> capture, Action<bool, string> require)
+        {
+            var mailbox = receipt.GetComponentInParent<LegacyOpeningMailbox>();
+            var items = receipt.Find("GameResult/Mask0/Items");
+            var rows = items.Cast<Transform>().Where(row => row.gameObject.activeInHierarchy).ToArray();
+            int unread = league.UnreadMailCount;
+            long balance = league.Balance;
+            int credit = league.MatchMail.EarnedCredit;
+            foreach (var (row, side, id) in new[] { (rows[0], 1, fixture.Team1Id), (rows[^1], 2, fixture.Team2Id) })
+            {
+                var label = row.Find($"GameObject/clubicon{side}/name").GetComponent<Text>();
+                var scroll = label.GetComponentInParent<ScrollRect>();
+                ScrollTo(label.rectTransform);
+                yield return null;
+                float y = scroll.verticalNormalizedPosition;
+                foreach (var step in InspectClubLink(label, id, press, button, capture, require,
+                    side == 1 ? "ReceiptOwnClub" : "ReceiptRivalClub", mailbox)) yield return step;
+                require(Mathf.Abs(scroll.verticalNormalizedPosition - y) < .01f && label.GetComponent<Button>().IsInteractable() &&
+                    league.UnreadMailCount == unread && league.Balance == balance && league.MatchMail.EarnedCredit == credit,
+                    "Return to the same receipt without settling or changing the result.");
+            }
+            foreach (var step in capture("ReceiptClubsBack")) yield return step;
+        }
+
         private static void CheckMatchReceiptActions(Transform receipt, Action<bool, string> require)
         {
             foreach (var action in receipt.Find("GameResult/Mask0").GetComponentsInChildren<Button>())
@@ -345,6 +370,8 @@ namespace ESportsClub.Club
             require(body.GetComponentsInChildren<Button>().Count(b => b.name == "GameStat") == 5,
                 "The letter should keep five map links.");
             CheckMatchReceiptActions(receipt, require);
+            foreach (var step in InspectReceiptTeams(receipt, fixture, press, button, capture, require)) yield return step;
+            require(mail.Pending, "Viewing both teams must not claim the five-game receipt.");
             var lastGame = body.GetComponentsInChildren<Button>().Last(b => b.name == "GameStat");
             ClickStandalone(lastGame);
             yield return null;
