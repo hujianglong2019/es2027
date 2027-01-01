@@ -1,5 +1,13 @@
 # 生涯自由活动与日程
 
+## 1 月 2 日　4 月 11 日训练对白与经验
+
+`7146ded9`。Dig_06_b 的节点 12 有三个选项，旧入口只创建两个按钮。现在训练室复用 UICareerDialogue，保留 Anword 的上一句，三项都能点。按原 EM 的 TakeAction，22 是主角，30、39 对应 IceSword 和 Anword。主角按实际增量显示 +20，两名队友的奖励直接入账。该额外经验和常规晨训的 4 点分别核算。
+
+PCalendar 从实际日历到 digA:2，导出的 AprilTraining 在输入 `26cc62f24378df7b` 与 `239586e0ed6cc4c5` 两次逐字节相同。此前两次被售罄、卖空后的旧详情断言先后拦住，改验 UICareerStorePanel 的标题、隐藏详情、购买确认消失和另一交易页可用。两次完整日历通过。
+
+Win64 Review-02-0137 用后一个输入，AprilTraining、AprilTrainingMid、AprilTrainingJungle 走同样本，实点计划和英雄、三选一，读回后重复领取被拒。Choices 和 Outcome 简中及英文 1280×720、1920×1080。另跑 FreeNoon 简中 720p 和 FreeEvening 英文 1080p，共 14 段、727 次指针操作、60 张图。[84 项证据](unity6-april-training-reward.sha256)。
+
 12 月 31 日，`77844b3b`。从训练室或其他可外出地点点“返回日程”。原版的地点、状态、队伍和手机是对照来源。日程是迁移版的快捷入口，原版没有同名整页。
 
 ## 从哪里来，回哪里去

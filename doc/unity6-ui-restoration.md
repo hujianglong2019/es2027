@@ -155,6 +155,8 @@
 | UI128 | MOBA | 训练 → 技巧研发 → 悬停总榜或位置柱 → 查看名次、固定与关闭 | UITraining | LegacyOpeningMobaResearchView.Overview | BuildRankings + ShowRanking + HideRanking | 已验 | [原版 SkillInfoDetail、Win64 简中与英文 720p 和 1080p](unity6-moba-research-native.md)，点击固定为扩展。 |
 | UI129 | MOBA | 赛前概况 → 交手记录 → 只读战报 → 返回及杯赛赞助 | UIPerGameOverviewMoba | LegacyOpeningMobaOverview | ShowReports + OpenReport | 已验 | [商务遮挡和恢复](unity6-club-links.md)已复测。 [原版双行交手表，Win64 简中和英文 720p 与 1080p 实屏](unity6-club-links.md)。 |
 | UI130 | 人员 | 冬窗到信 → 确认 → 重读 → 转会中心 → 下期再读旧信 | UIEmail,Content_OnlyText | LegacyOpeningMailbox.WinterTransfer | CreateWinterTransferPanel + UpdateWinterTransferPanel | 已验 | [原版信纸与过期保护，Win64 简中和英文 720p 与 1080p 实屏](unity6-transfer-screens.md)。 |
+| UI131 | 生涯 | 4 月 11 日晨训 → 三项对白 → 本人或队友获得经验 → 确认后读回 | UICareerDialogue | LegacyPlayerCareerView、LegacyPlayerCareerQualifierView | TryAdvanceCalendarTrainingAward + calendar:digB:12 + @PlayerCareer/Room/dialogue#DialogueOptionsGroup/Options/Option | 已验 | [原版训练室对白和奖励，Win64 简中、英文 720p 和 1080p](unity6-career-schedule.md)。 |
+| UI132 | 经营 | 全部流水 → 奖金回单 → 回到账簿切季 → 同季总览 | UIFinance | LegacyOpeningSeasonFinanceView | Finance Journal Season + SelectPeriod + @UI/Club/season_finance#Dropdown + @UI/Club/season_finance#Scroll ViewIncome/Viewport/Item (1)/Cost | 已验 | [原版赛季下拉、科目与金额，Win64 简中、英文 720p、1080p](unity6-monthly-finance.md)。 |
 
 ### 23 时专项反馈
 
