@@ -120,6 +120,10 @@ namespace ESportsClub.Club
             var node = career.Node;
             if (career.InIntroduction || ThirdDayCoach(node.id))
                 return true;
+            // PRACTICE.DIALOG.END02 is narration without a speaker or portrait after the first evening scrim.
+            // A pending level-up shares its node ID but has its own action. Later days retain outings.
+            if (node.action == "CalendarFriendlyClose")
+                return !career.HasCalendarDay;
             // The plan, hero, results and any level-up at end03 retain their own input handlers.
             if (node.id.StartsWith("calendar:train:", StringComparison.Ordinal))
                 return string.IsNullOrEmpty(node.action);

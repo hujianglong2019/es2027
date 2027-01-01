@@ -497,7 +497,25 @@ namespace ESportsClub.Editor
                         "Deferring the new ability points must retain them without a second first-win reward.");
                     Debug.Log("Post-friendly level-up deferred through reload.");
                 }
-                Click("Advance Player Career Story");
+                string settledNight = File.ReadAllText(path);
+                foreach (int locale in new[] { 1, 0 })
+                {
+                    PlayerPrefs.SetInt(language, locale);
+                    Reopen();
+                    yield return null;
+                    var line = host.GetComponentInChildren<LegacyPlayerCareerDialogueReveal>();
+                    Require(line != null && !Visible("Career Story Summary") &&
+                        !line.transform.parent.Find("Portrait").gameObject.activeInHierarchy &&
+                        !line.transform.parent.Find("NameBG").gameObject.activeInHierarchy &&
+                        line.GetComponent<Text>().text == (locale == 1 ?
+                            "You trained late. Exhausted, you washed up and went straight to bed." :
+                            "一直训练到很晚，精疲力尽。简单洗漱就上床睡觉了。"),
+                        "The exhausted player must hear the narrator without a coach portrait or name.");
+                    PointerClick("Advance Player Career Story");
+                    Require(!line.Printing && Stage() == "calendar:friendly:close" && File.ReadAllText(path) == settledNight,
+                        "Completing the restored fatigue line must not advance the date or pay the match twice.");
+                }
+                PointerClick("Advance Player Career Story");
                 Require(Visible("Original Player Career Next Day"), "The original fatigue line must lead to the next date.");
                 Reopen();
                 Require((DateTime)ReadRegionalCup(career, "Date") == date.AddDays(1) &&

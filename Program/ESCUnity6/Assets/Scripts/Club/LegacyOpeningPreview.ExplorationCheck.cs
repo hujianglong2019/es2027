@@ -3,6 +3,7 @@ using System;
 using System.Collections;
 using System.IO;
 using System.Linq;
+using ESportsClub.Simulation;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
@@ -2112,6 +2113,75 @@ namespace ESportsClub.Club
             press("Open Player Career Evening Coach");
             yield return null;
             require(button("Player Career Coach Choice 1") != null, "Continue to the evening coach menu.");
+            press("Player Career Coach Choice 3");
+            yield return null;
+            const string next = "Advance Player Career Coach Dialogue";
+            for (int i = 0; i < 20 && button(next) != null; i++)
+            {
+                press(next);
+                yield return null;
+            }
+            foreach (string id in new[] { "Select Player Career Evening Opponent 102", "Confirm Player Career Evening Opponent",
+                "Confirm Player Career Practice Lineup", "Proceed to Player Career Draft Tutorial" })
+            {
+                press(id);
+                yield return null;
+            }
+            if (!career.PracticeDraftStarted)
+            {
+                press("Skip Player Career Draft Tutorial");
+                yield return null;
+            }
+            foreach (string id in new[] { "BtnStep", "Confirm Player Career Draft", "Continue Player Career Preparation",
+                "Continue Player Career Preparation", "Start Player Career Practice Match" })
+            {
+                press(id);
+                yield return null;
+            }
+            deadline = Time.realtimeSinceStartup + 15f;
+            while (!playerCareer.StandaloneMatchReady && Time.realtimeSinceStartup < deadline) yield return null;
+            require(playerCareer.StandaloneMatchReady, "Start the evening practice on the same April 10 slot.");
+            // Play out the actual draft and encounters. Either result must lead to the same bedtime narration.
+            var match = playerCareer.StandaloneMatch;
+            int moves = 0, attacks = 0;
+            while (match.Result == null && match.TickCount < 2400)
+            {
+                if (match.PendingEncounter == null)
+                {
+                    if (!match.AdvanceTick()) break;
+                    continue;
+                }
+                var outcome = LegacyCareerBoardValidation.ResolveBoard(match.CreatePendingBoard(), ref moves, ref attacks);
+                require(match.TryApplyChessOutcome(outcome), "Apply the played encounter to the evening scrim.");
+            }
+            require(match.Result.HasValue, "The April 10 scrim must finish normally.");
+            playerCareer.AdvancePracticeMatch(1f);
+            yield return null;
+            press("Confirm Player Career Match Result");
+            yield return null;
+            if (career.HasPendingSettlementAllocation)
+            {
+                press("Advance Player Career Settlement Level Up");
+                yield return null;
+                press("Return Player Career Qualifier Ability Points");
+                yield return null;
+            }
+            var narration = GetComponentInChildren<LegacyPlayerCareerDialogueReveal>();
+            require(career.Node.action == "CalendarFriendlyClose" && career.CompletedEveningPracticeCount == 1 &&
+                career.DailyPracticeRemaining == 0 && narration != null && !narration.transform.parent.Find("Portrait").gameObject.activeInHierarchy &&
+                !narration.transform.parent.Find("NameBG").gameObject.activeInHierarchy && GameObject.Find("Career Story Summary") == null,
+                "Replace the first evening's summary with narration only after the match and any level-up.");
+            if (narration.Printing) press(advance);
+            foreach (var step in capture("Bedtime")) yield return step;
+            var caption = narration.GetComponent<Text>();
+            require(!narration.Printing && caption.text == LegacyTitleGameSettings.Localize("一直训练到很晚，精疲力尽。简单洗漱就上床睡觉了。",
+                "You trained late. Exhausted, you washed up and went straight to bed.") &&
+                caption.cachedTextGenerator.characterCountVisible >= caption.text.Length, "Read the complete fatigue line before sleeping.");
+            press(advance);
+            deadline = Time.realtimeSinceStartup + 12f;
+            while (career.Node.id == "calendar:day:transition" && Time.realtimeSinceStartup < deadline) yield return null;
+            require(career.Date == new DateTime(2017, 4, 11) && career.Node.id == "calendar:digA:2" &&
+                career.DailyPracticeRemaining == 1 && career.Stamina == 90, "Begin the next morning with one fresh scrim.");
         }
 
         private IEnumerable StartAprilTraining(LegacyPlayerCareer career, Action<string> press, Action<bool, string> require)
