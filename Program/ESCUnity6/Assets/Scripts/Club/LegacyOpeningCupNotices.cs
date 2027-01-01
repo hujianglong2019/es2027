@@ -35,16 +35,19 @@ namespace ESportsClub.Club
             public string nickname, figure, custom;
         }
 
+        // A published name is a snapshot. Resolve the linked team from this edition's finished bracket.
+        internal LeagueTeam[] CupNoticePodium(CupNotice letter) => World.Supports(GameType, letter.cupId)
+            ? WorldCups.Podium(letter.Year, letter.cupId)
+            : GetOpeningCupEdition(letter.cupId, letter.Year).Podium();
+
         // The original cup uses one player per position from the two finalists, not a KDA leaderboard.
         // Take the portrait and nickname at publication so a transfer cannot rewrite yesterday's news.
         private void CaptureCupReport(CupNotice letter)
         {
             bool world = World.Supports(GameType, letter.cupId);
-            var cup = world ? null : GetOpeningCupEdition(letter.cupId, letter.Year);
-            var teams = letter.Ended
-                ? world ? WorldCups.Podium(letter.Year, letter.cupId) : cup.Podium()
+            var teams = letter.Ended ? CupNoticePodium(letter)
                 : world ? GetWorldCupStatus(letter.cupId, letter.Day).Groups.SelectMany(group => group).ToArray()
-                        : cup.Draw.Select(row => row.Team).ToArray();
+                        : GetOpeningCupEdition(letter.cupId, letter.Year).Draw.Select(row => row.Team).ToArray();
             var rng = new Random(letter.Seed);
             if (!letter.Ended)
             {

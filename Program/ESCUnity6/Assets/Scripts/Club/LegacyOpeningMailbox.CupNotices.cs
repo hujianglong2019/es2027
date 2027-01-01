@@ -278,6 +278,7 @@ namespace ESportsClub.Club
             page.Find("RankText").GetComponent<Text>().text = Localize("本次杯赛名次", "Final standings");
             string[] ranks = English ? new[] { "1st", "2nd", "3rd" } : new[] { "冠军", "亚军", "季军" };
             var podium = page.Find("CupItems");
+            var ranked = league.CupNoticePodium(letter);
             for (int i = 0; i < 3; i++)
             {
                 var item = podium.GetChild(i);
@@ -287,8 +288,9 @@ namespace ESportsClub.Club
                 var rank = item.Find("Rank/text").GetComponent<Text>();
                 rank.rectTransform.sizeDelta = new Vector2(-12, 6);
                 RegistrationText(rank, ranks[i], 18, TextAnchor.MiddleCenter);
-                LegacyClubBadgeView.BindOriginal(item.Find("clubicon"))
-                    .ShowNamedBadge(letter.names[i], letter.badges[i], league.IdentityEditConfig.Colors);
+                var badge = LegacyClubBadgeView.BindOriginal(item.Find("clubicon"));
+                badge.ShowNamedBadge(letter.names[i], letter.badges[i], league.IdentityEditConfig.Colors);
+                BindMailClub(badge, ranked[i].Id);
             }
             page.Find("bestof5").GetComponent<Text>().text = Localize("本次杯赛最佳五人", "Team of the tournament");
             var players = page.Find("players");

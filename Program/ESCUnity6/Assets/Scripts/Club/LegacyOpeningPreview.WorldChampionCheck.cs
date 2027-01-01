@@ -69,6 +69,7 @@ namespace ESportsClub.Club
             yield return null;
             bool automatic = fps && phase.EndsWith("Keep", StringComparison.Ordinal);
             league.Settings.SetEmailAutoConfirmed(LegacyOpeningSettings.EmailType.CupSecretaryEnd, automatic);
+            league.Settings.SetEmailEnabled(LegacyOpeningSettings.EmailType.CupOfficialEnd, true);
             foreach (var step in WaitForScreen(snapshot("FinalDay"))) yield return step;
             Advance();
             float deadline = Time.realtimeSinceStartup + 12;
@@ -137,6 +138,51 @@ namespace ESportsClub.Club
                 league.Balance == balance + reward.Cash && league.CupPoints == points + reward.Points &&
                 button("Keep Managing") == null, "Exactly one world championship payment.");
             foreach (var step in WaitForScreen(snapshot("WorldPaid"))) yield return step;
+            if (button("Close Mailbox") == null)
+            {
+                var nav = home.GetComponentsInChildren<LegacyOpeningHomeNav>().Single(item => item.name == "email");
+                ClickStandalone(nav.GetComponentInChildren<Button>());
+                yield return null;
+            }
+            var letter = league.VisibleCupNotices(day).Single(item => item.Ended && item.cupId == cup && item.Day == day);
+            var group = home.GetComponentsInChildren<LegacyOpeningMailGroup>(true).Single(item =>
+                item.name == "Cup CupOfficialEnd " + cup && item.Row != null && item.Row.gameObject.activeInHierarchy);
+            ScrollTo(group.Row);
+            yield return null;
+            ClickStandalone(group.Row.GetComponent<Button>());
+            yield return null;
+            var podium = home.GetComponentsInChildren<Transform>().Single(item => item.name == "CupItems" &&
+                item.childCount == 3 && item.GetChild(0).Find("clubicon/name") != null);
+            var mailbox = podium.GetComponentInParent<LegacyOpeningMailbox>();
+            var scroll = podium.GetComponentInParent<ScrollRect>();
+            var ranked = league.CupNoticePodium(letter);
+            int unread = league.UnreadMailCount;
+            bool pending = letter.Pending;
+            IEnumerable Capture(string page)
+            {
+                yield return null;
+                Canvas.ForceUpdateCanvases();
+                foreach (var step in WaitForScreen(snapshot(page))) yield return step;
+            }
+            require(ranked.Length == 3 && ranked[0].Id == player && ranked.Select(team => team.Id).Distinct().Count() == 3,
+                "Resolve three clubs from the championship edition.");
+            foreach (int i in new[] { 0, 1, 2 })
+            {
+                var name = podium.GetChild(i).Find("clubicon/name").GetComponent<Text>();
+                ScrollTo(name.rectTransform);
+                yield return null;
+                float position = scroll.verticalNormalizedPosition;
+                if (i == 0)
+                    foreach (var step in Capture("WorldPodium")) yield return step;
+                require(name.text == letter.names[i], "Keep the name from the published announcement.");
+                foreach (var step in InspectClubLink(name, ranked[i].Id, press, button, Capture, require,
+                    "WorldPlace" + (i + 1), mailbox)) yield return step;
+                require(name.GetComponent<Button>().IsInteractable() && Mathf.Abs(position - scroll.verticalNormalizedPosition) < .01f &&
+                    letter.read && letter.Pending == pending && league.UnreadMailCount == unread &&
+                    league.Balance == balance + reward.Cash && league.CupPoints == points + reward.Points,
+                    "Keep the same article, read state and single championship payment.");
+            }
+            foreach (var step in Capture("WorldPodiumBack")) yield return step;
             Debug.Log($"World title validated {cup} {day:yyyy-MM-dd} level={league.StartingLeagueLevel} award={reward.Cash} points={reward.Points}.");
         }
     }
