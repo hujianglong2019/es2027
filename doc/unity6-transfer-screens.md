@@ -1,5 +1,9 @@
 # 转会中心与自由市场还原
 
+## 1 月 1 日　离队和退役的选手来信
+
+`68827fbb`。参考 EMEmail.SendContractOver、SendMemberRetired 和 UIEmailContentPlayerEmail，单人 405 信恢复资料侧栏。可关闭、从原信重开，换信按身份重新绑定。已回收的资料不虚构，年度退役汇总独立保留。[隔离实测](unity6-former-player-mail.sha256)输入 `a3fcdd6f2b101d37`，MobaWorldDecider / FpsCupDecider 简英 720p、1080p，8 段、880 次指针、472 图。新增签入选手的 SendMemberJoined 通知待独立核对。
+
 ## 1 月 1 日　从转会资料或报价查看卖方战队
 
 `d7113009`。原 UITeamMemberItemContract.cs:66 写入 ai_club，预制体 _teamNamePro 与启用的 UITMPTextSelector 绑定同一对象，UITMPTextSelector.cs:127 打开队伍。现从挂牌、未挂牌和复核报价页点队名进入原战队页，沿用本赛季注册名单、联赛、积分榜和赛程。可以选队员查看资料、考察、关注，能报价时再报价。返回时保留原选手、列表和报价，改变关注后按筛选重建。转会入口禁用战队编辑，外区只显示实际已有的结果，不为查看页面补算比赛。

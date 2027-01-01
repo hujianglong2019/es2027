@@ -1,5 +1,11 @@
 # 1 月 1 日 Win64 阶段试玩
 
+## 16:26 版
+
+[程序](../Program/ESCUnity6/Builds/Preview-20270101-1626/Win64/ESportsClub.exe) · [普通包](../Program/ESCUnity6/Builds/Preview-20270101-1626/ESportsClub-Preview-20270101-1626-Win64.zip) · [242 条摘要](unity6-jan01-preview-1626.sha256)
+
+代码 `a2b00da0`，输入 `992a2f7a6921f064`。ZIP 152,953,676 字节，SHA-256 `34ea177abec618db3a2078cf6beb09a9ed3e0a4b16c036e011a621a2d5d0b90a`，干净解压 150 项一致。主线测试包 27 段、837 次指针、206 图。含签表查人和 FPS 回看焦点修正。普通版桌面验收中断，未取得本版实屏。此版本赛季流水与六类回单仍使用独立纯色面板。
+
 ## 1 月 1 日　15:22 普通版桌面结果
 
 [六次启动](unity6-jun24-candidate.md)覆盖两种语言和尺寸的旧档与直播、LG 15–9 夺冠、重开、回退和经理双图声画。[证据清单](unity6-jan01-desktop-1522.sha256)相对 Builds。仍见 MOBA 标记重叠、FPS 定位后原坐标误悬停。后续改动需在更新的普通包重测。

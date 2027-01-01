@@ -1,5 +1,9 @@
 # 生涯战棋表现与参战资料
 
+## 1 月 1 日　血条左侧的普攻技巧
+
+`5e38d088`。对照 EMMobaWarChessHeroHud.Init:38–40、Sim/MobaWarChess.prefab 中的 skill/value，双方恢复 34×34 普攻技巧。换局按当前攻击更新，死亡或撤退时移除，避让范围含图标。图标不拦截棋盘点击，原战斗和回放规则保留。[ChessFX 隔离 Win64](unity6-chess-attack-hud.sha256) 输入 `66ae4fdaf273e7e7`，简英 720p、1080p，4 段、388 次指针、264 图。
+
 ## 1 月 1 日　爆发标记与实际倍率
 
 `908c6f05`。原 EMMobaWarChessUISkillDetail:64–76、EMMobaWarChessUI:235–244 和 MobaCorePlayerChampionNew:807–815、946–963。二象性状（40402012）在比赛模拟中触发爆发。战棋仍用普攻公式，悬停现在说明两者区别，未添加倍率。用有物攻的英雄对照 101，装备与卸下时均为 57 × 5.5 取整 313。普通 901 为 57 × 4.8 取整 273。
