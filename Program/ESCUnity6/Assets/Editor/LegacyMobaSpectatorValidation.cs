@@ -1791,6 +1791,7 @@ namespace ESportsClub.Editor
                 Total(@"阵亡 (\d+) 次") == players.Sum(player => player.Deaths) &&
                 Total(@"获得 (\d+) 次助攻") == players.Sum(player => player.Assists),
                 "Replayed combat events must account for all ten players' scorecard totals.");
+            ValidateReplayAssists(home, completeFeed, players.Select(player => player.Assists).ToArray());
             Require(Total(@"摧毁 (\d+) 座防御塔") == result.Player.Towers + result.Opponent.Towers &&
                 Total(@"击杀 (\d+) 条巨龙") == result.Player.Dragons + result.Opponent.Dragons,
                 "Replay objective totals must match both teams on the scorecard.");
@@ -1801,7 +1802,7 @@ namespace ESportsClub.Editor
                 "Only confirmed changes should appear at the pause time. Canceling the second edit adds no entry.");
             bar.value = 0f;
             Require(clock.text == "01:00" && !feed.text.Contains("次击杀") &&
-                !feed.text.Contains("阵亡") && !feed.text.Contains("次助攻") &&
+                !feed.text.Contains("阵亡") && !feed.text.Contains("次助攻") && !feed.text.Contains("（助攻：") &&
                 !feed.text.Contains("座防御塔") && !feed.text.Contains("条巨龙") && !feed.text.Contains(change),
                 "Rewinding to the beginning must rewind the clock and remove future log entries.");
             bar.value = 1f;
@@ -1843,6 +1844,44 @@ namespace ESportsClub.Editor
                     "A temporary playback failure must not remove a recording or persist an error on the next view.");
             }
             Debug.Log("Original replay progress passed history filters, checkpoint restore, exact final score, rewind, and exit without settlement.");
+        }
+
+        private static void ValidateReplayAssists(LegacyOpeningHomeView home, string feed, int[] scorecard)
+        {
+            object Read(object item, string name) => item.GetType().GetField(name, Fields).GetValue(item);
+            var viewer = Read(home, "mobaReplay");
+            var events = (IEnumerable)Read(Read(Read(viewer, "previous"), "Economy"), "Events");
+            string[] names = (string[])Read(viewer, "combatNames");
+            string[] lanes = { "上单", "打野", "中单", "ADC", "辅助" };
+            Require(names.Length == scorecard.Length && names.Select((name, slot) =>
+                name == lanes[slot % lanes.Length] || name.EndsWith($"({lanes[slot % lanes.Length]})", StringComparison.Ordinal)).All(ok => ok),
+                "Battle log names must distinguish players by their original positions.");
+            var lines = feed.Split('\n');
+            var credited = new int[scorecard.Length];
+            int assisted = 0;
+            foreach (var entry in events)
+            {
+                if (Read(entry, "Victim") is not Position victim)
+                    continue;
+                var helpers = (IReadOnlyList<Position>)Read(entry, "Assistants");
+                if (helpers.Count == 0)
+                    continue;
+                int side = (int)Read(entry, "Side");
+                var killer = (Position)Read(entry, "Actor");
+                Require(!helpers.Contains(killer) && helpers.Distinct().Count() == helpers.Count,
+                    "The killer cannot assist the same kill. Multiple hits grant only one assist per teammate.");
+                int Slot(Position role) => side * lanes.Length + (int)role;
+                foreach (var helper in helpers)
+                    credited[Slot(helper)]++;
+                string target = names[(1 - side) * lanes.Length + (int)victim];
+                string attribution = target + "（助攻：" + string.Join("、", helpers.Select(role => names[Slot(role)])) + "）";
+                Require(lines.Any(line => line.Contains("  " + names[Slot(killer)] + " ") && line.Contains(attribution)),
+                    "The replay log must pair each victim with the corresponding killer and helpers.");
+                assisted++;
+            }
+            Require(assisted > 0 && credited.SequenceEqual(scorecard) &&
+                feed.Split(new[] { "（助攻：" }, StringSplitOptions.None).Length == assisted + 1,
+                "Every scorecard assist must appear once against the right player, without inventing solo-kill helpers.");
         }
 
 

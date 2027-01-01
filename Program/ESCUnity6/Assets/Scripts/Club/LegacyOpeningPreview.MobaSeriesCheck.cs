@@ -800,6 +800,16 @@ namespace ESportsClub.Club
                     int ticks = games[^1].FinishedTick - MatchClock.StartingTick;
                     CheckMapBadges(replayHud.Find("Map Area/Battlefield"), "ReplaySpawn", require);
                     foreach (var step in Capture("ReplaySpawn")) yield return step;
+                    string marker = LegacyTitleGameSettings.Localize("（助攻：", " (assisted by ");
+                    string assisted = fullLog.Split('\n').First(line => line.Contains(marker)).TrimEnd('\r');
+                    int atKill = int.Parse(assisted.Substring(0, 2)) * 60 + int.Parse(assisted.Substring(3, 2));
+                    bar.value = (atKill / MatchClock.SecondsPerTick - MatchClock.StartingTick) / (float)ticks;
+                    require(log.text.Contains(assisted) &&
+                            assisted.Contains(LegacyTitleGameSettings.Localize(" · 击杀对象 ", " · Defeated ")),
+                        "Seeking to an assisted kill must restore the helpers next to that victim.");
+                    foreach (var step in Capture("ReplayAssist")) yield return step;
+                    bar.value = 0;
+                    require(!log.text.Contains(marker), "Rewinding must clear all later assists.");
                     foreach (var step in InspectLaneTrade(replayHud, bar, ticks, press, Capture, require)) yield return step;
                     foreach (var step in InspectMobaRecall(replayHud, bar, ticks, press, Capture, require)) yield return step;
                 }

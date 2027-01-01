@@ -41,12 +41,16 @@ namespace ESportsClub.Simulation
             internal readonly Position? Victim;
             internal readonly LegacyMobaTowerType? Tower;
             internal readonly KillSequence Kills;
+            internal readonly IReadOnlyList<Position> Assistants;
 
-            internal MatchEvent(int minute, int side, Position actor, Position victim, KillSequence kills) =>
-                (Kind, Minute, Side, Actor, Victim, Tower, Kills) = (EventKind.Kill, minute, side, actor, victim, null, kills);
+            internal MatchEvent(int minute, int side, Position actor, Position victim, KillSequence kills,
+                IReadOnlyList<Position> assistants) =>
+                (Kind, Minute, Side, Actor, Victim, Tower, Kills, Assistants) =
+                    (EventKind.Kill, minute, side, actor, victim, null, kills, assistants);
 
             internal MatchEvent(int minute, int side, Position actor, LegacyMobaTowerType tower) =>
-                (Kind, Minute, Side, Actor, Victim, Tower, Kills) = (EventKind.Tower, minute, side, actor, null, tower, default);
+                (Kind, Minute, Side, Actor, Victim, Tower, Kills, Assistants) =
+                    (EventKind.Tower, minute, side, actor, null, tower, default, Array.Empty<Position>());
         }
 
         internal sealed class Snapshot
@@ -107,7 +111,12 @@ namespace ESportsClub.Simulation
             kills.TryGetValue(killer, out var previous);
             var sequence = new KillSequence(previous, match.Clock.TickCount, killer.Deaths, kills.Count == 0);
             kills[killer] = sequence;
-            Add(new MatchEvent(match.Clock.GameSeconds / 60, killer.Side, killer.Role, victim.Role, sequence));
+            // MobaGame.AddKillEvent reads this victim's contributors before respawn clears them.
+            // Assist counters are updated after this callback and can span several deaths in one tick.
+            var assistants = victim.DamageByPlayer.Keys.OfType<LegacyMobaFighter>()
+                .Where(player => player != killer).Select(player => player.Role).ToArray();
+            Add(new MatchEvent(match.Clock.GameSeconds / 60, killer.Side, killer.Role, victim.Role, sequence,
+                Array.AsReadOnly(assistants)));
         }
 
         private void RecordTower(LegacyMobaTowerCombat tower)

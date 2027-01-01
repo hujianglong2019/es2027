@@ -25,7 +25,7 @@ namespace ESportsClub.Club
         private readonly Text clock, cooldown;
         private readonly TextMeshProUGUI feed;
         private readonly ScrollRect feedScroll;
-        private readonly string[] teamNames, playerNames;
+        private readonly string[] teamNames, playerNames, combatNames;
         private readonly Sprite[] portraits;
         private readonly int[] mastery;
         private readonly Font battleFont;
@@ -85,6 +85,7 @@ namespace ESportsClub.Club
             int slots = LegacyOpeningMobaTactics.StarterCount;
             var starters = input.Player.Starters.Concat(input.Opponent.Starters).ToArray();
             playerNames = new string[starters.Length];
+            combatNames = new string[starters.Length];
             portraits = new Sprite[starters.Length];
             mastery = starters.Select(starter => starter.HeroSkillLevel).ToArray();
             battleFont = font;
@@ -97,11 +98,14 @@ namespace ESportsClub.Club
                 if (slot != 0)
                     rowName += $" ({slot})";
                 var starter = starters[i];
-                playerNames[i] = string.IsNullOrWhiteSpace(starter.Nickname) ? LegacyMobaEnglish.LaneNames(PositionNames)[slot] : starter.Nickname;
+                var position = LegacyMobaEnglish.LaneNames(PositionNames)[slot];
+                bool unnamed = string.IsNullOrWhiteSpace(starter.Nickname);
+                playerNames[i] = unnamed ? position : starter.Nickname;
+                combatNames[i] = unnamed ? position : $"{starter.Nickname}({position})";
                 portraits[i] = LegacyRosterPortraits.ResolveHero(league.DevelopmentRules.GetChampion(starter.HeroId).Image);
                 var row = overlay.Find(rowName);
                 row.Find("Head").GetComponent<LegacyRosterFaceView>().Show(starter.Figure, starter.CustomFigure);
-                rows[i] = new PlayerRow(row, side == 0 ? "champion" : "champion (1)", playerNames[i], LegacyMobaEnglish.LaneNames(PositionNames)[slot], portraits[i],
+                rows[i] = new PlayerRow(row, side == 0 ? "champion" : "champion (1)", playerNames[i], position, portraits[i],
                     () => SelectPlayer(side, slot));
             }
 
@@ -473,7 +477,7 @@ namespace ESportsClub.Club
                 Record(frame, Localize("交锋指令 · ", "Battle order · ") + LaneName(order.lane) +
                     EventName(order.type) + " · " + BattleName(order.kind) + " · " + BattleOutcome(frame));
             }
-            RecordMapEvents(previous, frame, teamNames, playerNames, Record);
+            RecordMapEvents(previous, frame, teamNames, combatNames, Record, showAssists: true);
             ShowKillAnnouncements(frame, animateKills);
             previous = frame;
         }
@@ -524,7 +528,7 @@ namespace ESportsClub.Club
         }
 
         internal static void RecordMapEvents(LegacyMobaLiveFrame previous, LegacyMobaLiveFrame frame,
-            string[] teamNames, string[] playerNames, Action<LegacyMobaLiveFrame, string> record)
+            string[] teamNames, string[] playerNames, Action<LegacyMobaLiveFrame, string> record, bool showAssists = false)
         {
             if (frame.ActiveEncounter is { Finished: false } active &&
                 (previous.ActiveEncounter is not { } prior || prior.Type != active.Type || prior.Lane != active.Lane ||
@@ -536,8 +540,11 @@ namespace ESportsClub.Club
                 var priorStats = previous.Players[i];
                 string delta = CombatSummary(current.Kills - priorStats.Kills, current.Deaths - priorStats.Deaths,
                     current.Assists - priorStats.Assists);
-                if (delta.Length > 0)
-                    record(frame, $"{playerNames[i]} {delta}" + KillTargets(previous, frame, i, playerNames));
+                if (delta.Length == 0)
+                    continue;
+                string targets = showAssists ? DescribeKillTargets(previous, frame, i, playerNames, true) :
+                    KillTargets(previous, frame, i, playerNames);
+                record(frame, $"{playerNames[i]} {delta}" + targets);
             }
             RecordObjectives(0, frame.Blue, previous.Blue);
             RecordObjectives(1, frame.Red, previous.Red);
@@ -553,7 +560,11 @@ namespace ESportsClub.Club
         // Snapshots share a cumulative, immutable event list. Read only its new suffix.
         // A counter alone cannot identify the victim. Older or incomplete snapshots
         // still get the ordinary K/D/A update without speculating about opponents.
-        internal static string KillTargets(LegacyMobaLiveFrame before, LegacyMobaLiveFrame frame, int player, string[] names)
+        internal static string KillTargets(LegacyMobaLiveFrame before, LegacyMobaLiveFrame frame, int player, string[] names) =>
+            DescribeKillTargets(before, frame, player, names, false);
+
+        private static string DescribeKillTargets(LegacyMobaLiveFrame before, LegacyMobaLiveFrame frame, int player,
+            string[] names, bool showAssists)
         {
             int gained = frame.Players[player].Kills - before.Players[player].Kills;
             if (gained <= 0 || before.Economy == null || frame.Economy == null)
@@ -564,8 +575,16 @@ namespace ESportsClub.Club
             for (int index = before.Economy.Events.Count; index < events.Count; index++)
             {
                 var entry = events[index];
-                if (entry.Victim is { } victim && entry.Side * slots + (int)entry.Actor == player)
-                    victims.Add(names[(1 - entry.Side) * slots + (int)victim]);
+                if (entry.Victim is not { } victim || entry.Side * slots + (int)entry.Actor != player)
+                    continue;
+                string target = names[(1 - entry.Side) * slots + (int)victim];
+                if (showAssists && entry.Assistants is { Count: > 0 })
+                {
+                    var helpers = entry.Assistants.Select(role => names[entry.Side * slots + (int)role]);
+                    target += English ? " (assisted by " + string.Join(", ", helpers) + ")" :
+                        "（助攻：" + string.Join("、", helpers) + "）";
+                }
+                victims.Add(target);
             }
             return victims.Count == gained ? Localize(" · 击杀对象 ", " · Defeated ") + string.Join(" / ", victims) : "";
         }
