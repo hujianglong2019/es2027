@@ -12,7 +12,6 @@ namespace ESportsClub.Club
     {
         private Text contractHeading, contractHint;
         private readonly List<RectTransform> requirements = new();
-        private readonly int[][] tried = new int[3][];
         private bool showRequirements;
 
         private void BindNegotiation(Transform panel)
@@ -32,9 +31,24 @@ namespace ESportsClub.Club
                 contractHint.text = Localize("每次被拒扣 1 点耐心。表情只反映尝试过的条款，接受与否由三项合计决定。",
                     "Rejections cost 1 patience. Faces show reactions to previously tried terms. All three terms count toward acceptance.");
             });
+            // UIContractStaff.ShowSmilePosition uses Content/Image for the reactions in the
+            // open menu. Attach it to the item so it follows the option when the list scrolls.
+            var face = panel.Find("Scroll View/Viewport/Content/Image").GetComponent<Image>();
             for (int i = 0; i < terms.Length; i++)
             {
                 int clause = i;
+                var label = terms[i].itemText;
+                var icon = Object.Instantiate(face, label.transform.parent, false);
+                icon.name = "Staff Option Reaction";
+                icon.raycastTarget = false;
+                icon.preserveAspect = true;
+                icon.sprite = null;
+                icon.rectTransform.anchorMin = icon.rectTransform.anchorMax = new Vector2(1, .5f);
+                icon.rectTransform.anchoredPosition = Vector2.left * 22;
+                icon.gameObject.SetActive(true);
+                terms[i].itemImage = icon;
+                label.rectTransform.offsetMax = new Vector2(-41, 0);
+                LegacyOpeningExpenseDialog.FitLine(label, 12, 18);
                 terms[i].onValueChanged.AddListener(_ => ShowTermReaction(clause));
             }
         }
@@ -75,8 +89,12 @@ namespace ESportsClub.Club
                 var preference = side.GetComponentInChildren<Text>(true);
                 preference.text = model.City.Preference(candidate, i);
                 LegacyOpeningExpenseDialog.FitLine(preference, 13, 17);
-                tried[i] = model.PreviousChoices(candidate, i, day);
-                terms[i].SetValueWithoutNotify(tried[i].LastOrDefault());
+                var tried = model.PreviousChoices(candidate, i, day);
+                for (int option = 0; option < terms[i].options.Count; option++)
+                    terms[i].options[option].image = tried.Contains(option)
+                        ? LegacyPlayerOfferReactions.Face(System.Math.Sign(model.City.Satisfaction(candidate, i, option)))
+                        : null;
+                terms[i].SetValueWithoutNotify(tried.LastOrDefault());
                 terms[i].RefreshShownValue();
                 ShowTermReaction(i);
             }
@@ -126,14 +144,9 @@ namespace ESportsClub.Club
         {
             var choice = terms[clause];
             var reaction = choice.transform.Find("Image (1)").GetComponent<Image>();
-            bool known = tried[clause]?.Contains(choice.value) == true;
-            reaction.gameObject.SetActive(known);
+            reaction.sprite = choice.options[choice.value].image;
+            reaction.gameObject.SetActive(reaction.sprite != null);
             reaction.raycastTarget = false;
-            if (known)
-            {
-                int score = league.StaffRecruitment.City.Satisfaction(candidate, clause, choice.value);
-                reaction.sprite = LegacyPlayerOfferReactions.Face(System.Math.Sign(score));
-            }
         }
 
         private void ShowNegotiationResponse(string block, bool? signed = null)

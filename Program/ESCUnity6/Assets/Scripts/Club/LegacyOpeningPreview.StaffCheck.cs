@@ -246,19 +246,59 @@ namespace ESportsClub.Club
                     label.text.Length > staff.Name.Length && label.cachedTextGenerator.characterCountVisible >= label.text.Length,
                     "The full staff offer outcome must fit beside the employee name.");
             }
-            void Choose(bool positive)
+            void CheckFreshOffer()
+            {
+                require(terms.All(t => t.options.All(option => option.image == null) &&
+                    !t.transform.Find("Image (1)").gameObject.activeInHierarchy),
+                    "Do not show an untried term or carry another applicant's reactions into the offer.");
+            }
+            IEnumerable Choose(bool positive)
             {
                 for (int i = 0; i < terms.Length; i++)
                 {
                     int clause = i;
-                    var byScore = Enumerable.Range(0, terms[i].options.Count)
+                    var menu = terms[i];
+                    var byScore = Enumerable.Range(0, menu.options.Count)
                         .OrderBy(n => model.City.Satisfaction(staff, clause, n));
-                    terms[i].value = positive ? byScore.Last() : byScore.First();
+                    if (!positive)
+                    {
+                        menu.value = byScore.First();
+                        continue;
+                    }
+                    ScrollTo((RectTransform)menu.transform);
+                    yield return null;
+                    ClickStandalone(menu);
+                    yield return new WaitForSecondsRealtime(.25f);
+                    var rows = menu.GetComponentsInChildren<Toggle>().Where(t => t.name.StartsWith("Item ")).ToArray();
+                    var tried = model.PreviousChoices(staff, clause, day);
+                    require(rows.Length == menu.options.Count, "Open all options for " + menu.name);
+                    for (int n = 0; n < rows.Length; n++)
+                    {
+                        var face = rows[n].transform.Find("Staff Option Reaction").GetComponent<Image>();
+                        require(!face.raycastTarget && (tried.Contains(n)
+                            ? face.isActiveAndEnabled && face.sprite == LegacyPlayerOfferReactions.Face(
+                                Math.Sign(model.City.Satisfaction(staff, clause, n)))
+                            : !face.isActiveAndEnabled && face.sprite == null),
+                            "Show only the original reactions for tried options in " + menu.name);
+                    }
+                    if (tried.Length > 0)
+                    {
+                        ScrollTo((RectTransform)rows[tried.Last()].transform);
+                        foreach (var step in Capture("OfferChoices" + clause)) yield return step;
+                    }
+                    int revised = byScore.Last();
+                    ScrollTo((RectTransform)rows[revised].transform);
+                    yield return null;
+                    ClickStandalone(rows[revised]);
+                    yield return new WaitForSecondsRealtime(.25f);
+                    require(menu.value == revised && !menu.transform.Find("Image (1)").gameObject.activeInHierarchy,
+                        "Select a new option without disclosing its reaction.");
                 }
             }
+            CheckFreshOffer();
             if (staff.Patience > 1)
             {
-                Choose(false);
+                foreach (var step in Choose(false)) yield return step;
                 press("Submit Staff Contract");
                 foreach (var step in Capture("Refused")) yield return step;
                 CheckResult(false);
@@ -272,12 +312,17 @@ namespace ESportsClub.Club
                     "Remember previously rejected terms after reload.");
                 press("Close Staff Contract");
                 yield return null;
+                ClickStandalone(Row(1 - index, "Open Staff Candidate Contract"));
+                yield return null;
+                CheckFreshOffer();
+                press("Close Staff Contract");
+                yield return null;
                 ClickStandalone(Row(index, "Open Staff Candidate Contract"));
                 yield return null;
                 require(terms.All(t => t.transform.Find("Image (1)").gameObject.activeInHierarchy),
                     "Reopening restores the previous offer.");
             }
-            Choose(true);
+            foreach (var step in Choose(true)) yield return step;
             foreach (var step in Capture("Revised")) yield return step;
             require(terms.All(t => !t.transform.Find("Image (1)").gameObject.activeInHierarchy),
                 "Do not reveal reactions to untried terms.");
