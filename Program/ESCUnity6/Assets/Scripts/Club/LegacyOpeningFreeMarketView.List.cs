@@ -16,6 +16,7 @@ namespace ESportsClub.Club
         private Button seekButton, rivalClubs, reportOptions;
 
         internal Action RivalClubsRequested { get; set; }
+        internal Action StaffCenterRequested { get; set; }
         internal bool CanUsePageHistory => originalList != null && originalList.gameObject.activeInHierarchy &&
             marketControls.interactable && root.GetComponent<CanvasGroup>()?.interactable != false &&
             comparison == null && history?.IsOpen != true;
@@ -73,6 +74,10 @@ namespace ESportsClub.Club
             seekButton = originalList.Find("Observer/SeekBtn").GetComponent<Button>();
             seekButton.name = "Market Scout Search";
             seekButton.onClick.AddListener(OpenSearch);
+            var seats = originalList.Find("Observer/Staffer");
+            for (int i = 0; i < seats.childCount; i++)
+                LegacyOpeningCareerMenu.Bind(seats.GetChild(i), "Empty/Add", $"Market Observer Vacancy {i}",
+                    () => StaffCenterRequested?.Invoke());
             rivalClubs = Button("Browse Rival Clubs", originalList, "", () => RivalClubsRequested?.Invoke(),
                 .627f, .69f, .787f, .733f);
             rivalClubs.gameObject.SetActive(false);
@@ -176,14 +181,25 @@ namespace ESportsClub.Club
             var desk = originalList.Find("Observer");
             desk.Find("Title").GetComponent<Text>().text = Localize("分析师", "Analysts");
             var seats = desk.Find("Staffer");
+            int rosterIndex = 0;
             for (int i = 0; i < seats.childCount; i++)
             {
                 var seat = seats.GetChild(i);
                 var person = seat.Find("ObserverHead");
-                person.gameObject.SetActive(i < observers.Length);
-                seat.Find("Locked").gameObject.SetActive(i >= observers.Length);
-                if (i >= observers.Length) continue;
-                var analyst = observers[i].Staff;
+                // UITransferObserverItem counts only unlocked positions when placing the staff roster.
+                bool unlocked = league.IsStaffSlotUnlocked(LegacyOpeningStaff.Role.Observer, i, date);
+                bool occupied = unlocked && rosterIndex < observers.Length;
+                person.gameObject.SetActive(occupied);
+                seat.Find("Locked").gameObject.SetActive(!unlocked);
+                var vacancy = seat.Find("Empty");
+                vacancy.gameObject.SetActive(unlocked && !occupied);
+                if (!occupied)
+                {
+                    if (unlocked)
+                        vacancy.GetComponentInChildren<Button>(true).interactable = StaffCenterRequested != null;
+                    continue;
+                }
+                var analyst = observers[rosterIndex++].Staff;
                 var head = person.Find("Head").GetComponent<Image>();
                 head.sprite = LegacyRosterPortraits.ResolveStaff(analyst.Portrait);
                 head.preserveAspect = true;
@@ -199,6 +215,18 @@ namespace ESportsClub.Club
                 LegacyOpeningScoutSearchView.Stars(person.Find("Overall"), analyst.Abilities.Average());
             }
             SyncMarketSearch(observers.Any(o => league.Scouting.CurrentSeek(o.Staff.Id) != null));
+            var hiring = league.StaffRecruitment;
+            var campaign = hiring.ActiveFor(LegacyOpeningStaff.Role.Observer);
+            var recruiting = desk.Find("Recruiting");
+            recruiting.gameObject.SetActive(campaign != null);
+            if (campaign != null)
+            {
+                int remaining = (hiring.EndsOn(campaign) - date).Days;
+                recruiting.Find("Text").GetComponent<Text>().text = Localize("招聘中", "Recruiting");
+                recruiting.Find("Time").GetComponent<Text>().text = Localize($"剩余 {remaining} 天",
+                    remaining == 1 ? "1 day left" : $"{remaining} days left");
+                recruiting.Find("Bg/Bg (1)").localScale = new Vector3(1 - remaining / (float)hiring.MethodFor(campaign).Days, 1, 1);
+            }
             var team = originalList.Find("TeamMember");
             team.Find("title/club").GetComponent<Text>().text = Localize("俱乐部", "Club");
             foreach (var (label, column, chinese, english) in freeHeaders)
@@ -231,7 +259,9 @@ namespace ESportsClub.Club
         private void SyncMarketSearch(bool active)
         {
             var seek = seekButton.GetComponentInChildren<Text>(true);
-            ((RectTransform)seekButton.transform).sizeDelta = active ? new Vector2(212, 54) : new Vector2(160, 30);
+            var search = (RectTransform)seekButton.transform;
+            search.sizeDelta = active ? new Vector2(212, 54) : new Vector2(160, 30);
+            search.anchoredPosition = new Vector2(search.anchoredPosition.x, active ? 12 : 6.2f);
             seek.text = active ? marketSearch.GetComponentInChildren<Text>(true).text : Localize("搜寻选手", "Search players");
             seek.resizeTextForBestFit = true;
             seek.resizeTextMinSize = 12;

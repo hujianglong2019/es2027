@@ -99,6 +99,64 @@ namespace ESportsClub.Club
             }
 
             var model = league.StaffRecruitment;
+            IEnumerable MarketVacancy(bool recruiting)
+            {
+                long balance = league.Balance;
+                var campaign = model.ActiveFor(Role.Observer);
+                require((campaign != null) == recruiting, "Use the live analyst recruitment status.");
+                ClickStandalone(home.GetComponentsInChildren<LegacyOpeningHomeNav>()
+                    .Single(nav => nav.name == "scouting").GetComponentInChildren<Button>());
+                yield return null;
+                press("Sort Free Agent age");
+                foreach (var step in Capture(recruiting ? "MarketRecruiting" : "MarketVacancy")) yield return step;
+                string[] Names() => home.GetComponentsInChildren<Button>().Where(b => b.name == "Free Agent")
+                    .Select(b => b.transform.Find("nickName").GetComponent<Text>().text).ToArray();
+                var sorted = Names();
+                var add = button("Market Observer Vacancy 3");
+                require(add != null && add.IsInteractable() && add.transform.parent.name == "Empty" &&
+                    button("Market Observer Vacancy 0") == null && button("Market Observer Vacancy 4") == null,
+                    "Expose the promoted analyst slot without replacing a staff portrait or unlocking the last slot.");
+                var desk = button("Market Scout Search").transform.parent;
+                var time = desk.Find("Recruiting/Time").GetComponent<Text>();
+                require(time.isActiveAndEnabled == recruiting, "Only display progress during an active search.");
+                if (recruiting)
+                {
+                    int days = (model.EndsOn(campaign) - day).Days;
+                    require(time.text == LegacyTitleGameSettings.Localize($"剩余 {days} 天",
+                        days == 1 ? "1 day left" : $"{days} days left") &&
+                        time.cachedTextGenerator.characterCountVisible >= time.text.Length,
+                        "Render the remaining recruitment days on the free market.");
+                }
+                ClickStandalone(add);
+                yield return null;
+                var vacancy = button("Staff Observer Vacancy 3");
+                require(vacancy != null && vacancy.IsInteractable() == !recruiting && button("Market Scout Search") == null,
+                    "Open the analyst desk without starting a second campaign.");
+                if (!recruiting)
+                {
+                    ClickStandalone(vacancy);
+                    yield return null;
+                    press("Select City Observer Recruitment");
+                    yield return null;
+                    press("Post City Observer Recruitment");
+                    foreach (var step in Capture("MarketExpense")) yield return step;
+                    CheckVisibleCharge(button("Confirm Staff Recruitment Expense"),
+                        model.Methods.Single(m => m.Role == Role.Observer && m.Icon == "icon_city").Cost, require);
+                    press("Cancel Staff Recruitment Expense");
+                    yield return null;
+                    press("Cancel Staff Recruitment");
+                    yield return null;
+                }
+                press("Close Staff Center");
+                foreach (var step in Capture(recruiting ? "MarketBusyReturn" : "MarketReturn")) yield return step;
+                require(button("Market Observer Vacancy 3") == add && Names().SequenceEqual(sorted) &&
+                    button("Sort Free Agent age").transform.Find("Image").gameObject.activeInHierarchy &&
+                    league.Balance == balance && model.ActiveFor(Role.Observer) == campaign,
+                    "Return to the sorted market with the same balance and recruitment state.");
+                press("Dismiss Free Market");
+                yield return null;
+            }
+
             var notices = model.VisibleUnlocks(day).Where(n => n.Day == day).ToArray();
             require(notices.Length == 3, "One seat and two regional recruitment methods after promotion.");
             var seats = notices.Single(n => n.methodId == 0);
@@ -116,6 +174,7 @@ namespace ESportsClub.Club
             press("Acknowledge Social Mail");
             yield return null;
             require(!seats.Pending && !seats.Confirm(), "A slot can only be acknowledged once.");
+            foreach (var step in MarketVacancy(false)) yield return step;
             var funds = league.Balance;
             foreach (var notice in notices.Where(n => n.methodId != 0))
             {
@@ -151,6 +210,7 @@ namespace ESportsClub.Club
                 yield return null;
                 require(!notice.Pending && !notice.Confirm(), "One reply per recruitment letter.");
             }
+            foreach (var step in MarketVacancy(true)) yield return step;
             var restored = recoverySave.Load().Restore().League;
             var saved = restored.StaffRecruitment;
             require(restored.Balance == funds && saved.VisibleUnlocks(day).Count(n => n.Day == day && n.confirmed) == 3 &&

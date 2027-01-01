@@ -2248,6 +2248,31 @@ namespace ESportsClub.Club
         private int? rosterContractMember, rivalContractMember;
 
         private void OpenRecruitment() => ShowRecruitment(null);
+
+        private void OpenMarketStaffCenter()
+        {
+            if (advancing != null || DraftOpen || recruitment?.IsOpen != true || staffCenter?.IsOpen == true)
+                return;
+            bool fromHome = marketFromHome, fromTeam = returnToTeamRecruitment, fromMail = returnToScoutMail;
+            bool overScouting = scouting?.IsOpen == true;
+            OpenStaffCenter();
+            staffCenter.OnDismissed = () =>
+            {
+                if (overScouting)
+                {
+                    OpenScouting();
+                    scouting?.SetMarketOpen(true);
+                }
+                marketFromHome = fromHome;
+                returnToTeamRecruitment = fromTeam;
+                returnToScoutMail = fromMail;
+                recruitment.SetHomePage(fromHome);
+                if (fromHome)
+                    scoutingNav.SetSelected(true);
+                // Re-evaluate the desk and balance without clearing the user's list order and filters.
+                recruitment.ResumeMarket();
+            };
+        }
         private bool marketFromHome;
 
         // UIGameMain routes the scouting icon to UITransfer.OnFreeMarket.
@@ -2320,6 +2345,7 @@ namespace ESportsClub.Club
             }, () => ReturnToScouting(null), () => OpenContractMarket(false), () => OpenContractMarket(true))
             {
                 RivalClubsRequested = OpenScouting,
+                StaffCenterRequested = OpenMarketStaffCenter,
                 FreeAgentFiltersRequested = (followed, onClose) =>
                     GetContractMarket().ShowFreeAgentFilters(league, currentDate, followed, onClose),
                 DirectMarketRequested = () =>
