@@ -1570,8 +1570,10 @@ namespace ESportsClub.Editor
                     ExecuteEvents.Execute(EventSystem.current.currentSelectedGameObject, new BaseEventData(EventSystem.current),
                         ExecuteEvents.submitHandler);
                     Invoke(counter, "StoreShortcut", KeyCode.S);
-                    Require(ShopText("Career Store Question") == $"Spend 6000G to unlock {support}?" &&
-                        EventSystem.current.currentSelectedGameObject?.GetComponent<Button>().navigation.selectOnDown?.name ==
+                    string RemainingBalance() => $"{money - 6000}G left after unlock · Training costs 12 Integrity per session";
+                    Require(ShopText("Career Store Question") == $"Spend 6000G to unlock {support}?\n{RemainingBalance()}" &&
+                            EventSystem.current.currentSelectedGameObject?.name == "Buy Career Training Plan" &&
+                            EventSystem.current.currentSelectedGameObject?.GetComponent<Button>().navigation.selectOnDown?.name ==
                         "Cancel Career Goods Confirmation", "Keyboard submission must focus the plan payment and allow moving to Cancel.");
                     Require(Shown("Career Training Plan Stock") && Read<int>(career, "Money") == money,
                         "Confirmation must block tab shortcuts and must not charge.");
@@ -1623,7 +1625,7 @@ namespace ESportsClub.Editor
                         !Pass("IsTrainingOfferSold", 12018), "A blocked write must leave the purchase pending and retryable.");
                     yield return null;
                     Click("Buy Career Training Plan");
-                    Require(ShopText("Career Store Question") == $"Unlocked <color=#ffc600>{support}</color>." &&
+                    Require(ShopText("Career Store Question") == $"Unlocked <color=#ffc600>{support}</color>.\n{RemainingBalance()}" &&
                         !Shown("Select Career Training Offer 1") && ShopText("Career Goods Quantity") == "1/1" &&
                         ShopText("Career Food Name") == "Tank XP training 9",
                         "One retry must unlock the support plan and select only the remaining tank plan.");
@@ -2211,6 +2213,21 @@ namespace ESportsClub.Editor
                     var partnerTalent = Invoke(career, "DefaultPracticeTalent", 0, owner, outgoing);
                     Click("Cycle Career Match Talent Level");
                     var window = Read<object>(preparation, "talentWindow");
+                    var tabs = Read<Button[]>(preparation, "tabs");
+                    var equipped = Read<Transform>(preparation, "selectedTalent");
+                    var row = Read<Transform[]>(preparation, "talentRows")[owner];
+                    var confirm = Read<Button>(preparation, "equipPair");
+                    var partner = Read<Image>(preparation, "partnerPortrait");
+                    var border = equipped.parent.Find("Bg/Image (1)").GetComponent<Image>().sprite;
+                    Require(border != null && confirm.image.sprite == border &&
+                        Read<Button>(preparation, "cycleHero").image.sprite == border &&
+                        Read<Button>(preparation, "cycleTalent").image.sprite == tabs[0].image.sprite &&
+                        Read<Button>(preparation, "cycleLevel").image.sprite == tabs[1].image.sprite &&
+                        confirm.transform.Find("Icon").GetComponent<Image>().sprite == option.transform.Find("Skill/Icon").GetComponent<Image>().sprite &&
+                        confirm.transform.Find("Cost").GetComponent<Text>().text == option.transform.Find("Skill/Cost").GetComponent<Text>().text &&
+                        partner.gameObject.activeInHierarchy && partner.sprite != null && partner.sprite == row.Find("Role/Icon").GetComponent<Image>().sprite &&
+                        Read<Image>(preparation, "previewPortrait").sprite == row.Find("HeroIcon/Icon").GetComponent<Image>().sprite,
+                        "The original tabs and skill slots must preview the chosen hero, trade partner, reward and spirit cost.");
                     Require(first != owner && first != player && owner != player &&
                         Read<Text>(window, "title").text == "震荡突刺" &&
                         Read<Text>(window, "description").text.Contains("英雄 6 级") &&
@@ -2236,8 +2253,30 @@ namespace ESportsClub.Editor
                         !Pass("TryEquipPracticePair", player, owner, outgoing, incoming, 10003),
                         "A single confirmation must restore both heroes, the equipped reward and its highlight after reload.");
                     yield return null;
+                    string paired = File.ReadAllText(path);
+                    int selected = Read<int>(preparation, "previewIndex");
+                    Click("Cycle Career Match Talent");
+                    Require(Read<int>(preparation, "previewIndex") != selected && Read<Text>(window, "title").text != "震荡突刺",
+                        "Paging must preview another talent without leaving preparation.");
+                    Canvas.ForceUpdateCanvases();
+                    var slot = (RectTransform)equipped;
+                    var pointer = new PointerEventData(EventSystem.current)
+                    {
+                        position = RectTransformUtility.WorldToScreenPoint(canvas.worldCamera, slot.TransformPoint(slot.rect.center))
+                    };
+                    var hits = new List<RaycastResult>();
+                    EventSystem.current.RaycastAll(pointer, hits);
+                    Require(hits.Count > 0 && hits[0].gameObject.GetComponentInParent<Button>() == equipped.GetComponent<Button>(),
+                        "The equipped talent must remain reachable above its preview.");
+                    ExecuteEvents.ExecuteHierarchy(hits[0].gameObject, pointer, ExecuteEvents.pointerEnterHandler);
+                    Require(Read<int>(preparation, "previewIndex") == selected && Read<Text>(window, "title").text == "震荡突刺" &&
+                        !partner.gameObject.activeSelf && !confirm.interactable &&
+                        (int)Invoke(career, "PracticeSelectedTalent", 0, player) == 10003 && File.ReadAllText(path) == paired,
+                        "Hovering the equipped slot must recover its description without swapping or removing the talent.");
                     Click("Remove Player Career Talent");
                     Invoke(preparation, "Show", career);
+                    Require(!equipped.gameObject.activeSelf && Read<Transform>(preparation, "emptyTalent").gameObject.activeSelf,
+                        "Only a click may remove the talent and restore the empty slot.");
                     ExecuteEvents.Execute(option.gameObject, new PointerEventData(EventSystem.current), ExecuteEvents.pointerEnterHandler);
                     yield return null;
                     Click("Equip Career Talent Pair");

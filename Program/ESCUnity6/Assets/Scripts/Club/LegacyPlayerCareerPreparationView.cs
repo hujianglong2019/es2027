@@ -83,7 +83,8 @@ namespace ESportsClub.Club
         private readonly RectTransform comparison;
         private readonly LegacyCareerTalentWindow talentWindow;
         private readonly Button cycleTalent, cycleHero, cycleLevel, equipPair;
-        private readonly Image previewPortrait;
+        private readonly Image previewPortrait, partnerPortrait;
+        private readonly LegacyCareerTalentHint equippedHint;
         private readonly Text pairSummary;
         private IReadOnlyList<Talent> previewTalents;
         private Func<bool> applyPair;
@@ -183,34 +184,97 @@ namespace ESportsClub.Club
             talentItem = ButtonAt(talentRight, "Scroll View/Viewport/Content/Item", "Select Player Career Talent").transform;
             talentItems.Add(talentItem);
             comparison = Rect("Compare Career Talents", talents.Find("Center"), new Vector2(.04f, .083f), new Vector2(.96f, .693f));
-            cycleTalent = AddButton("Cycle Career Match Talent", comparison, font, "",
-                new Vector2(0, .91f), new Vector2(.48f, 1), () => PreviewTalent((previewIndex + 1) % previewTalents.Count));
-            cycleLevel = AddButton("Cycle Career Match Talent Level", comparison, font, "",
-                new Vector2(.5f, .91f), Vector2.one, () => { talentWindow.CycleLevel(); RenderPair(); });
+            cycleTalent = PreviewTab(0, "Cycle Career Match Talent", 0, .505f,
+                () => PreviewTalent((previewIndex + 1) % previewTalents.Count));
+            cycleLevel = PreviewTab(1, "Cycle Career Match Talent Level", .495f, 1,
+                () => { talentWindow.CycleLevel(); RenderPair(); });
             talentWindow = new LegacyCareerTalentWindow(comparison, font, "Career Match Talent Effects");
             talentWindow.Root.anchorMin = new Vector2(0, .36f);
             talentWindow.Root.anchorMax = new Vector2(1, .895f);
-            cycleHero = AddButton("Cycle Career Talent Hero", comparison, font, "",
-                new Vector2(0, .25f), new Vector2(1, .345f), () => RenderPair(true));
-            previewPortrait = Rect("Hero", cycleHero.transform, new Vector2(.02f, .06f), new Vector2(.11f, .94f))
-                .gameObject.AddComponent<Image>();
-            previewPortrait.preserveAspect = true;
-            previewPortrait.raycastTarget = false;
-            cycleHero.GetComponentInChildren<Text>(true).rectTransform.anchorMin = new Vector2(.12f, 0);
+            cycleHero = PreviewSlot("Cycle Career Talent Hero", 0, .25f, () => RenderPair(true));
+            previewPortrait = ImageAt(cycleHero.transform, "Icon");
+            partnerPortrait = Rect("Career Talent Partner", comparison, new Vector2(.008f, .108f),
+                new Vector2(.136f, .243f)).gameObject.AddComponent<Image>();
+            partnerPortrait.preserveAspect = true;
+            partnerPortrait.raycastTarget = false;
             pairSummary = Label("Career Talent Pair Summary", comparison, font, "", 20,
                 new Vector2(0, .106f), new Vector2(1, .245f));
-            equipPair = AddButton("Equip Career Talent Pair", comparison, font, "",
-                new Vector2(.12f, 0), new Vector2(.88f, .095f), () =>
-                {
-                    if (applyPair != null && !act(applyPair))
-                        pairSummary.text = Localize("未保存，请重新核对阵容后重试。", "Not saved. Check your lineup and try again.");
-                });
-            LegacyCareerTalentWindow.FrameButtons(cycleTalent, cycleLevel, cycleHero, equipPair);
+            equipPair = PreviewSlot("Equip Career Talent Pair", .10f, 0, () =>
+            {
+                if (applyPair != null && !act(applyPair))
+                    pairSummary.text = Localize("未保存，请重新核对阵容后重试。", "Not saved. Check your lineup and try again.");
+            });
+            // The original equipped slot and the right-hand offers both have a
+            // UICareerSkillHint. Returning to the slot must not trigger removal.
+            equippedHint = selectedTalent.gameObject.AddComponent<LegacyCareerTalentHint>();
 
             tacticEditor = new TacticEditor(tactics,
                 (field, choice) => act(() => career.SetPracticeTactic(field, choice)),
                 (position, lane) => act(() => career.SetPracticeLane(position, lane)));
             Hide();
+
+            static void Place(Transform node, float left, float bottom, float right, float top)
+            {
+                var rect = (RectTransform)node;
+                rect.anchorMin = new Vector2(left, bottom);
+                rect.anchorMax = new Vector2(right, top);
+                rect.offsetMin = rect.offsetMax = Vector2.zero;
+            }
+
+            Button PreviewButton(Button source, string name, Action action)
+            {
+                var button = Object.Instantiate(source, comparison, false);
+                button.name = name;
+                button.gameObject.SetActive(true);
+                button.onClick = new Button.ButtonClickedEvent();
+                LegacyPlayerCareerInterfaceAudio.Bind(button, LegacyPlayerCareerInterfaceAudio.Cue.Select);
+                button.onClick.AddListener(action.Invoke);
+                foreach (var graphic in button.GetComponentsInChildren<Graphic>(true))
+                    graphic.raycastTarget = graphic.transform == button.transform;
+                foreach (var label in button.GetComponentsInChildren<Text>(true))
+                {
+                    label.font = font;
+                    label.supportRichText = false;
+                    label.alignment = TextAnchor.MiddleCenter;
+                    LegacyPlayerCareerHeroCatalogView.Fit(label);
+                    label.resizeTextMaxSize = 21;
+                }
+                return button;
+            }
+
+            Button PreviewTab(int source, string name, float left, float right, Action action)
+            {
+                var button = PreviewButton(tabs[source], name, action);
+                Place(button.transform, left, .91f, right, 1);
+                Place(button.transform.Find("Text"), .075f, .03f, .925f, .97f);
+                return button;
+            }
+
+            Button PreviewSlot(string name, float inset, float bottom, Action action)
+            {
+                var button = PreviewButton(selectedTalent.GetComponent<Button>(), name, action);
+                var row = button.transform;
+                Place(row, inset, bottom, 1 - inset, bottom + .095f);
+                var background = Object.Instantiate(selectedTalent.parent.Find("Bg"), row, false);
+                background.name = "Bg";
+                background.SetAsFirstSibling();
+                foreach (var graphic in background.GetComponentsInChildren<Graphic>(true))
+                    graphic.raycastTarget = false;
+                var border = ImageAt(background, "Image (1)");
+                Place(border.transform, 0, 0, 1, 1);
+                var colors = ColorBlock.defaultColorBlock;
+                colors.normalColor = border.color;
+                colors.highlightedColor = new Color32(255, 212, 128, 255);
+                border.color = Color.white;
+                button.transition = Selectable.Transition.ColorTint;
+                button.targetGraphic = border;
+                button.colors = colors;
+                Place(row.Find("Icon"), .025f, .10f, .12f, .90f);
+                ImageAt(row, "Icon").preserveAspect = true;
+                Place(row.Find("Name"), .13f, .04f, .72f, .96f);
+                Place(row.Find("Cost"), .73f, .04f, .974f, .96f);
+                return button;
+            }
 
             Button Footer(string source, string name, string label)
             {
@@ -322,8 +386,10 @@ namespace ESportsClub.Club
             talentRight.gameObject.SetActive(player);
             previewTalents = player ? offered : selected == null ? Array.Empty<Talent>() : new[] { selected };
             comparison.gameObject.SetActive(previewTalents.Count > 0);
+            int equipped = selected == null ? -1 : previewTalents.ToList().IndexOf(selected);
+            equippedHint.Preview = equipped < 0 ? null : () => PreviewTalent(equipped);
             if (previewTalents.Count > 0)
-                PreviewTalent(Math.Max(0, previewTalents.ToList().IndexOf(selected)));
+                PreviewTalent(Math.Max(0, equipped));
             if (!player)
                 return;
             while (talentItems.Count < offered.Count)
@@ -397,9 +463,18 @@ namespace ESportsClub.Club
             previewPortrait.enabled = available;
             previewPortrait.sprite = available ? ImageAt(talentRows[owner], "HeroIcon/Icon").sprite : null;
             cycleHero.interactable = candidates.Count > 1;
-            cycleHero.GetComponentInChildren<Text>().text = !available ? Localize("没有匹配的英雄", "No compatible hero") :
-                $"{Positions[owner]} · {Name(incoming)}  {index + 1}/{candidates.Count}" +
-                (cycleHero.interactable ? Localize("  切换英雄 →", "  Next hero →") : "");
+            var heroName = TextAt(cycleHero.transform, "Name");
+            heroName.rectTransform.anchorMin = new Vector2(available ? .13f : .03f, .04f);
+            heroName.rectTransform.anchorMax = new Vector2(cycleHero.interactable ? .72f : .97f, .96f);
+            heroName.text = !available ? Localize("没有匹配的英雄", "No compatible hero") :
+                $"{Positions[owner]} · {Name(incoming)}  {index + 1}/{candidates.Count}";
+            var heroAction = TextAt(cycleHero.transform, "Cost");
+            heroAction.gameObject.SetActive(cycleHero.interactable);
+            heroAction.text = Localize("切换英雄 →", "Next hero →");
+            partnerPortrait.gameObject.SetActive(swap);
+            partnerPortrait.sprite = swap ? ImageAt(talentRows[owner], "Role/Icon").sprite : null;
+            pairSummary.rectTransform.anchorMin = new Vector2(swap ? .15f : 0, .106f);
+            pairSummary.alignment = swap ? TextAnchor.MiddleLeft : TextAnchor.MiddleCenter;
             pairSummary.text = !editable ? Localize("只能调整自己的天赋。", "You can only change your own talent.") :
                 !available ? Localize("可切换天赋，或返回 BP 查看阵容。", "Try another talent or review your picks in BP.") :
                 swap ? SwapDetails() :
@@ -410,7 +485,8 @@ namespace ESportsClub.Club
             if (!editable || !available)
                 return;
             equipPair.interactable = !equipped;
-            equipPair.GetComponentInChildren<Text>().text = equipped ? Localize("已装备", "Equipped") :
+            RenderTalent(equipPair.transform, talent);
+            TextAt(equipPair.transform, "Name").text = equipped ? Localize("已装备", "Equipped") :
                 swap ? Localize("确认交换英雄并装备", "Confirm swap and equip") : Localize("装备天赋", "Equip talent");
             if (!equipped)
                 applyPair = () => career.TryEquipPracticePair(player, owner, outgoing, incoming, talent.id);

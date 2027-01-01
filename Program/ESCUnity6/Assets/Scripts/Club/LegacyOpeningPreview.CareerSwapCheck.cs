@@ -812,8 +812,36 @@ namespace ESportsClub.Club
             press("Continue Player Career Preparation");
             yield return null;
             require(career.Node.action == "PracticeTalents", "Duty selection must open the talents stage.");
-            foreach (var frame in InspectPreparationGuide(press, require, snapshot)) yield return frame;
+            foreach (var frame in InspectPreparationGuide(press, require, snapshot, dismiss: true)) yield return frame;
             foreach (var frame in WaitForScreen(snapshot("DraftTalents"))) yield return frame;
+            var talentCheckpoint = Saved();
+            var equippedSlot = (RectTransform)Control("Remove Player Career Talent");
+            var heroSlot = Control("Cycle Career Talent Hero");
+            var pair = Control("Equip Career Talent Pair");
+            var originalHero = heroSlot.Find("Icon").GetComponent<Image>().sprite;
+            require(originalHero != null && heroSlot.GetComponent<Button>().IsInteractable() &&
+                    !pair.GetComponent<Button>().IsInteractable(),
+                "The equipped starter must show its hero and another valid teammate without offering to equip twice.");
+            press("Cycle Career Talent Hero");
+            yield return null;
+            require(pair.GetComponent<Button>().IsInteractable() &&
+                    heroSlot.Find("Icon").GetComponent<Image>().sprite != originalHero,
+                "Preview another eligible hero and enable equipping the pair.");
+            foreach (var frame in WaitForScreen(snapshot("DraftTalentPartner"))) yield return frame;
+            var pointer = new PointerEventData(EventSystem.current)
+            {
+                position = RectTransformUtility.WorldToScreenPoint(null, equippedSlot.TransformPoint(equippedSlot.rect.center))
+            };
+            var hits = new System.Collections.Generic.List<RaycastResult>();
+            EventSystem.current.RaycastAll(pointer, hits);
+            require(hits.Count > 0 && hits[0].gameObject.GetComponentInParent<Button>() == equippedSlot.GetComponent<Button>(),
+                "The equipped talent slot must remain reachable above its preview.");
+            ExecuteEvents.ExecuteHierarchy(hits[0].gameObject, pointer, ExecuteEvents.pointerEnterHandler);
+            yield return null;
+            require(!pair.GetComponent<Button>().IsInteractable() &&
+                    heroSlot.Find("Icon").GetComponent<Image>().sprite == originalHero && talentCheckpoint == Saved(),
+                "Hovering the equipped slot must restore the saved pairing without removing it or saving.");
+            foreach (var frame in WaitForScreen(snapshot("DraftTalentEquipped"))) yield return frame;
             press("Continue Player Career Preparation");
             yield return null;
             require(career.Node.action == "PracticeTactics", "Move from talents to match tactics.");
