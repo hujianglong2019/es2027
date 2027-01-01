@@ -141,6 +141,10 @@
 | UI114 | 生涯 | 战棋 → 头像与地格重合 → 查看或选格 → 前排出手 | Sim/MobaWarChess | LegacyCareerChessView、LegacyCareerChessStage | ReadTarget + FitAction | 已验 | [原版及 Win64 简中、英文 720p、1080p](unity6-chess-feedback.md)核对目标、撤销和镜头。 |
 | UI115 | 人员 | 对手考察 → 在任分析师或考察对象 → 合同、任务或本人资料 → 返回 | UIObserverTaskPanel | LegacyOpeningScoutingView.Profile | DeskCard + InspectAnalyst + ShowRivalCard | 已验 | [原版及 Win64 简中、英文 720p、1080p](unity6-scout-desk.md)核对卡片、身份及原任务。 |
 | UI116 | MOBA | 赛前双方首发 → 查本人、英雄池、侦察或更换 → 返回原对阵 | UIPerGameOverviewMoba,UITeamMember | LegacyOpeningMobaOverview、LegacyOpeningMobaTacticsPanel | InspectStarter + GetSpectatorReport + OpenStarterSwap | 已验 | [原版及 Win64 简中、英文 720p、1080p](unity6-cup-preparation.md)核对本人 ID、对方可见资料和换回。 |
+| UI117 | 经营 | 总览或赛程 → 名次奖励 → 对照赛事、名次和积分 → 返回 | UICup | LegacyOpeningCupView、LegacyOpeningCupView.Overview | BuildPrizeTable + LayoutPrizeBands + BindCupLogo | 已验 | [原版及 Win64 简中、英文 720p、1080p](unity6-cup-schedule.md)覆盖有奖和无奖档、换赛与返回。积分明细是扩展。 |
+| UI118 | FPS | 禁选 → 五图名称、强度和按钮 → 选图或禁用 | UIFpsBanPick | LegacyOpeningFpsMapDraft | image.rectTransform.sizeDelta = new Vector2(136, 136) | 已验 | [原版及 Win64 简中、英文 720p、1080p](unity6-veto-sides.md)核对五张图名和点击。 |
+| UI119 | 生涯 | 队员英雄池 → 指向候选英雄 → 右键资料、换职业或排序 | UICareerHeroPool | LegacyPlayerCareerMemberHeroes | heroHint.Bind(bg, id) + ClearHint | 已验 | [原版及 Win64 简中、英文 720p、1080p](unity6-career-member-heroes.md)核对预览、不改变选择和清理。 |
+| UI120 | 人员 | 转会历史 → 已售选手 → 现队资料与能力 → 关闭和切换市场 | UITransfers,Content_HistoryTransfers | LegacyOpeningTransferHistoryView | OpenRival + Selected Transfer History + Close Transfer History Player | 已验 | [原版及 Win64 简中、英文 720p、1080p](unity6-transfer-screens.md)核对交易时点、现队和页签。 |
 
 ### 23 时专项反馈
 

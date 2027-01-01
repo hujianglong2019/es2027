@@ -1,5 +1,11 @@
 # 选手资料、对手和英雄池
 
+## 1 月 1 日　英雄池候选悬停
+
+53e8ebb2。原 UICareerHeroPool 在候选列表绑定 UICareerChampionHint，右侧选中详情没有同一悬停。现在指向列表英雄时预览其技能，右侧当前英雄和技巧保持不变。滚动重定位，职业卡不显示英雄提示，换筛选或右键进入资料后清掉提示。
+
+[2200 Career](unity6-career-roster-hint.sha256) 输入 9cb661d3cce89b74。CareerRoster 简中、英文 1280×720 和 1920×1080，共 4 段、184 次指针、112 图。见 CareerRosterHeroHint。
+
 12 月 30 日，`0fdb7e0`。此前选手详情能列英雄与比赛天赋，但英雄行禁用。对照 `UICareerTeamMember`、`UICareerHeroAndSkillItem.OpenHeroPool` 和 `UICareerHeroPool` 后接回角色专属入口，独立于“全部英雄”。
 
 ## 入口和规则

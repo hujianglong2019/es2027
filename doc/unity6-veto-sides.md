@@ -1,5 +1,11 @@
 # FPS 选图、刀局和首回合
 
+## 1 月 1 日　禁选时可读五张图名
+
+对照 UIFPSBanPickMapSelectingItem.Show 与旧卡片，图名随地图绑定，原版 name 与 Ban/Pick 的纵坐标仅差 0.9。实屏上按钮把五张图名盖住。7a6cae0b 将候选缩略图由 150 调到 136，独立一行放原名，保留禁选按钮范围和上方选中图。
+
+[2158 Visual](unity6-fps-veto-names.sha256) 输入 7cdd4676c3a9ee2c，FpsMatch 两种语言及两档分辨率，共 4 段、508 次指针、240 图。核对 FpsMatchVeto、VetoRating、Selection，逐张检查完整字符、边界、按钮、战术对比与后续实点。
+
 12 月 30 日 07:52 版 `e8e18d6`，输入 `c61bb369cba193c6`。入口为经理 FPS 日历 → 联赛首战 → 备战 → 开始比赛。UI46 覆盖首场 BO1，其他对局组合另验。
 
 ## 还原与扩展

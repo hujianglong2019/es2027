@@ -1,5 +1,12 @@
 # 杯赛赛程与原版页签
 
+## 1 月 1 日　名次奖励与赛事图
+
+原 UICupOverView 的 Top、评级条和 Bottom/Rank1–3 只列有奖名次。迁移版的积分分档、赞助另计、待领取和已入账提示属扩展。现在从总览或赛程查看名次，赛事图、等级、星级与总览一致。每档单列名次、奖金和积分，数字由当届目录提供，玩家已得的档位另作标记。没有奖金的档位保留金额和积分，隐藏奖杯。
+
+- 1e968c04，[2157 ProbeQA 和报名复核](unity6-cup-prize-bands.sha256)。输入 c271c834d4fd22e5，MobaDraw、FpsDraw 简英 1280×720、1920×1080，共 8 段、616 次指针、328 张图。Glory Cup 第 3–4 名都为零，切到上海站同一行显示有奖金的铜杯，返回原组别和赛程时不遗留奖励卡。2152 的初稿零奖金有铜杯，2155 的脚本在首帧就点到了尚未布局的按钮。最后一轮还保存切换前的总览。
+- Ledger 的 CityCupRegistration 用 e28b6013feacc9f1，覆盖换赛、报名、待领取和已到账，早于隐藏零奖金奖杯的显示修订。
+
 ## 1 月 1 日　从参赛签表查球队
 
 `36c13102`。原 UICupOverViewTeamItem.Show 调 UIClubIcon.ShowIcon，在队名处写入 ai_club 链接。UICup.prefab:50019 的 11462998 引用 11443338，186712 上启用可接收射线的 UITMPTextSelector。选择后 UITMPTextSelector.cs:127 传球队编号，UITeam.cs:58 和 UITeamHome.cs:152–166、262 读当前队员和当前联赛。

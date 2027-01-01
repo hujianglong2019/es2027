@@ -2737,3 +2737,7 @@ Player Register 改为 Player Registration，增加与同屏其他未开放服�
 ## L218　FPS 研发材料和领取对象（2027 年 1 月 1 日）
 
 研发对比允许正在查看的地图与待领成果不同。现按对象区分「现有材料 / Materials on hand」「另有成果待领 / Another result ready」，独立显示历史成果、领取对象和完成日期。地图理解与技巧容量分开，明确材料现有数和所需数、学习占用容量，二次遗忘说明具体目标。原版扣款规则仍按同图同星、M4 理解和探身理解处理。见[实机对比](unity6-ui-secondary-pages.md)。
+
+## L219　交易日期与候选地图名（2027 年 1 月 1 日）
+
+在英文界面，交易历史的日期栏曾把 19/01/2017 截为 19/01/201。调整列宽和适配，保持用户选择的日期顺序。选图卡的 Ban / Pick 与地图名重叠，简中对应的禁用和选择也会挡住图名。给原名独立一行，保留 dust2、cache、mirage、train、inferno，不将地图内部名另译。两处均在简中、英文与 720p、1080p 复核，见[转会](unity6-transfer-current-club.sha256)及[选图](unity6-fps-veto-names.sha256)。

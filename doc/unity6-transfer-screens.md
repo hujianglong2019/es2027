@@ -1,5 +1,11 @@
 # 转会中心与自由市场还原
 
+## 1 月 1 日　历史转会和已售选手
+
+58534929。原 UITransfer 用 UICenter，UITransferHistoryItem 与 UITMPTextSelector 按 ID 选中选手。恢复转会中心页签。交易日期、金额和当时的队伍保留在原行。已售且当前可查的选手打开现队的选手侧栏，受经理已有侦察范围约束。当前队伍不可查时不再误开本队资料。在队选手保留原入口。
+
+[2204 Teams](unity6-transfer-current-club.sha256) 输入 13ed3285ba1b0055，TransferHistory 简英两档，共 4 段、96 次指针、32 图。核对转入、转出、已售选手资料和能力图，历史、挂牌和自由市场可切换。修复英文日期缺末位，见 TransferHistoryOutgoing、SoldProfile 和 SoldAbility。
+
 ## 从关系页查下期和本期合同
 
 `96fd391c`，1939 输入 `acb5ffbb74332507`。FPS 和 MOBA 均从人员关系页找原替补，续签下期首发，点选手的新合同、合同管理、查看现合同，再点头像查旧条款。返回后再次切至新合同，最后回到同一人的资料。逐项核七个只读值及起薪日，核签字费只扣一次、替补身份未提前变更和重读后一致。两项目各简英 720p、1080p，另跑两段到队信。10 段 383 次指针 196 图。[210 项校验](unity6-signed-terms-switch.sha256)。查 `FpsRelationRenew` 或 `MobaRelationRenew` 加后缀 NextDeal、CurrentRow、CurrentDeal、NextAgain、Reviewed。
