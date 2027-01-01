@@ -149,7 +149,115 @@ namespace ESportsClub.Club
             require(accepted && Balances(150, 100, 800, 500, 800), "Apply the draft only once.");
             CheckSpareShopMatch(source, draft, require);
             foreach (var step in InspectResumedShop(source, Page, require)) yield return step;
+            foreach (var step in InspectReviewShop(source, Page, require)) yield return step;
             Debug.Log("Checked FPS swap, spare, armor transfer and buyer switch. Spend 1650.");
+        }
+
+        private IEnumerable InspectReviewShop(LegacyOpeningLeague source, Func<string, IEnumerable> capture,
+            Action<bool, string> require)
+        {
+            var fixture = source.GetNextPlayerFixture(source.OpeningDate, _ => false);
+            var (first, second) = source.GetFpsLineups(fixture);
+            var viewer = new LegacyOpeningFpsSpectatorView(transform, source, fixture, first, second,
+                102729, LegacyFpsBattlefield.DefaultMapId, _ => { }, () => { });
+            var hud = transform.Find("FPS Spectator");
+            const string review = "FPS Round Review/", tactics = "FPS Round Tactics/";
+            Transform Shop() => hud.Find("FPS Custom Equipment/Panel");
+            void Click(string path) => ClickStandalone(hud.Find(path).GetComponent<Button>());
+            Button Control(string path) => Shop().Find(path).GetComponent<Button>();
+            void Press(string path) => ClickStandalone(Control(path));
+            ScrollRect Inventory() => Shop().Find("Weapons/Scroll View").GetComponent<ScrollRect>();
+            int Cash(int index) => int.Parse(Shop().Find($"Player/Player{index}/money/money").GetComponent<Text>().text.TrimStart('$'));
+            void FinishRound(int round)
+            {
+                for (int step = 0; step < 64 && !viewer.ReviewingRound; step++)
+                    viewer.Advance(3f);
+                require(viewer.ReviewingRound && viewer.DisplayedRound.Round == round, "Reach review " + round);
+            }
+            try
+            {
+                FinishRound(1);
+                yield return null;
+                Click(review + "Btn_Setting");
+                yield return null;
+                Click(tactics + "BuyTendency_Setting/Custom");
+                yield return null;
+                Press("Switcher/BtnStore");
+                yield return null;
+                Press("Store/Group/Toggle (7)");
+                yield return null;
+                // Fill three rows with real orders so a wheel event over an item can move the inventory.
+                var before = Enumerable.Range(1, 5).Select(Cash).ToArray();
+                for (int number = 1; number <= 5; number++)
+                {
+                    if (number > 1)
+                    {
+                        Press($"Player/Player{number}");
+                        yield return null;
+                    }
+                    var card = Shop().Find($"Player/Player{number}");
+                    foreach (var (item, slot) in new[] { ("Flashbang", "Flashbang1"), ("SmokeGrenade", "Smoke"),
+                        ("HighExplosiveGrenade", "HighExplosiveGrenade") })
+                    {
+                        if (card.Find("Other/Grenade/" + slot).GetComponent<EventTrigger>().enabled)
+                            continue;
+                        DragEquipment(Shop().Find("Store/Scroll View/Viewport/Content/Store " + item), card);
+                        yield return null;
+                    }
+                }
+                var after = Enumerable.Range(1, 5).Select(Cash).ToArray();
+                Press("Switcher/BtnWeapon");
+                yield return null;
+                Press("Weapons/Toggles/ToggleItem");
+                yield return null;
+                var list = Inventory();
+                var items = list.content.Cast<Transform>().Where(row => row.gameObject.activeInHierarchy).ToArray();
+                require(items.Length >= 15 && list.verticalScrollbar.gameObject.activeInHierarchy, "Build a scrollable utility list.");
+                var wheel = DraftPointerAt(items[0]);
+                var hit = wheel.pointerCurrentRaycast.gameObject;
+                require(hit && ExecuteEvents.GetEventHandler<IScrollHandler>(hit) == items[0].gameObject,
+                    "Reach a utility card through the inventory viewport.");
+                wheel.scrollDelta = Vector2.down;
+                ExecuteEvents.ExecuteHierarchy(hit, wheel, ExecuteEvents.scrollHandler);
+                yield return null;
+                float offset = list.content.anchoredPosition.y;
+                require(offset > 1, "Scroll the list before saving.");
+                Press("BtnConfirm");
+                yield return null;
+                Click(tactics + "Btn_Back");
+                yield return null;
+                Click(review + "Btn_Setting");
+                foreach (var step in capture("ReviewShop")) yield return step;
+                require(Shop().gameObject.activeInHierarchy && !hud.Find("FPS Round Tactics").gameObject.activeSelf &&
+                    !Control("Player/Player5").interactable && !Control("Weapons/Toggles/ToggleItem").interactable &&
+                    !Control("Store/Group/Toggle (7)").interactable && Mathf.Abs(Inventory().content.anchoredPosition.y - offset) < .1f &&
+                    Enumerable.Range(1, 5).Select(Cash).SequenceEqual(after),
+                    "One settings click must recover the saved buyer, filters, scrolled inventory and balances.");
+                Press("Back to tactics");
+                yield return null;
+                Click(tactics + "Btn_Finish");
+                yield return null;
+                viewer.Advance(.25f);
+                var receipt = viewer.DisplayedRound.RoundReceipt(0);
+                require(viewer.DisplayedRound.Round == 2 && receipt != null && Enumerable.Range(0, 5).All(slot =>
+                    receipt.Spent(slot) == before[slot] - after[slot] && receipt.Wallet(slot).Money == after[slot]),
+                    "Apply the reopened buy exactly once when round two starts.");
+                FinishRound(2);
+                yield return null;
+                Click(review + "Btn_Setting");
+                yield return null;
+                require(!Shop() && hud.Find("FPS Round Tactics").gameObject.activeInHierarchy,
+                    "The next review must open tactics without reusing the previous custom order.");
+                Click(tactics + "BuyTendency_Setting/Custom");
+                foreach (var step in capture("FreshShop")) yield return step;
+                require(!Control("Player/Player1").interactable && !Control("Switcher/BtnWeapon").interactable &&
+                    !Control("Weapons/Toggles/TogglePrimary").interactable && !Control("Store/Group/Toggle (1)").interactable &&
+                    Mathf.Abs(Inventory().content.anchoredPosition.y) < .1f, "Reset buyer, filters and scroll position next round.");
+            }
+            finally
+            {
+                viewer.Dispose();
+            }
         }
 
         private IEnumerable InspectResumedShop(LegacyOpeningLeague source, Func<string, IEnumerable> capture,

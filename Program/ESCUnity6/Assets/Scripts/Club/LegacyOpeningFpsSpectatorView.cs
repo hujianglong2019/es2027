@@ -509,7 +509,8 @@ namespace ESportsClub.Club
                     SetControls(false);
                     audio.StopActionSounds();
                     roundBackground = LegacyOpeningFpsRoundBackground.Capture(hud);
-                    void EditPlan()
+                    var reviewShop = new LegacyOpeningFpsBuyWeaponView.ShopSelection();
+                    void EditPlan(bool fromSettings = false)
                     {
                         roundReview.SetVisible(false);
                         OpenTactics(confirmed =>
@@ -519,6 +520,7 @@ namespace ESportsClub.Club
                             else
                                 roundReview.SetVisible(true);
                         }, fromReview: true);
+                        tacticsPanel.RestoreReviewShop(firstTeam, reviewShop, fromSettings);
                     }
 
                     editHistoricalBuy = (number, preset) =>
@@ -550,7 +552,7 @@ namespace ESportsClub.Club
                         tacticsPanel.OpenShop(firstTeam, owner, itemId);
                     };
                     roundReview = new LegacyOpeningFpsRoundReviewView(hud, league, liveTeams, liveMembers, frame,
-                        simulation, FpsSprite, EditPlan, Continue, OpenHistory,
+                        simulation, FpsSprite, () => EditPlan(fromSettings: true), Continue, OpenHistory,
                         number => watchRound(number, 0, pinnedSide, pinnedSlot));
                     if (shopQueued)
                     {

@@ -15,6 +15,20 @@ namespace ESportsClub.Club
         private LegacyFpsEquipmentDraft customDraft;
         // CSUIBuyWeapon keeps the current buyer and filters until the next ShowTacticSetting.
         private readonly LegacyOpeningFpsBuyWeaponView.ShopSelection shopSelection = new();
+        private LegacyOpeningFpsBuyWeaponView.ShopSelection reviewShop;
+
+        internal void RestoreReviewShop(LegacyOpeningLeague.LeagueTeam team,
+            LegacyOpeningFpsBuyWeaponView.ShopSelection saved, bool fromSettings)
+        {
+            reviewShop = saved;
+            if (buyMode != LegacyFpsBuyMode.Custom)
+                return;
+            shopSelection.CopyFrom(saved);
+            // ShowTacticSetting(true) reopens a saved custom buy. History and queued
+            // purchases choose their own destination after opening the tactics panel.
+            if (fromSettings)
+                OpenShop(team);
+        }
 
         private void BindCustomPurchase(Button entry, LegacyOpeningLeague.LeagueTeam team)
         {
@@ -95,6 +109,17 @@ namespace ESportsClub.Club
             internal int StoreCategory, InventoryCategory;
             internal bool StoreOpen, UtilityOpen;
             internal Vector2 StoreOffset, InventoryOffset;
+
+            internal void CopyFrom(ShopSelection source)
+            {
+                Buyer = source.Buyer;
+                StoreCategory = source.StoreCategory;
+                InventoryCategory = source.InventoryCategory;
+                StoreOpen = source.StoreOpen;
+                UtilityOpen = source.UtilityOpen;
+                StoreOffset = source.StoreOffset;
+                InventoryOffset = source.InventoryOffset;
+            }
         }
 
         private readonly ShopSelection selection;

@@ -1132,6 +1132,14 @@ namespace ESportsClub.Editor
                 PointerClick(review.Find("Btn_Setting").GetComponent<Button>());
                 yield return null;
                 tactics = spectator.Find("FPS Round Tactics");
+                equipment = spectator.Find("FPS Custom Equipment");
+                Require(!tactics.gameObject.activeSelf && equipment.gameObject.activeInHierarchy &&
+                    !equipment.Find("Panel/Store/Group/Toggle (3)").GetComponent<Button>().interactable &&
+                    equipment.Find("Panel/Player/Player2/money/money").GetComponent<Text>().text == $"${secondBudget - 300}" &&
+                    simulation.GetPendingNextRoundPlan(0) == savedPlan && simulation.ElapsedTicks == frozenTick,
+                    "Reopen the saved shop, pistol filter and balances directly from the review.");
+                PointerClick(equipment.Find("Panel/Back to tactics").GetComponent<Button>());
+                yield return null;
                 Require(tactics.Find("Btn_Back/Text").GetComponent<Text>().text == "Save and return" &&
                     tactics.Find("Discard Changes/Text").GetComponent<Text>().text == "Discard changes" &&
                     tactics.Find("BuyTendency_Setting/Custom/Label").GetComponent<Text>().text == "Edit plan" &&
@@ -1141,6 +1149,8 @@ namespace ESportsClub.Editor
                 PointerClick(tactics.Find("BuyTendency_Setting/Custom").GetComponent<Button>());
                 yield return null;
                 equipment = spectator.Find("FPS Custom Equipment");
+                PointerClick(equipment.Find("Panel/Switcher/BtnWeapon").GetComponent<Button>());
+                yield return null;
                 ExecuteEvents.Execute(equipment.Find("Panel/Player/Player1/Other/Secondary/Weapon").gameObject,
                     new PointerEventData(EventSystem.current) { button = PointerEventData.InputButton.Right },
                     ExecuteEvents.pointerClickHandler);
@@ -1242,6 +1252,12 @@ namespace ESportsClub.Editor
                 yield return null;
                 PointerClick(review.Find("Btn_Setting").GetComponent<Button>());
                 yield return null;
+                equipment = spectator.Find("FPS Custom Equipment");
+                Require(!equipment.Find("Panel/Store/Group/Toggle (3)").GetComponent<Button>().interactable &&
+                    equipment.Find("Panel/Player/Player2/money/money").GetComponent<Text>().text == $"${secondBudget - 300}",
+                    "Discarding the reset must preserve the saved shop filter and gift.");
+                PointerClick(equipment.Find("Panel/Back to tactics").GetComponent<Button>());
+                yield return null;
                 tactics = spectator.Find("FPS Round Tactics");
                 yield return null;
                 PointerClick(tactics.Find("Btn_Back").GetComponent<Button>());
@@ -1250,6 +1266,8 @@ namespace ESportsClub.Editor
                     "Saving an unchanged custom plan must not append a duplicate command.");
                 yield return null;
                 PointerClick(review.Find("Btn_Setting").GetComponent<Button>());
+                yield return null;
+                PointerClick(spectator.Find("FPS Custom Equipment/Panel/Back to tactics").GetComponent<Button>());
                 yield return null;
                 tactics = spectator.Find("FPS Round Tactics");
                 yield return null;
@@ -2098,6 +2116,8 @@ namespace ESportsClub.Editor
                 yield return null;
                 click(hud.Find("FPS Round Review/Btn_Setting").GetComponent<Button>());
                 yield return null;
+                click(hud.Find("FPS Custom Equipment/Panel/Back to tactics").GetComponent<Button>());
+                yield return null;
                 tactics = hud.Find("FPS Round Tactics");
                 yield return null;
                 click(tactics.Find("Auto Tactic").GetComponent<Button>());
@@ -2666,9 +2686,9 @@ namespace ESportsClub.Editor
                 yield return null;
                 Press("FPS Round Review/Btn_Setting");
                 yield return null;
-                Press("FPS Round Tactics/BuyTendency_Setting/Custom");
-                yield return null;
                 const string equipment = "FPS Custom Equipment/Panel/";
+                Require(hud.Find(equipment + "Previous purchases").gameObject.activeInHierarchy,
+                    "A saved custom plan must open directly, even before the buyer has been selected.");
                 yield return null;
                 Press(equipment + "Previous purchases");
                 var lines = hud.Find("FPS Custom Equipment/FPS Purchase Receipt/Panel/Lines");

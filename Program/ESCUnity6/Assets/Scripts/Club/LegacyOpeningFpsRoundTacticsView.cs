@@ -305,7 +305,10 @@ namespace ESportsClub.Club
             cancel.onClick.AddListener(() =>
             {
                 if (!fromReview || Unchanged() || SavePlan())
+                {
+                    reviewShop?.CopyFrom(shopSelection);
                     Close(false);
+                }
             });
         }
 
