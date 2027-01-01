@@ -1,5 +1,11 @@
 # 俱乐部建设 · 2026 年 12 月 28 日
 
+## 1 月 1 日　资金不足时查看建设明细
+
+`46dd37cb`。原 UIFacilityInfoBase.cs:54–99、179–237 和 UIFinanceExpense.cs:65–120。等级、前置设施和施工冲突仍限制入口。房间符合建设条件时可看账单、金额、期间、维护费和余额，即使付款后会透支。资金不够时显示缺口，禁用付款，可取消。补足后重新打开报价，确认前重新核对日期、余额、等级及施工中状态。旧回调不得重复扣款。
+
+[Review-01-1457](unity6-construction-custom-shop.sha256) 输入 `afd6742409b495ed`，RoomMax 中英双尺寸，Shortfall 和 Quote 分别实测还差 2,500 与余额充足，再查施工和完工。仅调整隔离验证俱乐部的账簿。Editor 同源 Maintenance 复查仅差 1、刚好够、过期和重复提交，Facility、Treatment 也通过。与 FPS 采购合计 10 段、608 次指针和 234 图。
+
 ## 12 月 31 日　从收件箱回看完工项目
 
 源码 `a214d91b`。入口为“邮件 → 建设”。原版发信函数 `EMEmail.SendFacilityBuildComplete` 为每个项目投递 201 类待回执信。本次补回 `Email_Content/Content_ClubFacilityRoomLevelUp` 的 121 个对象，经 `convert_club_panels.py --facility-mail` 可重建。

@@ -1,5 +1,11 @@
 # FPS 采购与回合收据
 
+## 1 月 1 日　从局间设置直达已保存清单
+
+`d39cf6c7`。原 UIFpsRoundEnd.Setting → UIFpsRoundTacticSetting.ShowTacticSetting(true):178 → OnECOBtnClick → OnECOCustomClick。已保存自定义采购时从局间设置重进清单，恢复付款人、当前分类和滚动位置。保留返回战术、放弃改动、预约与历史入口。到下一局恢复默认状态。
+
+[Review-01-1457](unity6-construction-custom-shop.sha256)，输入 `afd6742409b495ed`。FpsSpareShop 简英双尺寸从第五位付款人的投掷物列表中途重进，同局 ReviewShop 复查分类与滚动，下一局 FreshShop 复查第一人、库存主武器和滚动归零。另跑 FpsMatch 中文 720p、英文 1080p。Editor 同源 FpsPresentation 也通过。
+
 ## 1 月 1 日　同一回合继续代购
 
 `49e9daf8`，输入 `dcd85b52a413cdc6`。自定义商店派 5 号给 1 号买闪光，切 ECO 再取回。切到 1 号另开一笔后放弃，重进保留上次已确认的 5 号、分类和滚动位置。再给 2 号补一枚，只扣两笔共 400，两个接收人各得一枚。下一回合不沿用上局临时状态。

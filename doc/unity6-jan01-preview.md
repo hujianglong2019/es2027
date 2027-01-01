@@ -1,5 +1,13 @@
 # 1 月 1 日 Win64 阶段试玩
 
+## 14:50 联测版
+
+[本机程序](../Program/ESCUnity6/Builds/Preview-20270101-1450/Win64/ESportsClub.exe) · [普通 ZIP](../Program/ESCUnity6/Builds/Preview-20270101-1450/ESportsClub-Preview-20270101-1450-Win64.zip) · [242 条校验记录](unity6-jan01-preview-1450.sha256) · [独立试玩](unity6-preview-profile.md)
+
+- 代码 `946e2897`，输入 `b933d0f242fd1dbf` 共 4,545 项。ZIP 153,581,375 字节，SHA-256 为 `6f02c84a039d5bcd74f0b518119bb72992e4aae31aac4af2c5f9643e0df77d20`。普通版未带测试入口，干净解压 150 件逐一匹配，校验路径相对 Builds。
+- 相比 13:57，包含人员续约、市场空岗、来信回复与杯赛确认，直播达标、推荐文案裁切和工资加成位置，五图架枪、MOBA 双模式地图移动和回城、战棋开场强弱、关系天赋及报名凭证。此包不含之后的工程费原面板、自定义采购重进、分路图标和战棋自动选敌。
+- 同源隔离版 27 段、837 次指针、206 图，主线 15 段、双项目通关 4 段、手动存档 2 段、教学重启 2 段和青年赛 4 段均过。普通版 B6、F2 桌面验收单列。
+
 ## 13:57 联测版
 
 [本机程序](../Program/ESCUnity6/Builds/Preview-20270101-1357/Win64/ESportsClub.exe) · [普通 ZIP](../Program/ESCUnity6/Builds/Preview-20270101-1357/ESportsClub-Preview-20270101-1357-Win64.zip) · [239 条校验记录](unity6-jan01-preview-1357.sha256) · [独立试玩](unity6-preview-profile.md)

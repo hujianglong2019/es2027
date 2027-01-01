@@ -1,5 +1,9 @@
 # ES2027 Unity 6 后续验收交接
 
+## 1 月 1 日 14:50 普通包
+
+[试玩包与输入校验](unity6-jan01-preview.md) `946e2897`，干净解压 150 项一致，同源 27 段通过。之后另验[建设费用](unity6-facility-rooms.md)和[自定义采购](unity6-fps-shop.md)。后续桌面选用含修复的同版包，保留原标签。
+
 ## 1 月 1 日 13:57 普通包与后续专项
 
 [试玩包](unity6-jan01-preview.md) `f5ceff57`，同源 27 段通过。[普通版旧档和直播三轮](unity6-jun24-candidate.md)已复查，英文推荐词截断、状态页奖金标签越界仍待修。之后另验[转会空岗](unity6-analyst-slots.md)、[键盘回邀约](unity6-story-appointments.md)、[报名确认](unity6-cup-mail-decider.md)。所有改动需另包统一复核，保留历史标签。
