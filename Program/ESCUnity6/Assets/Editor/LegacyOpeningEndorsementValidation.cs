@@ -97,7 +97,8 @@ namespace ESportsClub.Editor
                 inspect.onClick.Invoke();
                 Require(home.GetComponentsInChildren<Text>().Count(t => t.name.StartsWith("Business Payment ") &&
                     t.color == (Color)new Color32(166, 240, 101, 255)) == 2 &&
-                    !SaleButton(home, "Business Report 1").interactable, "Highlight both installments of this plan only.");
+                    !home.GetComponentsInChildren<Button>().Any(b => b.name == "Business Report 1"),
+                    "Highlight both installments of this plan and hide the unavailable report.");
                 SaleButton(home, "Back To Business Plans").onClick.Invoke();
                 void Payments(DateTime date)
                 {
@@ -109,7 +110,9 @@ namespace ESportsClub.Editor
                 Payments(start);
                 Require(Caption("Business Payment 0").Contains("未到期") &&
                     Caption("Business Payment 2").Contains("2/2") &&
-                    !SaleButton(home, "Business Report 0").interactable && !SaleButton(home, "Repeat Business Plan 0").interactable,
+                    !home.GetComponentsInChildren<Button>().Any(b => b.name.StartsWith("Business Report ") ||
+                        b.name == "Previous Business Payments" || b.name == "Next Business Payments") &&
+                    !SaleButton(home, "Repeat Business Plan 0").interactable,
                     "The first two investments have three future payments with no mail or duplicate deal.");
                 SaleButton(home, "Back To Business Plans").onClick.Invoke();
                 Require(league.Balance == opening - 30000 && (int)RetireProperty(credit, "AvailableCredit") == initialCredit - 4 &&

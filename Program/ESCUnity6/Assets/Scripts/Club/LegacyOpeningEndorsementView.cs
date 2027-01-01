@@ -40,7 +40,11 @@ namespace ESportsClub.Club
         private readonly RectTransform payments;
         private readonly Button openPayments, priorPage, nextPage, back;
         private readonly Text heading, summary, page;
+        private readonly RectTransform[] paymentRows = new RectTransform[6];
+        private readonly Image[] paymentIcons = new Image[6];
+        private readonly Transform[] paymentOwners = new Transform[6];
         private readonly Text[] details = new Text[6];
+        private Payment? reviewingPayment;
         private readonly Button[] reports = new Button[6];
         private readonly Button[] repeat = new Button[6];
         private bool fromPayments, reviewingPlayer;
@@ -78,6 +82,7 @@ namespace ESportsClub.Club
             overview.gameObject.SetActive(true);
             Button unlockButton = Bind(overview, "BtnUnLockPlan", "Open Business Plan Unlock", OpenUnlock);
             unlockButton.GetComponentInChildren<Text>(true).text = "解锁商业方案";
+            var item = overview.Find("Item");
             slots = new Rows(overview, "Scroll View", "Item", 10);
             openPayments = CloneControl(unlockButton, overview, "Open Business Payments", () => ShowPayments(0));
             var shortcut = (RectTransform)openPayments.transform;
@@ -128,18 +133,18 @@ namespace ESportsClub.Club
             creditEntry = UnityEngine.Object.Instantiate(creditTemplate, creditScroll.content, false);
             creditTemplate.gameObject.SetActive(false);
             creditEntry.gameObject.SetActive(true);
-            var row = (RectTransform)creditEntry;
-            row.anchorMin = row.anchorMax = row.pivot = new Vector2(0, 1);
-            row.anchoredPosition = Vector2.zero;
-            var description = (RectTransform)row.Find("name");
+            var creditRow = (RectTransform)creditEntry;
+            creditRow.anchorMin = creditRow.anchorMax = creditRow.pivot = new Vector2(0, 1);
+            creditRow.anchoredPosition = Vector2.zero;
+            var description = (RectTransform)creditRow.Find("name");
             description.pivot = new Vector2(0, .5f);
             description.anchoredPosition = new Vector2(11, 0);
             description.sizeDelta = new Vector2(350, 32);
-            var amount = (RectTransform)row.Find("cost");
+            var amount = (RectTransform)creditRow.Find("cost");
             amount.pivot = new Vector2(1, .5f);
             amount.anchoredPosition = new Vector2(-6, 0);
             amount.sizeDelta = new Vector2(76, 32);
-            creditScroll.content.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, row.rect.height);
+            creditScroll.content.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, creditRow.rect.height);
             creditBack.GetComponentInChildren<Text>(true).text = "取消";
             payments = Rect("Business Payments", overviewShell, Vector2.zero, new Vector2(1, .93f));
             var panel = Rect("Business Payment Panel", payments, Vector2.zero, Vector2.one);
@@ -158,20 +163,53 @@ namespace ESportsClub.Club
                 new Vector2(.96f, .97f), () => Activate(overview));
             summary = Label("Business Payment Summary", panel, font, "", 18, new Vector2(.04f, .80f),
                 new Vector2(.96f, .88f), TextAnchor.MiddleLeft);
+            // Reuse the product, head and action from the original plan, one row per installment.
+            var paper = item.GetComponent<Image>();
+            var buy = item.Find("Active/Buy/BtnBuy").GetComponent<Button>();
             for (int i = 0; i < details.Length; i++)
             {
-                float top = .79f - i * .108f;
+                float top = .795f - i * .111f;
                 int index = i;
-                details[i] = Label($"Business Payment {i}", panel, font, "", 18, new Vector2(.04f, top - .10f),
-                    new Vector2(.62f, top), TextAnchor.MiddleLeft);
+                var row = paymentRows[i] = Rect($"Installment {i}", panel,
+                    new Vector2(.025f, top - .105f), new Vector2(.975f, top));
+                var background = row.gameObject.AddComponent<Image>();
+                background.sprite = paper.sprite;
+                background.color = paper.color;
+                background.raycastTarget = false;
+                var icon = paymentIcons[i] = UnityEngine.Object.Instantiate(
+                    item.Find("Active/product/Icon").GetComponent<Image>(), row, false);
+                icon.name = "Icon";
+                icon.preserveAspect = true;
+                icon.raycastTarget = false;
+                Fit(icon.rectTransform, .01f, .105f, .075f, .895f);
+                details[i] = Label($"Business Payment {i}", row, font, "", 18, new Vector2(.085f, 0),
+                    new Vector2(.525f, 1), TextAnchor.MiddleLeft);
                 details[i].supportRichText = false;
                 details[i].resizeTextForBestFit = true;
                 details[i].resizeTextMinSize = 13;
                 details[i].resizeTextMaxSize = 18;
-                repeat[i] = PaymentButton($"Repeat Business Plan {i}", new Vector2(.635f, top - .089f),
-                    new Vector2(.785f, top - .011f), () => PaymentAction(index, false));
-                reports[i] = PaymentButton($"Business Report {i}", new Vector2(.80f, top - .089f),
-                    new Vector2(.96f, top - .011f), () => PaymentAction(index, true));
+                var head = (RectTransform)UnityEngine.Object.Instantiate(item.Find("Active/head"), row, false);
+                head.name = "head";
+                paymentOwners[i] = head;
+                head.anchorMin = head.anchorMax = new Vector2(.595f, .65f);
+                head.sizeDelta = new Vector2(48, 48);
+                head.anchoredPosition = Vector2.zero;
+                var portrait = head.gameObject.AddComponent<Button>();
+                portrait.transition = Selectable.Transition.None;
+                head.Find("head").GetComponent<Image>().raycastTarget = true;
+                SetClick(portrait, () => InspectPaymentOwner(index));
+                Button ActionButton(string name, float left, bool report)
+                {
+                    var button = CloneControl(buy, row, name, () => PaymentAction(index, report));
+                    Fit((RectTransform)button.transform, left, .24f, left + .153f, .76f);
+                    var label = button.GetComponentInChildren<Text>(true);
+                    label.font = font;
+                    label.raycastTarget = false;
+                    LegacyOpeningExpenseDialog.FitLine(label, 13, 18);
+                    return button;
+                }
+                repeat[i] = ActionButton($"Repeat Business Plan {i}", .67f, false);
+                reports[i] = ActionButton($"Business Report {i}", .835f, true);
             }
             priorPage = PaymentButton("Previous Business Payments", new Vector2(.04f, .04f),
                 new Vector2(.24f, .12f), () => ShowPayments(offset - details.Length));
@@ -194,6 +232,7 @@ namespace ESportsClub.Club
         internal void Close()
         {
             reviewingPlayer = false;
+            reviewingPayment = null;
             finishReportPlan = null;
             root.gameObject.SetActive(false);
         }
@@ -330,6 +369,13 @@ namespace ESportsClub.Club
             }
         }
 
+        private static void Fit(RectTransform rect, float left, float bottom, float right, float top)
+        {
+            rect.anchorMin = new Vector2(left, bottom);
+            rect.anchorMax = new Vector2(right, top);
+            rect.offsetMin = rect.offsetMax = Vector2.zero;
+        }
+
         private void ShowPayments(int first)
         {
             if (first < 0 || first >= schedule.Length)
@@ -340,8 +386,12 @@ namespace ESportsClub.Club
             payments.SetAsLastSibling();
             heading.text = Copy("投资与代言 · 期款明细", "Investments and endorsements · Payments");
             back.GetComponentInChildren<Text>().text = Copy("返回方案", "Back to plans");
-            priorPage.GetComponentInChildren<Text>().text = Copy("上一页", "Previous");
-            nextPage.GetComponentInChildren<Text>().text = Copy("下一页", "Next");
+            bool paged = schedule.Length > details.Length;
+            priorPage.gameObject.SetActive(paged);
+            nextPage.gameObject.SetActive(paged);
+            page.gameObject.SetActive(paged);
+            priorPage.GetComponentInChildren<Text>(true).text = Copy("上一页", "Previous");
+            nextPage.GetComponentInChildren<Text>(true).text = Copy("下一页", "Next");
             priorPage.interactable = offset > 0;
             nextPage.interactable = offset + details.Length < schedule.Length;
             page.text = $"{offset / details.Length + 1}/{(schedule.Length - 1) / details.Length + 1}";
@@ -356,9 +406,7 @@ namespace ESportsClub.Club
             for (int i = 0; i < details.Length; i++)
             {
                 bool visible = offset + i < schedule.Length;
-                details[i].gameObject.SetActive(visible);
-                reports[i].gameObject.SetActive(visible);
-                repeat[i].gameObject.SetActive(visible);
+                paymentRows[i].gameObject.SetActive(visible);
                 if (!visible)
                     continue;
                 var row = schedule[offset + i];
@@ -374,10 +422,24 @@ namespace ESportsClub.Club
                     LegacyTitleGameSettings.FormatDate(plan.Start) + "\n" + Copy("到期 ", "Due ") +
                     LegacyTitleGameSettings.FormatDate(row.Due) + $" · {row.Number}/{plan.Product.Periods} · " +
                     LegacyTitleGameSettings.FormatMoney(plan.Product.Installment) + " · " + status;
+                paymentIcons[i].sprite = ProductIcon(plan.Product);
+                var endorser = PaymentOwner(row);
+                int index = i;
+                FillPlayer(paymentOwners[i], endorser, font, inspect: () => InspectPaymentOwner(index));
+                if (endorser != null)
+                {
+                    var name = paymentOwners[i].GetComponentsInChildren<Text>().Single(t => t.name == "name");
+                    name.rectTransform.anchoredPosition = new Vector2(0, -35);
+                    name.rectTransform.sizeDelta = new Vector2(128, 23);
+                }
                 var player = UpcomingEndorser(row);
                 bool renew = player != null && league.NeedsEndorserRenewal(player.Id, row.Due);
                 bool listed = player != null && league.ActiveListing(player.Id) != null;
-                reports[i].interactable = report != null || renew;
+                bool hasReportAction = report != null || renew;
+                reports[i].gameObject.SetActive(hasReportAction);
+                reports[i].interactable = hasReportAction;
+                float left = hasReportAction ? .67f : .835f;
+                Fit((RectTransform)repeat[i].transform, left, .24f, left + .153f, .76f);
                 if (listed)
                 {
                     repeat[i].interactable = league.OutgoingListingBlock(player, day).Length == 0;
@@ -385,11 +447,11 @@ namespace ESportsClub.Club
                 }
                 else
                 {
-                    repeat[i].interactable = available && ready.Contains(plan.Product);
-                    repeat[i].GetComponentInChildren<Text>().text = !ready.Contains(plan.Product) ? Copy("同款进行中", "Plan active") :
-                        available ? Copy("再次安排", "Plan again") : Copy("无空位", "No free slots");
+                    SetRepeatStatus(repeat[i], ready.Contains(plan.Product), available);
                 }
-                reports[i].GetComponentInChildren<Text>().text = renew ? Copy("协商续约", "Negotiate") : report == null ? "—" :
+                if (!hasReportAction)
+                    continue;
+                reports[i].GetComponentInChildren<Text>().text = renew ? Copy("协商续约", "Negotiate") :
                     report.Pending && league.Settings.IsEmailAutoConfirmed(Email.ClubEndorsementResult)
                         ? Copy("打开即领取", "Open & collect") : Copy("查看报告", "View report");
             }
@@ -411,9 +473,22 @@ namespace ESportsClub.Club
                 ? Copy("需先续约", "Renewal needed") : listing != null ? Copy("已挂牌", "Listed") : Copy("未到期", "Upcoming");
         }
 
+        private Member PaymentOwner(Payment row) => row.Plan.member == 0 ? null :
+            league.AllPlayerMembers.FirstOrDefault(player => player.Id == row.Plan.member);
+
         private Member UpcomingEndorser(Payment row) =>
-            row.Report == null && row.Plan.Active && row.Due > day && row.Plan.member != 0
-                ? league.AllPlayerMembers.FirstOrDefault(player => player.Id == row.Plan.member) : null;
+            row.Report == null && row.Plan.Active && row.Due > day ? PaymentOwner(row) : null;
+
+        private void InspectPaymentOwner(int index)
+        {
+            if (!payments.gameObject.activeInHierarchy || offset + index >= schedule.Length)
+                return;
+            var row = schedule[offset + index];
+            if (PaymentOwner(row) is not { } owner)
+                return;
+            reviewingPayment = row;
+            openPlayer(owner);
+        }
 
         internal void RefreshPayments()
         {
@@ -541,6 +616,7 @@ namespace ESportsClub.Club
         private void OpenAssign(int index, Product previous = null)
         {
             reviewingPlayer = false;
+            reviewingPayment = null;
             finishReportPlan = null;
             slot = index;
             fromPayments = previous != null;
@@ -553,7 +629,7 @@ namespace ESportsClub.Club
 
         internal void SuspendAssignment()
         {
-            if (overview.gameObject.activeInHierarchy)
+            if (overview.gameObject.activeInHierarchy || payments.gameObject.activeInHierarchy)
             {
                 reviewingPlayer = true;
                 overviewShell.gameObject.SetActive(false);
@@ -570,6 +646,17 @@ namespace ESportsClub.Club
             if (!reviewingPlayer || !IsOpen)
                 return;
             reviewingPlayer = false;
+            if (payments.gameObject.activeSelf)
+            {
+                overviewShell.gameObject.SetActive(true);
+                RefreshOverview();
+                // A departure can reorder future installments. Follow the same plan and period.
+                int current = reviewingPayment is { } previous ? Array.FindIndex(schedule,
+                    row => row.Plan == previous.Plan && row.Number == previous.Number) : -1;
+                reviewingPayment = null;
+                ShowPayments(current < 0 ? offset : current / details.Length * details.Length);
+                return;
+            }
             if (overview.gameObject.activeSelf)
             {
                 // A player edit or departure can also change a running plan while the profile is open.

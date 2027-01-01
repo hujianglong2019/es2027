@@ -290,6 +290,30 @@ namespace ESportsClub.Club
                     league.Balance == cash && Mathf.Abs(scroll.verticalNormalizedPosition - position) < .005f,
                     "Keep this installment, payment state and scroll position after profile review.");
             }
+            IEnumerable InspectInstallment(int index, string stage, bool clickHead)
+            {
+                var row = GameObject.Find("Business Payment " + index).GetComponent<Text>();
+                string text = row.text;
+                var tint = row.color;
+                var parent = row.transform.parent;
+                var owner = EndorserLink(parent);
+                var item = business.Schedule(home.CurrentDate)[index];
+                long cash = league.Balance, paid = item.Report.paid;
+                require(parent.Find("Icon").GetComponent<Image>().sprite == LegacyOpeningEndorsementView.ProductIcon(item.Plan.Product) &&
+                    owner.GetComponent<Text>().text == league.AllPlayerMembers.Single(m => m.Id == item.Plan.member).Draft.PlayerIdentity.Nickname &&
+                    !row.supportRichText && row.cachedTextGenerator.characterCountVisible == text.Length,
+                    "Match the pictured product, full installment text and literal player link.");
+                ClickStandalone(clickHead ? parent.Find("head").GetComponent<Button>() : owner);
+                foreach (var step in capture(stage)) yield return step;
+                require(home.GetComponentInChildren<LegacyTeamInitView>().ProfileMemberId == item.Plan.member &&
+                    !row.gameObject.activeInHierarchy, "Review the original player with no payments behind the profile.");
+                press("Close Team Member");
+                foreach (var step in capture(stage + "Back")) yield return step;
+                require(row.gameObject.activeInHierarchy && row.text == text && row.color == tint &&
+                    button("Business Report " + index).IsInteractable() && item.Report.paid == paid && league.Balance == cash,
+                    "Return to the same group and period without claiming or re-crediting.");
+            }
+            foreach (var step in InspectInstallment(1, "DueProfile", true)) yield return step;
             press("Business Report 1");
             foreach (var step in capture("Mail")) yield return step;
             CheckSelection();
@@ -373,6 +397,7 @@ namespace ESportsClub.Club
             if (reports.Length == 1) CheckSelection();
             press("Locate Endorsement Payments");
             foreach (var step in capture("Located")) yield return step;
+            foreach (var step in InspectInstallment(0, "PaidProfile", false)) yield return step;
             if (reports.Length == 1)
             {
                 var group = home.GetComponentsInChildren<Text>().Where(t => t.name.StartsWith("Business Payment ",
@@ -836,6 +861,24 @@ namespace ESportsClub.Club
             }
             press("Open Business Payments");
             foreach (var step in capture("Installments")) yield return step;
+            var first = GameObject.Find("Business Payment 0").GetComponent<Text>();
+            require(button("Business Report 0") == null && button("Previous Business Payments") == null &&
+                button("Next Business Payments") == null, "Hide unavailable reports and single-page controls.");
+            if (endorsement)
+            {
+                string text = first.text;
+                ClickStandalone(EndorserLink(first.transform.parent));
+                foreach (var step in capture("FutureProfile")) yield return step;
+                require(home.GetComponentInChildren<LegacyTeamInitView>().ProfileMemberId == playerId,
+                    "The future payment leads to the active endorser.");
+                press("Close Team Member");
+                foreach (var step in capture("FutureProfileBack")) yield return step;
+                require(first.gameObject.activeInHierarchy && first.text == text && business.ActiveIn(0) == plan &&
+                    league.Balance == cash && league.AllPlayerMembers.Single(p => p.Id == playerId).Draft.Endurance == energy - product.Cost,
+                    "Inspecting a future payment cannot reapply the plan.");
+            }
+            else
+                require(!first.transform.parent.Find("head").gameObject.activeSelf, "A cash investment has no player link.");
             press("Back To Business Plans");
             yield return null;
             press("Endorsement Sponsors Tab");
