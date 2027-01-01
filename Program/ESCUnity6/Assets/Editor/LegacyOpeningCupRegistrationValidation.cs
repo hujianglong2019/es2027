@@ -28,6 +28,9 @@ namespace ESportsClub.Editor
             {
                 PlayerPrefs.SetInt(language, 0);
                 Run(canvas);
+                ValidateFullWorldDraw(canvas, LegacyOpeningConfig.Game.MOBA);
+                PlayerPrefs.SetInt(language, 1);
+                ValidateFullWorldDraw(canvas, LegacyOpeningConfig.Game.FPS);
             }
             finally
             {
@@ -2286,6 +2289,94 @@ namespace ESportsClub.Editor
             var prefab = (LegacyOpeningHomeView)typeof(LegacyOpeningPreview).GetField("homePrefab", Members).GetValue(host);
             Check(prefab != null, "The league preview scene must reference the original club home prefab.");
             return Object.Instantiate(prefab, canvas.transform, false);
+        }
+
+        private static void ValidateFullWorldDraw(Canvas canvas, LegacyOpeningConfig.Game game)
+        {
+            bool fps = game == LegacyOpeningConfig.Game.FPS;
+            int id = fps ? LegacyOpeningWorldCup.FpsMidSeason : LegacyOpeningWorldCup.MidSeason;
+            var day = new DateTime(2017, 6, 1);
+            var config = LegacyOpeningConfig.Load("CHN", game, 2, LegacyOpeningConfig.Finance.Normal);
+            var league = CreateClub(config);
+            object Process(LegacyOpeningLeague state)
+            {
+                var registration = Read(state, "CupRegistration");
+                Invoke(registration, "ProcessDay", day);
+                return registration;
+            }
+            var waiting = CreateClub(config, league.LeagueOptions.Single(option => option.Level == 4).Id);
+            Process(waiting);
+            Check(waiting.GetWorldCupStatus(id, day).Entry == LegacyOpeningLeague.WorldCupEntry.AwaitingStandings &&
+                !HasPending(waiting), "An unfinished top division must not create a rejection or a mandatory letter.");
+
+            // A June checkpoint requires a closed domestic split, even for a club outside the qualifying leagues.
+            league.Settings.SetEmailEnabled(Email.MatchResult, false);
+            if (fps)
+            {
+                league.AdvanceAiMatchesThrough(league.RegularSeasonEndDate);
+                foreach (var round in league.RegularFixtures.Select(match => match.Date.Date).Distinct())
+                {
+                    var match = league.GetDuePlayerFixture(round, _ => false);
+                    Check(match != null && league.TryRecordFpsMatch(match, 1729, 16, 9),
+                        "Each spring FPS fixture must settle before the June draw.");
+                }
+            }
+            else
+                LegacyOpeningRegularSeasonValidation.SettleControlledRegularSeason(league, runnerUp: false);
+            league.AdvanceAiMatchesThrough(day.AddDays(-1));
+            Check(league.GetStandings(league.RegularSeasonEndDate).SettledMatches == league.RegularFixtures.Count &&
+                league.GetNextSeasonMembership(day).HasValue, "The June draw needs a completed spring league and summer placement.");
+            var status = league.GetWorldCupStatus(id, day);
+            int[] teams = status.Groups.SelectMany(group => group).Select(team => team.Id).ToArray();
+            Check(status.Entry == LegacyOpeningLeague.WorldCupEntry.AiOnly && teams.Length == (fps ? 8 : 10) &&
+                teams.Distinct().Count() == teams.Length, "Only the full original draw can lock a non-qualifier.");
+            league.Settings.SetEmailEnabled(Email.CupRegister, false);
+            Process(league);
+            Check(!HasPending(league), "Disabled cup mail must not interrupt the world cup calendar.");
+            league.Settings.SetEmailEnabled(Email.CupRegister, true);
+            var old = Restore(league, day, omitRegistration: true, omitFpsWorldCups: fps);
+            Check(!HasPending(old), "An older checkpoint must not acquire a new letter on load.");
+            if (fps)
+            {
+                Process(old);
+                Check(!HasPending(old) && old.GetWorldCupStatus(id, day).Entry == LegacyOpeningLeague.WorldCupEntry.BeforeSaveMigration,
+                    "A tournament that predates FPS world support cannot create a rejection.");
+            }
+            Process(league);
+            league = Restore(league, day);
+            var model = Process(league);
+            object mail = ((IEnumerable)Invoke(model, "Visible", day)).Cast<object>().Single();
+            Check(HasPending(league) && !(bool)Invoke(model, "Toggle", mail, id, day) &&
+                !(bool)Invoke(mail, "IsSelected", id), "A locked draw survives reload once and cannot be selected.");
+            var home = CreateHome(canvas);
+            try
+            {
+                Invoke(home, "Show", league, day);
+                var toggle = ButtonByName(home, "Toggle Cup Registration " + id);
+                var notice = toggle.transform.Find("SelectBg/Select/Lock/NoQualifier").GetComponent<Text>();
+                var first = home.GetComponentsInChildren<RectTransform>().Single(item =>
+                    item.name == "Registration Day " + status.Definition.FirstMatch.Day);
+                Check(!toggle.IsInteractable() && notice.isActiveAndEnabled && notice.text == (fps ? "Did not qualify" : "未获参赛资格") &&
+                    !first.Find("cup").gameObject.activeInHierarchy && !home.GetComponentsInChildren<Button>().Any(item =>
+                        item.name is "Confirm Cup Registration" or "Auto Cup Registration" or "Clear Cup Registration"),
+                    "The original lock must replace registration controls without adding a personal fixture.");
+                CaptureCupPreview(canvas, fps ? "registration-locked-fps-en" : "registration-locked-moba-zh");
+                Click(home, "Cup Details " + id);
+                Check(home.GetComponentsInChildren<Button>().Count(item => item.name.StartsWith("Cup Entrant ",
+                    StringComparison.Ordinal)) == teams.Length, "Details must still show the complete qualified field.");
+                Click(home, "Close Club Cup");
+                Click(home, "Skip Cup Registration");
+                Check(!HasPending(league), "Acknowledge the locked draw without submitting a team.");
+                var restored = Restore(league, day);
+                Process(restored);
+                Check(!HasPending(restored) && restored.GetWorldCupStatus(id, day).Groups
+                    .SelectMany(group => group).Select(team => team.Id).SequenceEqual(teams),
+                    "A repeated tick and reload cannot reissue the letter or change the actual entrants.");
+            }
+            finally
+            {
+                Object.DestroyImmediate(home.gameObject);
+            }
         }
 
         private static void ValidateRegistrationPreview(LegacyOpeningHomeView home, LegacyOpeningLeague league,

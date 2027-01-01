@@ -16,10 +16,11 @@ namespace ESportsClub.Club
             internal readonly Cup Cup;
             internal readonly LegacyOpeningWorldCup World;
             internal readonly string Icon;
-            internal Option(int id, Cup cup) => (Id, Cup, World, Icon) = (id, cup, null, cup.Rewards?.Icon);
-            internal Option(LegacyOpeningWorldCup world, string icon) =>
-                (Id, Cup, World, Icon) = (world.Id, null, world, icon);
-            internal bool Entered => World != null || Cup?.Entered == true;
+            internal readonly bool DidNotQualify;
+            internal Option(int id, Cup cup) => (Id, Cup, World, Icon, DidNotQualify) = (id, cup, null, cup.Rewards?.Icon, false);
+            internal Option(LegacyOpeningWorldCup world, string icon, bool qualified) =>
+                (Id, Cup, World, Icon, DidNotQualify) = (world.Id, null, world, icon, !qualified);
+            internal bool Entered => World != null ? !DidNotQualify : Cup?.Entered == true;
             internal string Name => World?.Name ?? Cup.Name;
             internal DateTime FirstDay => World?.FirstMatch.Date ?? Cup.FirstDay;
             internal DateTime LastDay => World?.KnockoutDates[^1].Date ?? Cup.LastDay;
@@ -37,8 +38,8 @@ namespace ESportsClub.Club
         {
             private readonly HashSet<int> selected = new();
             internal readonly DateTime Day;
-            // The original mail includes mandatory qualifiers alongside elective registration.
-            // Only the latter participate in toggles, clearing, conflicts and the regional browser.
+            // Both automatic entry and a full world draw appear in the original letter.
+            // Only regional cups participate in toggles, clearing, conflicts and the browser.
             internal readonly IReadOnlyList<Option> Options, Invitations;
             internal bool IsRead { get; set; }
             internal bool IsConfirmed { get; set; }
@@ -79,7 +80,7 @@ namespace ESportsClub.Club
 
         private Option[] OptionsFor(DateTime day) => league.RegistrationCupSources(day.Year)
             .Where(option => option.Cup.RegistrationOpen == day.Date)
-            .Concat(league.MandatoryCupEntries(day)).OrderBy(option => option.FirstDay).ToArray();
+            .Concat(league.WorldCupRegistrationRows(day)).OrderBy(option => option.FirstDay).ToArray();
 
         internal void ProcessDay(DateTime day)
         {
@@ -93,7 +94,7 @@ namespace ESportsClub.Club
 
         internal string BlockSelection(Mail mail, Option option, DateTime day)
         {
-            if (!IsPending(mail, day) || option.Entered)
+            if (!IsPending(mail, day) || option.World != null || option.Entered)
                 return Localize("报名当前不可更改。", "Registration cannot be changed right now.");
             if (option.Cup.Conflict is { } entered)
                 return ConflictText(entered);
@@ -192,7 +193,7 @@ namespace ESportsClub.Club
         internal bool HasPendingCupRegistration => cupRegistration?.HasPending == true;
         internal int CupRegistrationUnread => cupRegistration?.UnreadCount ?? 0;
 
-        internal IEnumerable<LegacyOpeningCupRegistration.Option> MandatoryCupEntries(DateTime day)
+        internal IEnumerable<LegacyOpeningCupRegistration.Option> WorldCupRegistrationRows(DateTime day)
         {
             var ids = GameType == LegacyOpeningConfig.Game.FPS
                 ? new[] { LegacyOpeningWorldCup.FpsMidSeason, LegacyOpeningWorldCup.FpsGlobalFinals }
@@ -200,9 +201,16 @@ namespace ESportsClub.Club
             foreach (int id in ids)
             {
                 var definition = WorldCups.Definition(id, day.Year);
-                if (definition.QualificationDate == day.Date &&
-                    GetWorldCupStatus(id, day).Entry == WorldCupEntry.PlayerQualified)
-                    yield return new LegacyOpeningCupRegistration.Option(definition, CupNoticeDefinition(id).Icon);
+                if (definition.QualificationDate != day.Date)
+                    continue;
+                var status = GetWorldCupStatus(id, day);
+                bool qualified = status.Entry == WorldCupEntry.PlayerQualified;
+                // UIEmailContentCupSignUpItem locks a non-participant only when every first-stage group is full.
+                // Incomplete standings and pre-migration editions do not have a registration to acknowledge.
+                if (!qualified && (status.Entry != WorldCupEntry.AiOnly || status.Groups.Count != definition.PoolCount ||
+                    status.Groups.Where((group, index) => group.Count != definition.PoolSize(index)).Any()))
+                    continue;
+                yield return new LegacyOpeningCupRegistration.Option(definition, CupNoticeDefinition(id).Icon, qualified);
             }
         }
 

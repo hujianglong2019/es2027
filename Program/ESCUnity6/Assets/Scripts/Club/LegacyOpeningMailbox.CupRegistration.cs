@@ -134,12 +134,16 @@ namespace ESportsClub.Club
                 FormattableString.Invariant($"{mail.Day:yyyy年M月}杯赛报名");
             confirmRegistration.GetComponentInChildren<Text>(true).text = Localize("确认报名", "Register");
             bool automaticOnly = mail.Options.Count == 0;
+            bool didNotQualify = automaticOnly && mail.Invitations.All(option => option.DidNotQualify);
             skipRegistration.GetComponentInChildren<Text>(true).text = automaticOnly
                 ? Localize("知道了", "OK") : Localize("跳过此信", "Skip letter");
-            RegistrationText(registrationHeader, automaticOnly ? Localize("已获资格", "Qualified") :
+            RegistrationText(registrationHeader, didNotQualify ? Localize("未入围", "Not qualified") :
+                automaticOnly ? Localize("已获资格", "Qualified") :
                 Localize("可报名赛事", "Cup invitations"), 19, TextAnchor.MiddleLeft);
             int count = mail.Options.Count(item => mail.IsSelected(item.Id) && !item.Cup.Entered);
             registrationStatus.text = feedback.Length != 0 ? feedback :
+                didNotQualify ? Localize("本队未入围，参赛名额已满。点击赛事图标查看分组和赛程。",
+                    "Your team did not qualify. All places are filled. Open the event icon for groups and fixtures.") :
                 automaticOnly ? Localize("已获得参赛资格，已自动报名。点击赛事图标查看分组和赛程。",
                     "Qualified and entered automatically. Open the event icon for groups and fixtures.") :
                 mail.IsConfirmed ? Localize("报名信已处理，详情可查赛程。", "Letter processed. Open Details for fixtures.") :
@@ -159,7 +163,7 @@ namespace ESportsClub.Club
             autoRegistration.GetComponentInChildren<Text>(true).text = Localize("自动选择", "Auto select");
             clearRegistration.GetComponentInChildren<Text>(true).text = Localize("清空", "Clear");
             var options = mail.Invitations;
-            bool canSelect = options.Any(option => !mail.IsSelected(option.Id) &&
+            bool canSelect = mail.Options.Any(option => !mail.IsSelected(option.Id) &&
                 league.CupRegistration.BlockSelection(mail, option, currentDate).Length == 0);
             autoRegistration.interactable = !mail.IsConfirmed && canSelect;
             for (int i = 0; i < registrationItems.Count; i++)
@@ -265,8 +269,9 @@ namespace ESportsClub.Club
             toggle.onClick.AddListener(() => ToggleRegistration(id));
             bool selected = mail.IsSelected(id);
             string reason = !selected ? league.CupRegistration.BlockSelection(mail, option, currentDate) : "";
-            bool conflict = !selected && !option.Entered && !mail.IsConfirmed && reason.Length != 0;
-            string state = option.Entered ? Localize("已报名", "Registered") : mail.IsConfirmed ? Localize("未报名", "Not entered") :
+            bool conflict = option.World == null && !selected && !option.Entered && !mail.IsConfirmed && reason.Length != 0;
+            string state = option.DidNotQualify ? Localize("未获参赛资格", "Did not qualify") :
+                option.Entered ? Localize("已报名", "Registered") : mail.IsConfirmed ? Localize("未报名", "Not entered") :
                 selected ? Localize("已选择", "Selected") : conflict ? Localize("不可选", "Unavailable") : Localize("选择", "Select");
             string range = FormatShortDate(option.FirstDay) + "–" + FormatShortDate(option.LastDay);
             var time = row.GetComponentsInChildren<Text>(true).First(label => label.name == "Time");
@@ -278,18 +283,26 @@ namespace ESportsClub.Club
             RegistrationBox(toggle.transform, 96, 0, 283, 120);
             RegistrationBox(toggle.transform.Find("SelectBg"), 234, 33, 49, 87);
             RegistrationBox(time.transform, 7, 4, 232, 28);
-            RegistrationBox(name.transform, 103, 37, 220, 76);
+            RegistrationBox(name.transform, 103, 37, 220, option.DidNotQualify ? 48 : 76);
             name.transform.SetAsLastSibling();
-            RegistrationText(time, range + "   " + state, 19, TextAnchor.MiddleLeft);
+            RegistrationText(time, option.DidNotQualify ? range : range + "   " + state, 19, TextAnchor.MiddleLeft);
             RegistrationText(name, LegacyOpeningCupDefinition.DisplayName(option.Name), 22, TextAnchor.MiddleLeft);
             time.color = selected || option.Entered ? new Color32(108, 231, 183, 255) :
                 conflict ? new Color32(255, 183, 139, 255) : new Color32(192, 215, 234, 255);
             name.color = Color.white;
             var select = toggle.transform.Find("SelectBg/Select");
-            select.gameObject.SetActive(selected || option.Entered);
+            select.gameObject.SetActive(selected || option.Entered || option.DidNotQualify);
+            select.GetComponent<Image>().color = option.DidNotQualify ? new Color32(0, 0, 0, 77) : new Color32(89, 184, 183, 255);
             select.Find("Lock").gameObject.SetActive(option.World != null);
+            var noQualifier = select.Find("Lock/NoQualifier").GetComponent<Text>();
+            noQualifier.gameObject.SetActive(option.DidNotQualify);
+            if (option.DidNotQualify)
+            {
+                RegistrationBox(noQualifier.transform, -202, -5, 199, 24);
+                RegistrationText(noQualifier, state, 17, TextAnchor.MiddleLeft);
+            }
             toggle.transform.Find("SelectBg/No").gameObject.SetActive(conflict);
-            toggle.interactable = !mail.IsConfirmed && !option.Entered && !conflict;
+            toggle.interactable = option.World == null && !mail.IsConfirmed && !option.Entered && !conflict;
             details.transform.Find("Level").gameObject.SetActive(false);
             details.transform.Find("LevelIcon").gameObject.SetActive(false);
             RegistrationLogo(details.GetComponent<Image>(), icon);
@@ -305,7 +318,8 @@ namespace ESportsClub.Club
                 entry.callback.AddListener(data => action((PointerEventData)data));
                 trigger.triggers.Add(entry);
             }
-            string eligibility = option.World != null ? Localize("自动获得参赛资格", "Qualified automatically") :
+            string eligibility = option.DidNotQualify ? state :
+                option.World != null ? Localize("自动获得参赛资格", "Qualified automatically") :
                 toggle.interactable && !selected ? Localize("可报名", "Eligible") : state;
             Bind(EventTriggerType.PointerEnter, _ => ShowRegistrationPreview(pointer, option, eligibility));
             Bind(EventTriggerType.PointerExit, _ =>
