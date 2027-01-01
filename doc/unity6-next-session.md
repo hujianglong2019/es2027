@@ -1,5 +1,9 @@
 # ES2027 Unity 6 后续验收交接
 
+## 1 月 1 日　集中回归收尾
+
+[1 月 1 日 23:00 集中回归](unity6-jan01-regression.md)于 23:41 完成，13 套中 11 套首轮通过。Manager 修助攻名单事件比较、Cups 修日历入口后分别复跑通过。三个输入已留摘要。两项修正均已进入 23:28 阶段包。
+
 ## 1 月 1 日　23:28 包和后续三处交互
 
 [23:28 普通包](unity6-jan01-preview.md) `295f9398`。与同源码隔离测试包、[BP 待选对象](unity6-manager-draft-detail.md)使用相同冻结输入。后续 [餐馆选购](unity6-city-shops.md) `32edddfa`、[FPS 卸下装备](unity6-fps-shop.md) `bad18414`、[职员报价](unity6-staff-profiles.md) `c88028b1` 分别验过，未进该包。所有新测试按用户要求将音量调至最低，仅动隔离测试进程或独立测试配置。
