@@ -913,6 +913,45 @@ namespace ESportsClub.Club
                 yield break;
             }
 
+            IEnumerable InspectSeller(int teamId, bool reviewing)
+            {
+                var seller = league.DirectTransferSellers(day).Single(entry => entry.Team.Id == teamId);
+                var link = button("Open Transfer Seller");
+                var original = home.GetComponentsInChildren<Text>().Single(t => t.name == "Listed Name");
+                var sheet = link.GetComponentInParent<ScrollRect>();
+                float position = sheet.verticalNormalizedPosition;
+                require(link.GetComponent<Text>().text == seller.Team.Name, "Link the displayed seller's name.");
+                ScrollTo((RectTransform)link.transform);
+                yield return null;
+                ClickStandalone(link);
+                foreach (var step in Capture(reviewing ? "TermsSeller" : "Seller")) yield return step;
+                var page = home.GetComponentsInChildren<Transform>().Single(t => t.name == "Transfer Seller")
+                    .Find("Club Team Home/UITeam/Home");
+                require(!original.gameObject.activeInHierarchy && button("Accept Listed Transfer") == null &&
+                    page.Find("Profile/league/leagueIcon/name").GetComponent<Text>().text == seller.Division.LeagueDisplayName &&
+                    seller.Team.Members.Select((player, i) => button("Team Member " + i).transform.Find("person/nickname")
+                        .GetComponent<Text>().text == player.Draft.PlayerIdentity.Nickname).All(matches => matches),
+                    "The linked screen must show this season's actual seller and block the underlying contract.");
+                if (!reviewing)
+                {
+                    press("Team Member 0");
+                    foreach (var step in Capture("SellerMember")) yield return step;
+                    var player = seller.Team.Members[0];
+                    require(home.GetComponentsInChildren<Text>().Single(t => t.name == "Listed Name").text ==
+                        player.Draft.PlayerIdentity.Nickname && button("Review Rival Offer").IsInteractable() ==
+                        (market.FindOffer(teamId, player.Id, day) != null), "Respect the teammate's live transfer window.");
+                    press("Close Rival Member");
+                    yield return null;
+                }
+                press("Close Team Home");
+                yield return null;
+                require(button("Open Transfer Seller") == link && original.gameObject.activeInHierarchy &&
+                    (button("Accept Listed Transfer") != null) == reviewing && league.Balance == cash && league.CupPoints == points,
+                    "Return to the original player and quote without charging or changing the selection.");
+                sheet.verticalNormalizedPosition = position;
+                yield return null;
+            }
+
             IEnumerable EditMarketIdentity(bool free, string original, string rename, string stage = null)
             {
                 string action = stage == null && free ? "Edit Free Agent" : "Edit Market Player";
@@ -1166,6 +1205,12 @@ namespace ESportsClub.Club
                 press("All Transfer Players");
                 foreach (var step in Capture("Roster")) yield return step;
                 var rivals = league.DirectTransferSellers(day).SelectMany(t => t.Team.Members).ToArray();
+                var abroad = league.DirectTransferSellers(day).First(entry => entry.Division.Division != config.Division);
+                var field = league.GetTransferDivision(abroad.Division.LeagueId, day);
+                require(field.ForeignResults != null && field.Table.Rows.Any(row => row.TeamId == abroad.Team.Id) &&
+                    field.Teams.Single(team => team.Id == abroad.Team.Id).Members.Select(member => member.Id)
+                        .SequenceEqual(abroad.Team.Members.Select(member => member.Id)),
+                    "The seller lookup must use the current overseas registration even when bidding is closed.");
                 int total = rivals.Length + league.AllPlayerMembers.Count() + league.Recruitment.Market(day).Count;
                 require(rivals.Length > 1500 && rivals.Select(player => player.Id).Distinct().Count() == rivals.Length &&
                     home.GetComponentsInChildren<Text>().Single(t => t.name == "Listed Transfer Filter Result").text.Contains(total.ToString()) &&
@@ -1191,6 +1236,7 @@ namespace ESportsClub.Club
                     savedClosed.ContractMarket.IsFollowed(target.Id) && savedClosed.ContractMarket.FindOffer(target.TeamId, target.Id, day) == null &&
                     !button("Closed Transfer").IsInteractable() && button("Back To Listing") == null,
                     "An off-window identity edit must not create an offer or lose the favourite.");
+                foreach (var step in InspectSeller(target.TeamId, false)) yield return step;
                 press("Scout Listed Profile");
                 foreach (var step in Capture("Research")) yield return step;
                 press("Close Scout Search");
@@ -1732,6 +1778,7 @@ namespace ESportsClub.Club
                 savedMarket.ContractMarket.AllListings(day).Any(item => item.Player.Id == first.Id &&
                     item.Player.Draft.PlayerIdentity.Nickname == "Offer72"),
                 "Restore the unlisted player and portrait without losing the earlier listed player.");
+            foreach (var step in InspectSeller(editedOffer.Seller.Id, false)) yield return step;
             foreach (var step in InspectOverview("Listed", null)) yield return step;
             foreach (var step in InspectAbilities("Listed", null)) yield return step;
             press("Contract Profile Ability");
@@ -1755,6 +1802,7 @@ namespace ESportsClub.Club
             require(button("Accept Listed Transfer") != null && button("Close Listed Profile") != null &&
                 home.GetComponentsInChildren<Text>().Single(t => t.name == "Listed Name").text == name,
                 "The carried contract review must show the matching player beside it.");
+            foreach (var step in InspectSeller(editedOffer.Seller.Id, true)) yield return step;
             press("Cancel Transfer Review");
             yield return null;
             press("Close Contract Market");

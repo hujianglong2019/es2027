@@ -1176,6 +1176,40 @@ namespace ESportsClub.Club
         internal IEnumerable<LegacyOpeningConfig> TransferDivisions() =>
             AiRetirementLeagues().Select(entry => entry.Definition);
 
+        // A seller's original roster slot can be in another division after promotion.
+        // Read the registered field used by DirectTransferSellers, without simulating missing results.
+        internal sealed class TransferDivision
+        {
+            internal readonly LegacyOpeningConfig Definition;
+            internal readonly LeagueTeam[] Teams;
+            internal readonly LegacyOpeningStandings Table;
+            internal readonly IReadOnlyList<LegacyRegularSchedule.Fixture> Fixtures;
+            internal readonly IReadOnlyDictionary<int, LegacyOpeningAiMatchResult> ForeignResults;
+
+            internal TransferDivision(LegacyOpeningConfig definition, LeagueTeam[] teams, LegacyOpeningStandings table,
+                IReadOnlyList<LegacyRegularSchedule.Fixture> fixtures, IReadOnlyDictionary<int, LegacyOpeningAiMatchResult> results)
+            {
+                (Definition, Teams, Table, Fixtures, ForeignResults) = (definition, teams, table, fixtures, results);
+            }
+        }
+
+        internal TransferDivision GetTransferDivision(int leagueId, DateTime day)
+        {
+            var (division, world) = AiRetirementLeagues().FirstOrDefault(pair => pair.Definition.LeagueId == leagueId);
+            if (division == null)
+                return null;
+            var fixtures = GetAiRetirementFixtures(division, world, day);
+            if (fixtures.Count == 0)
+                return null;
+            var field = GetSignedClubIds(fixtures).Select(slot => ResolveAiRetirementClub(world, slot))
+                .Select(team => team.Id == PlayerTeam.Id ? PlayerTeam : GetAiRosterOn(team, day)).ToArray();
+            var results = world?.Results.Values.Where(result => result.Fixture.SeasonId == fixtures[0].SeasonId &&
+                result.Fixture.Date.Date <= day.Date).ToDictionary(result => result.Fixture.MatchId);
+            var standings = world == null ? CalculateStandings(fixtures, day.Date) :
+                WorldAiTable(fixtures, day.Date, field, results.Values);
+            return new TransferDivision(division, field, standings, fixtures, results);
+        }
+
         // Scouting stays open between windows. Resolve the same registered clubs as direct offers
         // without generating any quotes or loading unrelated markets.
         internal IEnumerable<LeagueTeam> RegisteredRivals(int leagueId, DateTime day)

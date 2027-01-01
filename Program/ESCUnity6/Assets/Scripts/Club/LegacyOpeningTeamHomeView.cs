@@ -30,6 +30,7 @@ namespace ESportsClub.Club
         private DateTime day;
         private RectTransform page;
         private LegacyOpeningStandings table;
+        private LegacyOpeningLeague.TransferDivision sellerDivision;
         private Team[] teams;
         private int index;
         private Team Club => teams[index];
@@ -59,6 +60,7 @@ namespace ESportsClub.Club
 
         internal void Show(LegacyOpeningLeague state, DateTime now, int selected)
         {
+            sellerDivision = null;
             league = state;
             day = now.Date;
             table = league.GetStandings(day);
@@ -69,6 +71,36 @@ namespace ESportsClub.Club
             index = Array.FindIndex(teams, item => item.Id == selected);
             if (index < 0)
                 index = Array.FindIndex(teams, item => item.Id == league.PlayerTeam.Id);
+            OpenPage();
+        }
+
+        internal bool ShowSeller(LegacyOpeningLeague state, DateTime now, int leagueId, int teamId)
+        {
+            var division = state.GetTransferDivision(leagueId, now);
+            if (division == null || teamId == state.PlayerTeam.Id)
+                return false;
+            int selected = Array.FindIndex(division.Teams, item => item.Id == teamId);
+            if (selected < 0)
+                return false;
+            league = state;
+            day = now.Date;
+            sellerDivision = division;
+            (teams, table, index) = (division.Teams, division.Table, selected);
+            OpenPage();
+            return true;
+        }
+
+        private (string Name, string Icon) DisplayLeague()
+        {
+            if (sellerDivision != null)
+                return (sellerDivision.Definition.LeagueDisplayName,
+                    LegacyOpeningConfig.SavedLeague(sellerDivision.Definition.LeagueId).Icon);
+            var division = league.LeagueOptions.FirstOrDefault(item => item.Id == league.GetEnrolledLeagueId(day));
+            return (division?.DisplayName, division?.Icon);
+        }
+
+        private void OpenPage()
+        {
             root.SetAsLastSibling();
             root.gameObject.SetActive(true);
             Canvas.ForceUpdateCanvases();
@@ -190,10 +222,17 @@ namespace ESportsClub.Club
             var profile = page.Find("Profile");
             var team = Club;
             Badge(profile.Find("clubicon"), team);
-            var previous = Wire(profile.Find("LastTeam"), "Previous Club Team", () => Select(index - 1));
-            var next = Wire(profile.Find("NextTeam"), "Next Club Team", () => Select(index + 1));
-            previous.interactable = index > 0;
-            next.interactable = index + 1 < teams.Length;
+            int Adjacent(int direction)
+            {
+                int target = index + direction;
+                if (sellerDivision != null && target >= 0 && target < teams.Length && teams[target].Id == league.PlayerTeam.Id)
+                    target += direction;
+                return target;
+            }
+            var previous = Wire(profile.Find("LastTeam"), "Previous Club Team", () => Select(Adjacent(-1)));
+            var next = Wire(profile.Find("NextTeam"), "Next Club Team", () => Select(Adjacent(1)));
+            previous.interactable = Adjacent(-1) >= 0;
+            next.interactable = Adjacent(1) < teams.Length;
             var country = team.Nation;
             Copy(profile, "Nation (1)").text = Localize("地区", "Region");
             LegacyRosterPortraits.ShowNationFlag(profile.Find("Nation (1)/flag").GetComponent<Image>(), country);
@@ -204,15 +243,15 @@ namespace ESportsClub.Club
             Copy(profile, "Followers").text = Localize("粉丝", "Fans");
             long fans = Own ? league.ClubFollowers(day) : team.Members.Sum(member => (long)league.Endorsements.Fans(member, day));
             Copy(profile, "Followers/Text").text = fans.ToString("N0", CultureInfo.InvariantCulture);
-            var division = league.LeagueOptions.FirstOrDefault(item => item.Id == league.GetEnrolledLeagueId(day));
+            var division = DisplayLeague();
             Copy(profile, "league").text = Localize("联赛", "League");
             var logo = profile.Find("league/leagueIcon");
             var image = logo.GetComponent<Image>();
-            image.sprite = leagueIcons.FirstOrDefault(sprite => sprite.name == division?.Icon);
+            image.sprite = leagueIcons.FirstOrDefault(sprite => sprite.name == division.Icon);
             image.enabled = image.sprite != null;
-            Copy(logo, "name").text = division?.DisplayName ?? "";
+            Copy(logo, "name").text = division.Name ?? "";
             Copy(profile, "editBtn/Text").text = Localize("编辑", "Edit");
-            Wire(profile.Find("editBtn"), "Edit Club Teams", EditTeams);
+            Wire(profile.Find("editBtn"), "Edit Club Teams", EditTeams).gameObject.SetActive(sellerDivision == null);
             ShowMembers();
             ShowCoaches();
             ShowMatches();
@@ -278,7 +317,7 @@ namespace ESportsClub.Club
             Rows("TeamMembers/Scroll View", players.Length, 76, (row, i) =>
             {
                 var member = players[i];
-                var draft = member.Draft;
+                var draft = sellerDivision == null ? member.Draft : league.ContractMarket.PlayerAfterAgingOn(member, day).Draft;
                 var person = draft.PlayerIdentity;
                 var card = row.Find("person");
                 LegacyOpeningTeamBuildingView.ShowPortrait(card.Find("HeadBg/Head"), member);
@@ -291,7 +330,8 @@ namespace ESportsClub.Club
                 var stars = card.Find("Overall/Overall");
                 stars.gameObject.SetActive(known);
                 if (known)
-                    LegacyOpeningScoutSearchView.Stars(stars, draft.GetOverallRating(league.RatingMagnification));
+                    LegacyOpeningScoutSearchView.Stars(stars, draft.GetOverallRating(
+                        sellerDivision?.Definition.Contracts.RatingMagnification ?? league.RatingMagnification));
                 for (int role = 0; role < 3; role++)
                 {
                     var tag = card.Find("Position/Position" + (role + 1));
@@ -397,11 +437,14 @@ namespace ESportsClub.Club
 
         private void ShowTable()
         {
+            bool partialResults = sellerDivision?.ForeignResults != null && table.SettledMatches < table.DueMatches;
             bool draws = table.Rows.Any(row => row.Draws > 0);
             string[] headings = English ? new[] { "Standings", "Team", "W", "L", "Pts", "Win %" } :
                 new[] { "联赛排名", "战队", "胜", "负", "积分", "胜率" };
             for (int i = 0; i < headings.Length; i++)
                 Copy(page, i == 0 ? "League/Title" : $"League/Title ({i})").text = headings[i];
+            if (partialResults)
+                Copy(page, "League/Title").text = Localize("已记录赛果", "Recorded games");
             // The original "no" cell has a zero-sized rect and no heading. Add the column only when used.
             var header = page.Find("League");
             var tieHeader = header.Find("Draws");
@@ -431,7 +474,7 @@ namespace ESportsClub.Club
                 var result = table.Rows[i];
                 var team = teams.First(item => item.Id == result.TeamId);
                 Badge(row.Find("clubicon"), team);
-                Copy(row, "Text").text = result.Rank.ToString();
+                Copy(row, "Text").text = partialResults ? "—" : result.Rank.ToString();
                 Copy(row, "w").text = result.Wins.ToString();
                 var tie = Copy(row, "no");
                 tie.gameObject.SetActive(draws);
@@ -460,7 +503,8 @@ namespace ESportsClub.Club
                 Copy(row, "rate").text = result.Played == 0 ? "—" : $"{100 * result.Wins / result.Played}%";
                 if (team.Id == Club.Id)
                     row.GetComponent<Image>().color = new Color32(57, 97, 135, 255);
-                Wire(row, "Team Standing " + team.Id, () => Select(Array.IndexOf(teams, team)));
+                Wire(row, "Team Standing " + team.Id, () => Select(Array.IndexOf(teams, team))).interactable =
+                    sellerDivision == null || team.Id != league.PlayerTeam.Id;
             });
             var list = page.Find("League/Scroll View").GetComponent<ScrollRect>();
             if (list != null && table.Rows.Count > 3)
@@ -480,8 +524,8 @@ namespace ESportsClub.Club
             schedule.GetComponentInChildren<Text>(true).text = Localize("赛程", "Schedule");
             schedule.gameObject.SetActive(Own);
             var record = new List<(DateTime Date, Team First, Team Second, string Score, string Name, string Stage)>();
-            var division = league.LeagueOptions.FirstOrDefault(item => item.Id == league.GetEnrolledLeagueId(day));
-            string title = division?.DisplayName ?? Localize("联赛", "League");
+            var division = DisplayLeague();
+            string title = division.Name ?? Localize("联赛", "League");
             if (Own)
             {
                 foreach (var match in league.GetMatchArchive(day).Select(game => game.Match).Distinct())
@@ -511,17 +555,28 @@ namespace ESportsClub.Club
             }
             else
             {
-                foreach (var fixture in league.GetActiveRegularFixtures(day).OrderBy(item => item.Date))
+                var fixtures = sellerDivision?.Fixtures ?? league.GetActiveRegularFixtures(day);
+                var foreign = sellerDivision?.ForeignResults;
+                var clubs = foreign == null ? null : teams.ToDictionary(team => team.OriginalSlotClubId);
+                foreach (var fixture in fixtures.OrderBy(item => item.Date))
                 {
                     var sides = fixture.GetClubModeSides(league.PlayerTeam.OriginalSlotClubId);
-                    var left = league.ResolveFixtureClub(sides.Club1Id);
-                    var right = league.ResolveFixtureClub(sides.Club2Id);
+                    var left = clubs == null ? league.ResolveFixtureClub(sides.Club1Id) : clubs[fixture.ScheduledClub1Id];
+                    var right = clubs == null ? league.ResolveFixtureClub(sides.Club2Id) : clubs[fixture.ScheduledClub2Id];
                     if (left.Id != Club.Id && right.Id != Club.Id)
                         continue;
                     string score = null;
                     if (fixture.Date.Date <= day)
                     {
-                        if (left.Id == league.PlayerTeam.Id)
+                        if (foreign != null)
+                        {
+                            if (foreign.TryGetValue(fixture.MatchId, out var result))
+                            {
+                                int wins = fixture.MatchType / 2 + 1;
+                                score = result.WinnerSide == 0 ? $"{wins}-{result.LosingWins}" : $"{result.LosingWins}-{wins}";
+                            }
+                        }
+                        else if (left.Id == league.PlayerTeam.Id)
                         {
                             var match = league.FindScheduledPlayerFixture(fixture.Date, fixture.SeasonId, fixture.MatchId);
                             if (match != null && (league.GetMobaResult(match) != null || league.GetFpsMatchResult(match) != null))
@@ -561,7 +616,7 @@ namespace ESportsClub.Club
                 row.Find("leagueIcon").GetComponent<Image>().enabled = result.Name == title;
                 if (result.Name == title)
                     row.Find("leagueIcon").GetComponent<Image>().sprite =
-                        leagueIcons.FirstOrDefault(sprite => sprite.name == division?.Icon);
+                        leagueIcons.FirstOrDefault(sprite => sprite.name == division.Icon);
             });
         }
     }

@@ -14,9 +14,11 @@ namespace ESportsClub.Club
         private Transform playerSide;
         private Image selectedResult;
         private Color previousColor;
+        private System.Action<bool> closeSeller;
 
         private void CloseMarketSide()
         {
+            closeSeller?.Invoke(false);
             if (selectedResult != null)
                 selectedResult.color = previousColor;
             selectedResult = null;
@@ -98,20 +100,23 @@ namespace ESportsClub.Club
                 // Editing a teammate can replace multiple member objects. Preserve the list's offset
                 // and resolve the selected row again by ID, even when nicknames are identical.
                 DrawMarket(SortedRows().ToArray());
-                int index = System.Array.FindIndex(marketRows, item => item.Id == entry.Id);
-                if (visibleRows.TryGetValue(index, out var row))
-                {
-                    var current = marketRows[index];
-                    var image = row.GetComponent<Image>();
-                    if (current.Listing != null)
-                        InspectMarketPlayer(current.Listing, image);
-                    else if (current.Rival != null)
-                        InspectRival(current, image);
-                    else
-                        InspectOtherPlayer(current, image);
-                }
+                ReopenMarketRow(entry.Id);
                 changed();
             }, edit);
+        }
+
+        private void ReopenMarketRow(int id)
+        {
+            int index = System.Array.FindIndex(marketRows, item => item.Id == id);
+            if (!visibleRows.TryGetValue(index, out var row)) return;
+            var current = marketRows[index];
+            var image = row.GetComponent<Image>();
+            if (current.Listing != null)
+                InspectMarketPlayer(current.Listing, image);
+            else if (current.Rival != null)
+                InspectRival(current, image);
+            else
+                InspectOtherPlayer(current, image);
         }
 
         private void ScoutMarketPlayer(MarketRow entry, Button dispatch = null)
@@ -149,6 +154,7 @@ namespace ESportsClub.Club
             playerSide = RivalProfile(panel, font, league, date, entry.Rival, entry.Player,
                 MarketKnowledge(entry), null, entry.Division.LeagueDisplayName, false,
                 () => ScoutMarketPlayer(entry), out var contract);
+            BindSeller(contract, entry, false);
             contract.Find("btnNegotiateTransfer").gameObject.SetActive(false);
             BindMarketEditor(playerSide, entry);
             LegacyOpeningCareerMenu.Bind(playerSide, "Btn_Close", "Close Listed Profile", CloseMarketSide);
@@ -167,6 +173,64 @@ namespace ESportsClub.Club
             previousColor = row.color;
             row.color = ListingRowColor(0, true);
             ShowMarketSide(quote, panel, false);
+        }
+
+        // UITeamMemberItemContract links the club name to UITeam while keeping the inspected offer underneath.
+        private void BindSeller(Transform contract, MarketRow entry, bool reviewing)
+        {
+            var origin = playerSide;
+            var label = contract.Find("clubicon/Name").GetComponent<Text>();
+            label.raycastTarget = true;
+            label.color = new Color32(110, 235, 255, 255);
+            SizeText(label);
+            Connect(label.transform, "Open Transfer Seller", () =>
+            {
+                if (closeSeller != null || origin == null || playerSide != origin || !origin.gameObject.activeInHierarchy)
+                    return;
+                var source = reviewing ? transferReview : panel;
+                var layer = Rect("Transfer Seller", root, 0, 0, 1, 1);
+                LegacyOpeningTeamHomeView seller = null;
+                bool dirty = false;
+                bool Active() => layer != null && layer.gameObject.activeInHierarchy && origin == playerSide;
+                void Return(bool resume)
+                {
+                    if (layer == null || !layer.gameObject.activeSelf) return;
+                    closeSeller = null;
+                    seller.Close();
+                    layer.gameObject.SetActive(false);
+                    Object.Destroy(layer.gameObject);
+                    if (source == null) return;
+                    source.gameObject.SetActive(true);
+                    if (!resume || !dirty || !InMarketList) return;
+                    // A follow change can reorder the list or remove the row from Favourites.
+                    CloseMarketSide();
+                    Refresh();
+                    ReopenMarketRow(entry.Id);
+                }
+                void Review(Listing quote)
+                {
+                    if (!Active() || !league.ContractMarket.CurrentOffer(quote, date)) return;
+                    Return(false);
+                    if (reviewing && quote == listing) return;
+                    if (reviewing) CloseTransferReview();
+                    else CloseMarketSide();
+                    Select(quote.Player, quote);
+                }
+                seller = new LegacyOpeningTeamHomeView(layer, font, member =>
+                {
+                    if (Active())
+                        seller.ShowRival(member, HasMarketList ? Review : null, () => { dirty = true; changed(); });
+                }, null, null, null, () => Return(true), null);
+                if (!seller.ShowSeller(league, date, entry.Division.LeagueId, entry.Rival.Id))
+                {
+                    layer.gameObject.SetActive(false);
+                    Object.Destroy(layer.gameObject);
+                    return;
+                }
+                closeSeller = Return;
+                marketScroll?.StopMovement();
+                source.gameObject.SetActive(false);
+            });
         }
 
         internal static Transform RivalProfile(RectTransform parent, Font font, LegacyOpeningLeague league,
@@ -227,6 +291,7 @@ namespace ESportsClub.Club
                     else if (CurrentSide())
                         ScoutMarketPlayer(new MarketRow(player, quote));
                 }, out var contract);
+            BindSeller(contract, new MarketRow(player, quote), reviewing);
             bool CurrentSide() => side != null && side == playerSide && side.gameObject.activeInHierarchy;
             bool Choose()
             {

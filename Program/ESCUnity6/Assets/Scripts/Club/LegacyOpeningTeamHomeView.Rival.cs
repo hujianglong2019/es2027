@@ -116,7 +116,7 @@ namespace ESportsClub.Club
             if (slot < 0) return;
             CloseMemberSide();
             var team = Club;
-            var division = league.LeagueOptions.First(item => item.Id == league.GetEnrolledLeagueId(day));
+            var division = DisplayLeague();
             var report = league.Scouting.GetSpectatorReport(member.Id, day);
             var market = league.ContractMarket;
             var quote = market.FindOffer(team.Id, member.Id, day);
@@ -138,20 +138,23 @@ namespace ESportsClub.Club
             }
 
             var side = (RectTransform)LegacyOpeningContractMarketView.RivalProfile(overlay, font, league,
-                day, team, member, report, quote, division.DisplayName, false, Investigate, out var contract);
+                day, team, member, report, quote, division.Name, false, Investigate, out var contract);
             side.name = "Rival Team Member";
             LegacyOpeningCareerMenu.Bind(side, "Btn_Close", "Close Rival Member", CloseMemberSide);
             FitMemberSide(side);
             HighlightMember(slot);
 
-            BindMemberEditor(side, overlay, member, "Edit Rival Member", id =>
+            if (sellerDivision == null)
             {
-                if (!Active()) return;
-                changed();
-                RefreshAfterProfile();
-                var current = Club.Members.FirstOrDefault(candidate => candidate.Id == id);
-                if (current != null) ShowRival(current, review, changed);
-            });
+                BindMemberEditor(side, overlay, member, "Edit Rival Member", id =>
+                {
+                    if (!Active()) return;
+                    changed();
+                    RefreshAfterProfile();
+                    var current = Club.Members.FirstOrDefault(candidate => candidate.Id == id);
+                    if (current != null) ShowRival(current, review, changed);
+                });
+            }
 
             var followNode = (RectTransform)contract.Find("btnNegotiateContract");
             followNode.gameObject.SetActive(true);
@@ -165,7 +168,8 @@ namespace ESportsClub.Club
             });
             LegacyOpeningHomeView.StyleMarketFollow(follow, market.IsFollowed(member.Id));
             var offer = contract.Find("btnNegotiateTransfer");
-            offer.gameObject.SetActive(true);
+            offer.gameObject.SetActive(review != null);
+            if (review == null) return;
             var view = Wire(offer, "Review Rival Offer", () =>
             {
                 if (!Active() || quote == null || !market.CurrentOffer(quote, day)) return;
