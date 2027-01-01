@@ -87,6 +87,26 @@ namespace ESportsClub.Club
                 require(title.text == original, "Restore shop instructions on pointer exit.");
             }
             foreach (var step in Page("Loadout")) yield return step;
+            var weapon = panel.Find("Player/Player1/Other/Secondary/Weapon");
+            var ordersBefore = draft.Orders.ToArray();
+            int purchase = draft.AssignedGun(0, 1);
+            DragEquipment(weapon, panel.Find("BtnReset"));
+            require(draft.Orders.SequenceEqual(ordersBefore), "Dropping above the cards must not remove the pistol.");
+            var footer = panel.Find("BtnConfirm");
+            var drop = DraftPointerAt(footer);
+            require(!RectTransformUtility.RectangleContainsScreenPoint((RectTransform)panel.Find("Weapons"),
+                drop.position, drop.enterEventCamera), "Exercise the lower drop zone outside the inventory.");
+            DragEquipment(weapon, footer);
+            foreach (var step in Page("FooterDrop")) yield return step;
+            require(!accepted && draft.AssignedGun(0, 1) < 0 && draft.Orders[purchase].to == -1 &&
+                draft.UnassignedSpend == 300 && Balances(500, 100, 800, 800, 800) &&
+                panel.Find("Review orders/Text").GetComponent<Text>().text.Contains("$300"),
+                "Dropping on the footer must unassign the P250 without confirming or refunding it.");
+            DragEquipment(panel.Find($"Weapons/Scroll View/Viewport/Content/Inventory P250 {purchase}"),
+                panel.Find("Player/Player1"));
+            yield return null;
+            require(draft.Orders.SequenceEqual(ordersBefore) && draft.UnassignedSpend == 0 &&
+                Balances(500, 100, 800, 800, 800), "Return the same pistol to its owner without a second charge.");
             foreach (var step in CheckNames(panel, "FullName")) yield return step;
             Click(panel, "Swap guns");
             foreach (var step in Page("Partners")) yield return step;
@@ -557,9 +577,42 @@ namespace ESportsClub.Club
                 Panel().Find($"Player/Player{recipient}"));
             string Cash(int player) => Panel().Find($"Player/Player{player}/money/money").GetComponent<Text>().text;
 
+            IEnumerable OpenSnipers()
+            {
+                Plan("BuyTendency_Setting/Custom");
+                yield return null;
+                Press("Switcher/BtnStore");
+                yield return null;
+                Press("Store/Group/Toggle");
+                yield return null;
+            }
+            Transform Awp() => Panel().Find("Store/Scroll View/Viewport/Content/Store AWP");
             Tactics(true);
             yield return null;
-            Plan("BuyTendency_Setting/Custom");
+            foreach (var step in OpenSnipers()) yield return step;
+            var price = Awp().Find("Text").GetComponent<Text>();
+            var originalPrice = price.color;
+            DragEquipment(Awp(), Panel().Find("Player/Player2"));
+            float deadline = Time.realtimeSinceStartup + 1f;
+            while (price.color.g > originalPrice.g * .6f && Time.realtimeSinceStartup < deadline)
+                yield return null;
+            string warning = Panel().Find("Text").GetComponent<Text>().text;
+            bool transferred = Panel().Find("TempItem").gameObject.activeSelf;
+            Color flashed = price.color;
+            foreach (var step in capture("PriceWarning")) yield return step;
+            require(price.text == "$4750" && flashed.r > originalPrice.r && flashed.g <= originalPrice.g * .6f &&
+                Cash(1) == "$800" && Cash(2) == "$800" && !transferred && warning.Contains("$3950"),
+                $"Rejected AWP drag: {price.text} {originalPrice} -> {flashed}, " +
+                $"balances {Cash(1)} / {Cash(2)}, drag active {transferred}, notice '{warning}'.");
+            yield return new WaitForSecondsRealtime(.55f);
+            require(price.color == originalPrice, "Restore the unaffordable price after the half-second pulse.");
+            DragEquipment(Awp(), Panel().Find("Player/Player2"));
+            Press("Back to tactics");
+            yield return null;
+            foreach (var step in OpenSnipers()) yield return step;
+            require(price == null && Awp().Find("Text").GetComponent<Text>().color == originalPrice &&
+                Cash(1) == "$800" && Cash(2) == "$800", "Reopening the store must not replay an earlier price warning.");
+            Press("Switcher/BtnWeapon");
             yield return null;
             Press("Player/Player5");
             Press("Weapons/Toggles/ToggleItem");

@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using ESportsClub.Simulation;
@@ -1606,7 +1607,7 @@ namespace ESportsClub.Club
                     ? LegacyOpeningFpsRoundTacticsView.RowNormal : Unaffordable;
                 price.text = equipped ? Localize("已穿戴", "Equipped") : $"${cost}";
                 price.color = equipped ? new Color32(145, 199, 107, 255) :
-                    balance >= cost ? new Color32(253, 206, 57, 255) : new Color32(233, 102, 103, 255);
+                    balance >= cost ? new Color32(253, 206, 57, 255) : ShortPrice;
                 BindItem(row, item.id, slot => draft.TryBuy(item.id, buyer, slot), ItemSource.Store);
             }
         }
@@ -1681,6 +1682,34 @@ namespace ESportsClub.Club
         private static readonly Color EmptySlot = new(0, 0, 0, .349f);
         private static readonly Color Equipped = new(1, 1, 1, .349f);
         private static readonly Color Unaffordable = new(.788f, .18f, .137f, .302f);
+        private static readonly Color32 ShortPrice = new(233, 102, 103, 255);
+
+        // CSUIWeaponStoreItem._redTween uses a half-second 0 -> 1 -> 0 colour curve.
+        // Run on the price itself so closing the shop or changing buyer stops it with the row.
+        private static IEnumerator FlashShortfall(Text price)
+        {
+            double start = Time.unscaledTimeAsDouble;
+            bool reachedPeak = false;
+            while (true)
+            {
+                float elapsed = (float)(Time.unscaledTimeAsDouble - start);
+                // A slow frame can cross the entire peak. Keep it visible for at least one frame.
+                if (!reachedPeak && elapsed >= .25f)
+                {
+                    price.color = Color.red;
+                    reachedPeak = true;
+                }
+                else if (elapsed >= .5f)
+                    break;
+                else
+                {
+                    float pulse = 1f - Mathf.Abs(elapsed * 4f - 1f);
+                    price.color = Color.Lerp(ShortPrice, Color.red, Mathf.SmoothStep(0f, 1f, pulse));
+                }
+                yield return null;
+            }
+            price.color = ShortPrice;
+        }
 
         private static Vector2 IconSize(LegacyFpsEquipmentItem item) =>
             new(item.Slot == 0 ? 246 : item.Slot == 1 ? 61 : 33, 46);
@@ -1859,18 +1888,23 @@ namespace ESportsClub.Club
                 entry.callback.AddListener(data => handle((PointerEventData)data));
                 trigger.triggers.Add(entry);
             }
-            // CSUIBuyWeapon.EndDrag uses the original UI camera's world Y. In an overlay
-            // canvas use the visible list, never screen Y = 0 (the desktop edge).
             int? Destination(PointerEventData pointer)
             {
                 for (int slot = 0; slot < players.Length; slot++)
                     if (RectTransformUtility.RectangleContainsScreenPoint(players[slot], pointer.position, pointer.pressEventCamera))
                         return slot;
-                if (origin == ItemSource.Equipment && RectTransformUtility.RectangleContainsScreenPoint(
-                    (RectTransform)(storeOpen ? store : inventory), pointer.position, pointer.pressEventCamera))
+                if (origin != ItemSource.Equipment)
+                    return null;
+                var camera = pointer.pressEventCamera;
+                if (RectTransformUtility.RectangleContainsScreenPoint(
+                    (RectTransform)(storeOpen ? store : inventory), pointer.position, camera))
                     return -1;
-                return null;
+                // CSUIBuyWeapon.EndDrag unassigned equipped gear below world Y = 0.
+                // The original orthographic UI cameras centre that plane on their viewport.
+                var viewport = camera != null ? camera.pixelRect : new Rect(0, 0, Screen.width, Screen.height);
+                return viewport.Contains(pointer.position) && pointer.position.y <= viewport.center.y ? -1 : null;
             }
+            Coroutine priceWarning = null;
             string previousTitle = null;
             // EventTrigger consumes wheel events before they reach the parent ScrollRect.
             if (origin != ItemSource.Equipment)
@@ -1911,7 +1945,7 @@ namespace ESportsClub.Club
                         : Localize($"目标 · {names[slot]}", $"Target · {names[slot]}");
                 else
                     title.text = origin == ItemSource.Equipment
-                        ? Localize("拖给队友，或拖到下方列表移回库存", "Drag to a teammate or to the list below to unassign")
+                        ? Localize("拖给队友，或拖到屏幕下半部移回库存", "Drag to a teammate or drop in the lower half to unassign")
                         : previousTitle;
             }
             void Apply(int target)
@@ -1942,6 +1976,10 @@ namespace ESportsClub.Club
                 pointer.eligibleForClick = false;
                 if (Shortfall() > 0)
                 {
+                    var price = source.Find("Text").GetComponent<Text>();
+                    if (priceWarning != null)
+                        price.StopCoroutine(priceWarning);
+                    priceWarning = price.StartCoroutine(FlashShortfall(price));
                     title.text = Localize($"付款人还差 ${Shortfall()}", $"Buyer is ${Shortfall()} short");
                     title.text += item.IsArmor
                         ? Localize(" · 点击护甲查看哪笔订单可换人付", " · Click armor to check other orders")
