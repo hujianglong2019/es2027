@@ -1,5 +1,11 @@
 # ES2027 Unity 6 后续验收交接
 
+## 1 月 2 日　签约、撤退和 Windows 退出
+
+优先用 [04:37 普通版](unity6-jan02-preview.md)。旧 04:27 虽通过独立的 37 段检查，但普通程序本机 D3D12 关窗异常。新包改用 D3D11，默认参数关窗重启已复测。回归脚本去掉强制接口，查实际后端、退出码和会话音量。
+
+[UI139](unity6-transfer-screens.md)、[手动撤退](unity6-moba-series.md)、[晚间预约训练赛](unity6-career-schedule.md)、L239–240 已归档。接续 m25 续约换人、挂牌签前预选的卡片和实屏。另查 FPS 回看较早回合。音量 0，听感和最终标签仍未签。
+
 ## 1 月 2 日　首发、球探和 BP 返回
 
 新增 [UI138 签约换人](unity6-transfer-screens.md)、[球探目标](unity6-scout-desk.md)、[交换英雄](unity6-career-swap.md)和 L237、238。三组共 29 段 Win64，1,875 次指针、936 图，进程音量 0。较早编辑器输入 `4c7d365caa959fac` 的 ListedTransferFilters 两项目均通过人员报到、挂牌、阵容和考察、跨级、自由和计划签约、宣传、空缺及续约。[两项校验](unity6-market-filters-ledger-02.sha256)相对 Builds/Session-20261226。

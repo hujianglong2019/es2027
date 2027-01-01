@@ -1,5 +1,15 @@
 # 1 月 2 日 Win64 阶段试玩
 
+## 04:37 版
+
+[普通程序](../Program/ESCUnity6/Builds/Preview-20270102-0437/Win64/ESportsClub.exe) · [ZIP](../Program/ESCUnity6/Builds/Preview-20270102-0437/ESportsClub-Preview-20270102-0437-Win64.zip) · [106 项桌面校验](unity6-jan02-desktop-0437.sha256) · [启动及退出复测](unity6-standalone-validation.md)
+
+以 `5ed7d81b` 构建，输入 `12830b7cfb3e51d9` 共 4,559 项。ZIP 153,009,198 字节，SHA-256 `840e1e81fcaff00555d2015b226228fd34a44046269670a4695614f050b361c2`。全新解压 150 项与程序目录逐文件一致。含签约位置和报价菜单、球探目标、BP 点空白取消、战棋全吸收、MOBA 撤退概率和约训练赛选对手。未包含另线俱乐部美术。
+
+- 04:27 版曾在本机 D3D12 关窗异常。请用 04:37 或更新版。程序默认 D3D11，未加图形参数。两次启动均正常关窗。两包同阶段三份 JSON 分别逐字节一致，手动档未改。校验相对 `Builds/Session-20261226`，含旧包 50 张和新包 47 张窗口实屏。主音量、音乐、音效和进程音量均为 0，不作听感签收。
+- 新版 `Desktop-02-0437/screens` 中 m04–08 按用户提供的签约路径，从 300,000 增至 350,000。[湖秀科技原版财务页签、合同卡与入账](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0437/screens/m08.jpg)。m14–24 选择 NiKo，月薪从 260 改到 778，[预选打野](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0437/screens/m19.jpg)，签约后 ZEDKO 转替补。r05–07 重开确认首发和 30/06/2017 到期，r15 仍只有一笔 50,000。
+- m25 的「合同续约 → 调整当前阵容」仍是旧文字行。m32 从替补指定位置进去显示原版选手卡，两条入口要分开验。
+
 ## 03:31 版
 
 [普通程序](../Program/ESCUnity6/Builds/Preview-20270102-0331/Win64/ESportsClub.exe) · [完整 ZIP](../Program/ESCUnity6/Builds/Preview-20270102-0331/ESportsClub-Preview-20270102-0331-Win64.zip) · [597 项构建和同源回归校验](unity6-jan02-preview-0331.sha256) · [31 项桌面校验](unity6-jan02-desktop-0331.sha256) · [245 项同类账页校验](unity6-jan02-related-finance-0331.sha256)

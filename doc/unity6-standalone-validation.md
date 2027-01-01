@@ -1,5 +1,13 @@
 # Win64 三模式跨进程存读档核验
 
+## 1 月 2 日　Windows 默认图形接口与退出
+
+普通程序 04:27 默认 D3D12。签约、看阵容并回主场后关窗，Unity 日志已显示输入系统关闭，退出码却是 3221225477。Windows 事件 1000 记录了该实例的 D3D12Core.dll、c0000005。只看游戏日志或添加 `-force-d3d11` 会漏掉这个结果。同一包指定 D3D11 读回副本并查合同，退出码 0。这里只说明本机复现和规避，不能断定驱动根因。
+
+`46698d15` 仅将 WindowsStandaloneSupport 默认接口设为 Direct3D 11，沿用一直执行的 QA 后端。`98ae89c8` 去掉脚本中的强制参数，检查日志所示接口和退出码。用普通程序复跑时也不要加 `-force-d3d11`。04:37 版默认运行后签约、关窗、重开均返回 0。[桌面复核](unity6-jan02-preview.md)含首次异常和成功复测，避免用后一次覆盖前一次。
+
+[14 项校验](unity6-win64-graphics-defaults.sha256)相对 `Builds/Session-20261226`。Review-02-0445 的全新隔离包用 Invoke-StandaloneChecks.ps1 跨进程存读 MOBA、FPS、Story，含 Train V3。6 次均使用程序默认 D3D11，逐次读回测试音量 0。
+
 ## 1 月 1 日　静音执行
 
 `d1819cba`。Invoke-Unity6Checks.ps1 加 `-noaudio`。Invoke-StandaloneChecks.ps1 校验独立 Win64-Test 产品标识后，随每次启动轮询 Windows Core Audio。只将本次子进程独占的播放会话音量设为 0 并读回，运行中继续检查设备切换。不动系统总音量、其他进程及普通玩家配置。没有单独的音频会话时输出未验证警告，不将其记作已静音。音量从发现会话起生效，未做听感验收。
