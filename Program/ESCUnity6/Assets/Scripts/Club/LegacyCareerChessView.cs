@@ -303,13 +303,15 @@ namespace ESportsClub.Club
             targetHint = Label("Player Career Chess Target Hint", turnBadge, font, "", 21,
                 lastAction.rectTransform.anchorMin, lastAction.rectTransform.anchorMax);
             targetHint.color = new Color32(255, 225, 123, 255);
-            rotateView = LoadCommand("change_view", "Player Career Chess Rotate", font, () => AdjustView(-90f, 0, null));
+            rotateView = LoadCommand("change_view", "Player Career Chess Rotate", font, () => SelectView(fullBoard: false));
             Place(rotateView.transform, .029f, .887f, .077f, .927f);
             Place(rotateView.transform.Find("icon"), .32f, .19f, .68f, .81f);
             rotateView.transform.Find("Text").gameObject.SetActive(false);
-            BindHint(rotateView, () => ShowActionHint(cameraHint.text, Localize("转动 90°", "Rotate 90°")));
+            BindHint(rotateView, () => ShowActionHint(cameraHint.text + Localize(
+                "\n点击切换四个固定视角，重置滚轮缩放。", "\nClick to cycle four preset views and reset manual zoom."),
+                Localize("转动 90°", "Rotate 90°")));
             resetView = AddButton("Player Career Chess Reset View", root, font, "",
-                new Vector2(.83f, .824f), new Vector2(.931f, .875f), ResetView);
+                new Vector2(.83f, .824f), new Vector2(.931f, .875f), () => SelectView(fullBoard: true));
             cameraHint = PanelText("Player Career Chess Camera Hint",
                 new Vector2(.83f, .697f), new Vector2(.975f, .755f));
             cameraHint.resizeTextMinSize = 10;
@@ -792,11 +794,14 @@ namespace ESportsClub.Club
             InspectAt(pointer);
         }
 
-        private void ResetView()
+        private void SelectView(bool fullBoard)
         {
-            if (roster.Open || board.IsComplete)
+            if (!CanReadPointer || roster.Open || board.IsComplete)
                 return;
-            stage.ResetView();
+            if (fullBoard)
+                stage.ResetView();
+            else
+                stage.ChangeView();
             RefreshProjection(null);
         }
 

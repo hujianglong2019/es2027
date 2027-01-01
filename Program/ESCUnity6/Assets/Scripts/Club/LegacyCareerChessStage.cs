@@ -95,7 +95,8 @@ namespace ESportsClub.Club
         // CameraControl looks from (9.5, 10, 0) and rotates another -45 degrees about the board.
         private const float DefaultYaw = -135f, NearDistance = 15f, FarDistance = 20f;
         private static readonly float DefaultPitch = Mathf.Atan2(10f, 9.5f) * Mathf.Rad2Deg;
-        private bool frameAction;
+        private bool frameAction, manualZoom;
+        private int viewIndex;
         private readonly List<Vector3> visiblePoints = new List<Vector3>();
         private float yaw, distance, overviewDistance;
         private Vector3 center, focus;
@@ -450,10 +451,23 @@ namespace ESportsClub.Club
 
         internal void ResetView()
         {
-            frameAction = false;
+            frameAction = manualZoom = false;
+            viewIndex = 0;
             visiblePoints.Clear();
             yaw = DefaultYaw;
             distance = overviewDistance;
+            PositionCamera();
+        }
+
+        internal void ChangeView()
+        {
+            // EMMobaWarChessCameraControl.ChangeView cycles authored bearings independently
+            // of mouse orbit. Its (9.5, 10, 0) offset clamps to the 15-unit near limit.
+            viewIndex = (viewIndex + 1) % 4;
+            yaw = DefaultYaw - 90f * viewIndex;
+            // Keep the full-board and auto-fit modes until the player uses the wheel.
+            if (manualZoom)
+                distance = NearDistance;
             PositionCamera();
         }
 
@@ -462,6 +476,7 @@ namespace ESportsClub.Club
             yaw = (yaw + degrees) % 360f;
             if (scroll != 0)
             {
+                manualZoom = true;
                 if (frameAction)
                 {
                     distance = Mathf.Lerp(NearDistance, overviewDistance, .4f);

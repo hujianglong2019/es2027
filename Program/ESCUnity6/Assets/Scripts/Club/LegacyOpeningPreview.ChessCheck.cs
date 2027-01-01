@@ -328,6 +328,18 @@ namespace ESportsClub.Club
                 return input;
             }
             Transform Tip(int index) => GameObject.Find("Career Chess Health " + index).transform.Find("Tip");
+            IEnumerable WaitForTargetAnimation()
+            {
+                // TargetArrows and TargetTip both tween for 0.1 s in the driver's Update.
+                // Work after a screenshot can advance real time before the next Update.
+                // Count the same frame deltas, with the same 0.15 s budget for both cues.
+                float elapsed = 0;
+                while (elapsed < .15f)
+                {
+                    yield return null;
+                    elapsed += Time.unscaledDeltaTime;
+                }
+            }
             void RequireTip(int index, bool againstEnemy)
             {
                 Canvas.ForceUpdateCanvases();
@@ -436,10 +448,27 @@ namespace ESportsClub.Club
             CheckHealthSpacing();
             foreach (var item in WaitForScreen(snapshot("ChessOverview"))) yield return item;
             var beforeTurn = view.CellViewport(inspectedRival.Location);
+            var cameraPose = GameObject.Find("Original Career Chess Camera").transform;
+            var startingAngle = cameraPose.rotation;
+            var orbit = CommandPointer(field.gameObject);
+            orbit.button = PointerEventData.InputButton.Right;
+            orbit.delta = Vector2.right * (Screen.width / 12f);
             for (int step = 1; step <= 4; step++)
             {
+                if (step == 2)
+                {
+                    var beforeDrag = cameraPose.rotation;
+                    orbit.eligibleForClick = true;
+                    field.OnBeginDrag(orbit);
+                    field.OnDrag(orbit);
+                    field.OnEndDrag(orbit);
+                    require(!orbit.eligibleForClick && Mathf.Abs(Quaternion.Angle(beforeDrag, cameraPose.rotation) - 30) < .1f,
+                        "A right drag must orbit freely between the first and second preset views.");
+                }
                 press("Player Career Chess Rotate");
                 yield return null;
+                require(Quaternion.Angle(cameraPose.rotation, Quaternion.AngleAxis(-90 * step, Vector3.up) * startingAngle) < .1f,
+                    "Change View must return to the next fixed bearing after a free drag.");
                 CheckChessLandscape(require);
                 CheckHealthSpacing();
                 if (step == 1)
@@ -447,7 +476,25 @@ namespace ESportsClub.Club
                 float delta = Vector2.Distance(beforeTurn, view.CellViewport(inspectedRival.Location));
                 require(step == 4 ? delta < .001f : delta > .01f, "Quarter turn did not reproject the board.");
             }
-            require(GameObject.Find("Distant Chess Terrain") != null && board.Capture().ActivePiece.Location == active.Location,
+            orbit.scrollDelta = Vector2.up * 100;
+            field.OnScroll(orbit);
+            var closeUp = cameraPose.position;
+            var focusPoint = closeUp + cameraPose.forward * 15f;
+            orbit.scrollDelta = Vector2.down * 100;
+            field.OnScroll(orbit);
+            require(Vector3.Distance(cameraPose.position, closeUp) > 1f, "The wheel must zoom away from the acting unit.");
+            press("Player Career Chess Rotate");
+            yield return null;
+            require(Vector3.Distance(cameraPose.position + cameraPose.forward * 15f, focusPoint) < .01f &&
+                Vector2.Distance(view.CellViewport(active.Location), Vector2.one * .5f) < .1f &&
+                Quaternion.Angle(cameraPose.rotation, Quaternion.AngleAxis(-90, Vector3.up) * startingAngle) < .1f,
+                "Change View must restore the original near limit and follow the actor after manual zoom.");
+            press("Player Career Chess Reset View");
+            yield return null;
+            CheckChessSelection(button("Player Career Chess Talent").transform, require);
+            require(Vector2.Distance(beforeTurn, view.CellViewport(inspectedRival.Location)) < .001f &&
+                GameObject.Find("Distant Chess Terrain") != null && board.Capture().ActivePiece.Location == active.Location &&
+                !board.CanUndoMove && board.LastAttack == null && board.LastTalent == null,
                 "The camera lost its terrain or committed an action.");
             var destination = board.GetLegalMoves().OrderByDescending(cell => board.GetMovePath(cell).Count).First();
             Command("Move");
@@ -578,7 +625,7 @@ namespace ESportsClub.Club
             require(board.GetLegalTalentTargets().Contains(self), "The shield must be usable on the caster.");
             Aim(self);
             require(Tip(caster).gameObject.activeInHierarchy, "The shield must aim at its caster immediately.");
-            yield return new WaitForSecondsRealtime(.15f);
+            foreach (var step in WaitForTargetAnimation()) yield return step;
             RequireTip(caster, false);
             foreach (var item in WaitForScreen(snapshot("ChessShieldAim"))) yield return item;
             Tap(self);
@@ -671,7 +718,7 @@ namespace ESportsClub.Club
             yield return null;
             CheckCircle("Original Chess Cast Range", beforeAim.Location, 2.5f);
             require(GameObject.Find("Original Chess Effect Area") == null, "Area preview survived pointer exit.");
-            yield return new WaitForSecondsRealtime(.15f);
+            foreach (var step in WaitForTargetAnimation()) yield return step;
             require(!groundMarkers.activeSelf && groundMarkers.transform.localScale == Vector3.zero, "Target arrows survived pointer exit.");
             press("Player Career Chess Move");
             require(GameObject.Find("Original Chess Cast Range") == null && board.LastTalent == null &&
@@ -724,7 +771,7 @@ namespace ESportsClub.Club
             require(board.LastTalent == null && !view.ChargingTalent && board.Capture().ActivePiece.Spirit == 50 &&
                 GameObject.Find("Original Chess Target Arrows 1") == null, "A far ally cannot anchor Quiet Song.");
             Aim(self);
-            yield return new WaitForSecondsRealtime(.15f);
+            foreach (var step in WaitForTargetAnimation()) yield return step;
             RequireTip(0, false);
             var castHint = GameObject.Find("Player Career Chess Target Hint").GetComponent<Text>();
             require(castHint.text.Contains(LegacyTitleGameSettings.Localize("射程 3.5 格", "Range 3.5 tiles")) &&
@@ -818,16 +865,29 @@ namespace ESportsClub.Club
             CheckCircle("Original Chess Cast Range", approach, 1.5f);
             yield return new WaitForSecondsRealtime(.6f);
             RequireTip(enemyIndex, true);
-            require(GameObject.Find("Original Chess Target Arrows " + enemyIndex) != null,
-                "Single-target attacks also need the original marker.");
+            var enemyMarker = GameObject.Find("Original Chess Target Arrows " + enemyIndex);
+            require(enemyMarker != null, "Single-target attacks also need the original marker.");
             foreach (var item in WaitForScreen(snapshot("ChessTechniqueAim"))) yield return item;
             field.OnPointerExit(cursor);
-            yield return new WaitForSecondsRealtime(.15f);
-            require(GameObject.Find("Original Chess Target Arrows " + enemyIndex) == null &&
-                !Tip(enemyIndex).gameObject.activeSelf && board.LastTalent == null && board.LastAttack == null &&
-                board.LastActionChanges.Count == 0 && board.Capture().ActivePiece.Spirit == start.ActivePiece.Spirit &&
-                board.Capture().Pieces[enemyIndex].ActionValue == enemy.ActionValue,
-                "Leaving the target must not spend spirit or trigger the attached effect.");
+            void CheckCanceledAim()
+            {
+                var now = board.Capture();
+                require(board.LastTalent == null && board.LastAttack == null && board.LastActionChanges.Count == 0 &&
+                    now.ActivePiece?.Spirit == start.ActivePiece.Spirit && now.Pieces[enemyIndex].ActionValue == enemy.ActionValue,
+                    $"Leaving the target must not cast. Spirit {now.ActivePiece?.Spirit}/{start.ActivePiece.Spirit}, " +
+                    $"action {now.Pieces[enemyIndex].ActionValue}/{enemy.ActionValue}, changes {board.LastActionChanges.Count}.");
+                require(castHint.text.Contains(LegacyTitleGameSettings.Localize("选择目标", "Select a target")),
+                    "Pointer exit must clear the target immediately. Current prompt " + castHint.text);
+            }
+            CheckCanceledAim();
+            foreach (var step in WaitForTargetAnimation()) yield return step;
+            CheckCanceledAim();
+            var enemyTip = Tip(enemyIndex);
+            require(!enemyMarker.activeSelf && enemyMarker.transform.localScale == Vector3.zero &&
+                GameObject.Find("Original Chess Target Arrows " + enemyIndex) == null &&
+                !enemyTip.gameObject.activeSelf && enemyTip.localScale.y == 0,
+                $"Target cues must retract on exit. Arrows {enemyMarker.activeSelf}/{enemyMarker.transform.localScale.x}, " +
+                $"tip {enemyTip.gameObject.activeSelf}/{enemyTip.localScale.y}.");
             Aim(enemy.Location);
             Tap(enemy.Location);
             var end = board.Capture();
