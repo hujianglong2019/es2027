@@ -75,6 +75,80 @@ namespace ESportsClub.Club
 
         private readonly TargetTip[] targetTips = new TargetTip[10];
 
+        private struct HealthPlacement
+        {
+            internal RectTransform Bar;
+            internal Vector2 Origin, Point;
+            internal float Height;
+        }
+
+        private readonly HealthPlacement[] placements = new HealthPlacement[10];
+
+        // Keep the original HP anchor until projected bars meet in the full-board view.
+        // Work in HUD coordinates so the same spacing holds at either canvas scale.
+        private void PositionHealthBars()
+        {
+            Vector2 size = healthContainer.rect.size;
+            int count = 0;
+            for (int i = 0; i < frame.Pieces.Count; i++)
+            {
+                var bar = healthBars[i];
+                if (!frame.Pieces[i].IsAlive || !bar.gameObject.activeSelf)
+                    continue;
+                var anchor = stage.PortraitViewport(i, .65f);
+                bar.anchorMin = bar.anchorMax = anchor;
+                var point = Vector2.Scale(size, anchor);
+                var number = healthLabels[i].rectTransform;
+                float top = Mathf.LerpUnclamped(bar.rect.yMin, bar.rect.yMax, number.anchorMax.y)
+                    + number.anchoredPosition.y;
+                // Insertion order from near to far lets the back row clear the front row's
+                // numbers and any active buff strip without moving a bar down into its hero.
+                int at = count++;
+                while (at > 0 && placements[at - 1].Origin.y > point.y)
+                {
+                    placements[at] = placements[at - 1];
+                    at--;
+                }
+                placements[at] = new HealthPlacement { Bar = bar, Origin = point, Point = point, Height = top + 16f };
+            }
+
+            // The imported HP background is wider than its Item parent. Spread a crowded row
+            // about its original centre, preserving the frame, fill, effect icons and label sizes.
+            float spacing = ((RectTransform)healthFill[0].transform.parent).rect.width + 8f;
+            for (int pass = 0; pass < count; pass++)
+            {
+                bool changed = false;
+                for (int i = 0; i < count; i++)
+                    for (int j = i + 1; j < count; j++)
+                    {
+                        ref var a = ref placements[i];
+                        ref var b = ref placements[j];
+                        if (b.Origin.y - a.Origin.y > 20f)
+                            break;
+                        float gap = b.Point.x - a.Point.x;
+                        if (Mathf.Abs(gap) >= spacing || Mathf.Abs(gap) < 1f)
+                            continue;
+                        float shift = Mathf.Sign(gap) * (spacing - Mathf.Abs(gap)) * .5f;
+                        a.Point.x -= shift;
+                        b.Point.x += shift;
+                        changed = true;
+                    }
+                if (!changed)
+                    break;
+            }
+            for (int i = 0; i < count; i++)
+            {
+                ref var current = ref placements[i];
+                for (int j = 0; j < i; j++)
+                {
+                    ref var front = ref placements[j];
+                    if (Mathf.Abs(front.Point.x - current.Point.x) < spacing - 3f)
+                        current.Point.y = Mathf.Max(current.Point.y, front.Point.y + front.Height);
+                }
+                current.Bar.anchoredPosition = current.Point - current.Origin;
+            }
+        }
+
         // EMMobaWarChessHeroHud has four slots. Longer descriptions remain in the participant panel.
         private sealed class EffectStrip
         {

@@ -78,6 +78,7 @@ namespace ESportsClub.Club
         {
             private readonly RectTransform card, hp;
             private readonly Image head, champion, position, mastery;
+            private readonly Graphic detailHit;
             private readonly Sprite blue, red;
             private readonly Text lane, level, hpText, hero, stars;
             private readonly Text[] ability = new Text[6], value = new Text[6];
@@ -158,13 +159,10 @@ namespace ESportsClub.Club
                 {
                     var button = card.Find("BtnDetail").GetComponent<Button>();
                     button.enabled = true;
+                    // The transparent button covers the card. Its small child only shows hover feedback.
+                    detailHit = button.GetComponent<Image>();
                     button.targetGraphic = button.transform.Find("Image").GetComponent<Image>();
-                    button.targetGraphic.raycastTarget = true;
-                    button.onClick.AddListener(() =>
-                    {
-                        if (view.frame.ActivePiece?.Participant.IsManual == true)
-                            view.OpenRoster(view.frame.ActiveIndex, RosterPage.Profile);
-                    });
+                    button.onClick.AddListener(view.InspectCurrentActor);
                 }
                 Clear();
             }
@@ -177,7 +175,12 @@ namespace ESportsClub.Club
                 card.gameObject.SetActive(false);
             }
 
-            internal void Hide() => visible = false;
+            internal void Hide()
+            {
+                visible = false;
+                if (detailHit != null)
+                    detailHit.raycastTarget = false;
+            }
 
             internal void Tick(float seconds)
             {
@@ -201,6 +204,8 @@ namespace ESportsClub.Club
                     return;
                 }
                 visible = true;
+                if (detailHit != null)
+                    detailHit.raycastTarget = true;
                 if (Piece == piece)
                     return;
                 Piece = piece;

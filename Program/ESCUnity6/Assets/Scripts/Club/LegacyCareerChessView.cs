@@ -90,6 +90,10 @@ namespace ESportsClub.Club
         private Func<int, int, string> memberName;
         private Action onChanged, onSave;
         private float nextAutoAt, actionClockElapsed;
+        // ShowOperate slides in the current player's card over half a second even on AI turns.
+        // Leave it available for inspection before committing the automatic command.
+        private float AutoTurnDelay => replay || board.QuickPass ? .35f : 1f;
+        private LegacyCareerChessPiece CurrentActor => board.QuickPass || board.IsComplete ? null : frame.ActivePiece;
         private const float ResultDelay = 1.5f, RetreatFade = 1f;
         private float resultRemaining;
         private bool Retreating => resultRemaining > 0 && board.Outcome?.AttackerEscaped == true;
@@ -499,7 +503,7 @@ namespace ESportsClub.Club
                 popText.Clear();
                 stage.Build(frame, board);
                 selection = DefaultSelection();
-                nextAutoAt = Time.unscaledTime + .35f;
+                nextAutoAt = Time.unscaledTime + AutoTurnDelay;
                 actionClockElapsed = 0f;
                 lastAction.text = "";
                 lastTalent = null;
@@ -562,9 +566,7 @@ namespace ESportsClub.Club
             TickCards(seconds);
             bool wasFiring = stage.FiringTower;
             if (stage.Animate(seconds) && frame != null)
-                for (int i = 0; i < frame.Pieces.Count; i++)
-                    if (frame.Pieces[i].IsAlive)
-                        PositionHealth(i);
+                PositionHealthBars();
             if (wasFiring)
             {
                 if (!stage.FiringTower)
@@ -648,7 +650,7 @@ namespace ESportsClub.Club
             }
             else if (!active.Participant.IsManual && Time.unscaledTime >= nextAutoAt)
             {
-                nextAutoAt = Time.unscaledTime + .35f;
+                nextAutoAt = Time.unscaledTime + AutoTurnDelay;
                 Run(() => board.TryAutoTurn());
             }
         }
@@ -660,7 +662,7 @@ namespace ESportsClub.Club
             {
                 actionClockElapsed = 0f;
                 selection = DefaultSelection();
-                nextAutoAt = Time.unscaledTime + .35f;
+                nextAutoAt = Time.unscaledTime + AutoTurnDelay;
             }
             RenderFrame();
         }
@@ -698,18 +700,8 @@ namespace ESportsClub.Club
         {
             // Reproject only the overlays. Keep the chosen action and its legal
             // targets, and never submit a board command for a camera gesture.
-            for (int index = 0; index < frame.Pieces.Count; index++)
-                if (frame.Pieces[index].IsAlive)
-                    PositionHealth(index);
+            PositionHealthBars();
             OnCellHover(view);
-        }
-
-        private void PositionHealth(int index)
-        {
-            var point = stage.PortraitViewport(index, .65f);
-            var bar = healthBars[index];
-            bar.anchorMin = bar.anchorMax = point;
-            bar.anchoredPosition = Vector2.zero;
         }
 
         private void OnCellClick(Vector2 view)
@@ -891,12 +883,8 @@ namespace ESportsClub.Club
                 _ => board.GetLegalMoves()
             };
             if (!board.IsComplete)
-            {
                 stage.FitAction(frame, targets);
-                for (int index = 0; index < frame.Pieces.Count; index++)
-                    if (frame.Pieces[index].IsAlive)
-                        PositionHealth(index);
-            }
+            PositionHealthBars();
             hovered = manual && pointer.HasValue && ReadTarget(pointer.Value, out var target) ? target : (Vector2Int?)null;
             HighlightSelection();
         }
@@ -1089,7 +1077,6 @@ namespace ESportsClub.Club
                 if (!shown)
                     continue;
                 var piece = frame.Pieces[index];
-                PositionHealth(index);
                 RenderOverheadEffects(index);
                 float value = Mathf.Clamp01(piece.Health / piece.MaximumHealth);
                 healthFill[index].fillAmount = value;
@@ -1106,7 +1093,7 @@ namespace ESportsClub.Club
                 ClearCards();
             else
             {
-                actorCard.Show(this, frame.ActivePiece?.Participant.IsManual == true ? frame.ActivePiece : null);
+                actorCard.Show(this, CurrentActor);
                 if (targetCard.Piece is { } target)
                     targetCard.Show(this, frame.Pieces.FirstOrDefault(piece => piece.Participant == target.Participant));
                 InspectAt(pointer);
@@ -1181,6 +1168,12 @@ namespace ESportsClub.Club
         }
 
         private enum RosterPage { Stats, Milestones, Profile }
+
+        private void InspectCurrentActor()
+        {
+            if (CurrentActor != null && !Teaching && !ChargingTalent)
+                OpenRoster(frame.ActiveIndex, RosterPage.Profile);
+        }
 
         private void OpenRoster(int index, RosterPage page = RosterPage.Stats)
         {
@@ -1947,11 +1940,7 @@ namespace ESportsClub.Club
                         view.OpenRoster(actor, clearing ? RosterPage.Stats : RosterPage.Milestones);
                     });
                 current = LegacyOpeningCareerMenu.Bind(sheet, "Button_Detail", "Player Career Chess Current Hero",
-                    () =>
-                    {
-                        if (view.frame.ActiveIndex >= 0)
-                            view.OpenRoster(view.frame.ActiveIndex, RosterPage.Profile);
-                    });
+                    view.InspectCurrentActor);
                 entry.transform.SetParent(view.root, false);
                 current.transform.SetParent(view.root, false);
                 Place(entry.transform, .029f, .944f, .077f, .984f);
@@ -2367,7 +2356,7 @@ namespace ESportsClub.Club
                 entry.gameObject.SetActive(available);
                 summary.gameObject.SetActive(available);
                 summary.GetComponentInChildren<Text>(true).text = Localize("战场总览", "Overview");
-                current.gameObject.SetActive(available && view.frame.ActivePiece?.Participant.IsManual == true);
+                current.gameObject.SetActive(available && view.CurrentActor != null);
                 entry.GetComponentInChildren<Text>(true).text = Localize("参战详情", "Combatants");
             }
 

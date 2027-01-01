@@ -336,10 +336,29 @@ namespace ESportsClub.Club
             yield return new WaitForSecondsRealtime(3.6f);
             require(GameObject.Find("Original Chess Target") == null && GameObject.Find("Original Chess Skill") == null &&
                 GameObject.Find("Original Chess Actor") != null && Silent(), "Target or skill card failed to close.");
+            void CheckHealthSpacing()
+            {
+                Canvas.ForceUpdateCanvases();
+                var areas = new Rect[health.Length];
+                for (int i = 0; i < health.Length; i++)
+                {
+                    var number = health[i];
+                    var bar = number.transform.parent;
+                    var border = RectTransformUtility.CalculateRelativeRectTransformBounds(bar.parent, bar.Find("HP/kuang"));
+                    var label = RectTransformUtility.CalculateRelativeRectTransformBounds(bar.parent, number.transform);
+                    areas[i] = Rect.MinMaxRect(border.min.x, border.min.y, border.max.x, label.max.y);
+                    require(number.isActiveAndEnabled && number.cachedTextGenerator.vertexCount > 0 &&
+                        label.center.y > border.max.y && areas[i].width > 0, "Hidden health or invalid frame: " + number.name);
+                    for (int j = 0; j < i; j++)
+                        require(!areas[i].Overlaps(areas[j]),
+                            $"Overlapping chess health frames: {number.name} {areas[i]} and {health[j].name} {areas[j]}.");
+                }
+            }
             CheckChessLandscape(require);
             press("Player Career Chess Reset View");
             yield return null;
             CheckChessLandscape(require);
+            CheckHealthSpacing();
             foreach (var item in WaitForScreen(snapshot("ChessOverview"))) yield return item;
             var beforeTurn = view.CellViewport(inspectedRival.Location);
             for (int step = 1; step <= 4; step++)
@@ -347,6 +366,7 @@ namespace ESportsClub.Club
                 press("Player Career Chess Rotate");
                 yield return null;
                 CheckChessLandscape(require);
+                CheckHealthSpacing();
                 if (step == 1)
                     foreach (var item in WaitForScreen(snapshot("ChessQuarterTurn"))) yield return item;
                 float delta = Vector2.Distance(beforeTurn, view.CellViewport(inspectedRival.Location));
@@ -463,6 +483,7 @@ namespace ESportsClub.Club
             foreach (var item in WaitForScreen(snapshot("ChessTalent"))) yield return item;
             while (view.ChargingTalent) yield return null;
             CheckMarkers(caster, "buff_wk");
+            CheckHealthSpacing();
             foreach (var item in WaitForScreen(snapshot("ChessTalentImpact"))) yield return item;
             view.Hide();
             Show(board);
@@ -548,7 +569,8 @@ namespace ESportsClub.Club
             board = new LegacyCareerChessBoard(new Random(1729), Gank(true, ability: 40001));
             Show(board);
             while (board.Capture().ActivePiece == null) yield return null;
-            yield return null;
+            // Let the actor card finish sliding under the desktop pointer before aiming.
+            yield return new WaitForSecondsRealtime(.55f);
             var beforeAim = board.Capture().ActivePiece;
             var aimCell = board.GetLegalTalentTargets().First();
             press("Player Career Chess Talent");
@@ -846,6 +868,46 @@ namespace ESportsClub.Club
                 solo.Capture().Pieces.Select(p => p.Location).SequenceEqual(savedSolo.Pieces.Select(p => p.Location)),
                 "Return to the same duel with no movement or turn consumed.");
             view.Hide();
+
+            board = new LegacyCareerChessBoard(new Random(1729), new LegacyCareerChessEventInput(
+                LegacyCareerChessEventKind.Gank, 0, 0, Gank(true).Blue, Gank(false).Red));
+            require(board.BeginRecording(null), "Could not record the mixed encounter.");
+            Show(board);
+            while (board.Capture().ActivePiece == null) yield return null;
+            var enemyTurn = board.Capture();
+            int commands = board.CaptureCommands().Length;
+            yield return new WaitForSecondsRealtime(.55f);
+            require(enemyTurn.ActivePiece.Side == 1 && !enemyTurn.ActivePiece.Participant.IsManual &&
+                button("Player Career Chess Current Hero") != null && button("Player Career Chess Attack") == null,
+                "An automatic opponent needs inspection controls only.");
+            CheckCard("Original Chess Actor", enemyTurn.ActivePiece);
+            string actorScreen = snapshot("ChessAutoActor");
+            yield return null;
+            ClickStandalone(GameObject.Find("Original Chess Actor").transform.Find("BtnDetail").GetComponent<Button>());
+            yield return null;
+            foreach (var step in WaitForScreen(actorScreen)) yield return step;
+            string expectedActor = "Player " + enemyTurn.ActivePiece.Participant.MemberId;
+            require(ShowsName(expectedActor), "The actor card opened the wrong automatic opponent.");
+            foreach (var step in WaitForScreen(snapshot("ChessAutoProfile"))) yield return step;
+            yield return new WaitForSecondsRealtime(1.1f);
+            require(board.Capture().ActiveIndex == enemyTurn.ActiveIndex && board.CaptureCommands().Length == commands,
+                "An automatic command ran while the current hero's profile was open.");
+            press("Back from Career Hero Catalog");
+            yield return null;
+            press("Player Career Chess Current Hero");
+            yield return null;
+            require(ShowsName(expectedActor), "The current hero button lost the paused opponent.");
+            press("Back from Career Hero Catalog");
+            float resumeLimit = Time.unscaledTime + 3f;
+            while (board.Capture().ActiveIndex == enemyTurn.ActiveIndex && Time.unscaledTime < resumeLimit)
+                yield return null;
+            var resumed = board.CaptureCommands();
+            require(!soloName.isActiveAndEnabled && resumed.Length == commands + 1 &&
+                resumed[commands].kind == LegacyCareerChessBoard.CommandKind.Automatic &&
+                board.Capture().Pieces[enemyTurn.ActiveIndex].TurnsTaken == enemyTurn.ActivePiece.TurnsTaken + 1,
+                "Closing the automatic actor's profile must resume exactly one unchanged turn.");
+            view.Hide();
+
             board = new LegacyCareerChessBoard(new Random(1729), new LegacyCareerChessEventInput(
                 LegacyCareerChessEventKind.Duel, 0, 0, new[] { attacker }, new[] { defender }, defenderHasTower: true));
             void EnterTowerRange(int side)
