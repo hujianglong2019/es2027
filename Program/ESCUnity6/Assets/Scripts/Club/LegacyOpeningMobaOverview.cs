@@ -126,8 +126,15 @@ namespace ESportsClub.Club
             mediaItem.SetParent(mediaList.content, false);
             PlaceRow(mediaItem, 0);
             mediaList.content.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, mediaItem.rect.height);
-            sponsorButton = LegacyOpeningBusinessView.AddButton("Open Match Cup Sponsors", body, competition.font, "杯赛赞助",
-                new Vector2(0.73f, 0.012f), new Vector2(0.95f, 0.057f), () => CupSponsorsRequested?.Invoke(currentFixture));
+            // Reuse this page's original adjustment control for the extra sponsor shortcut.
+            sponsorButton = Instantiate(adjust, body, false);
+            sponsorButton.name = "Open Match Cup Sponsors";
+            var bounds = (RectTransform)sponsorButton.transform;
+            bounds.anchorMin = new Vector2(.765f, .012f);
+            bounds.anchorMax = new Vector2(.955f, .057f);
+            bounds.offsetMin = bounds.offsetMax = Vector2.zero;
+            sponsorButton.onClick = new Button.ButtonClickedEvent();
+            sponsorButton.onClick.AddListener(() => CupSponsorsRequested?.Invoke(currentFixture));
             sponsorButton.gameObject.SetActive(false);
         }
 
@@ -354,6 +361,9 @@ namespace ESportsClub.Club
                 child.gameObject.SetActive(currentFixture != null && child != noMatch.transform);
             noMatch.gameObject.SetActive(currentFixture == null);
             sponsorButton.gameObject.SetActive(currentFixture is { IsCup: true });
+            if (sponsorButton.gameObject.activeSelf)
+                LegacyOpeningFpsPresentation.FitCaption(sponsorButton.GetComponentInChildren<Text>(true),
+                    LegacyTitleGameSettings.Localize("杯赛赞助", "Cup sponsors"), 20);
             SelectTab(overviewTab);
         }
 
@@ -590,9 +600,8 @@ namespace ESportsClub.Club
         private void ShowReports(LegacyOpeningLeague.PlayerFixture fixture)
         {
             reports = league.GetMobaPregameReports(fixture).ToArray();
-            const float step = 43f;
             var content = pastRecords.content;
-            content.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, reports.Length * step);
+            float height = 0;
             for (int i = 0; i < reports.Length; i++)
             {
                 int index = i;
@@ -601,29 +610,51 @@ namespace ESportsClub.Club
                     button = content.GetChild(i).GetComponent<Button>();
                 else
                 {
-                    button = LegacyOpeningBusinessView.AddButton("Pregame Report " + i, content, competition.font, "",
-                        Vector2.up, Vector2.one, () => OpenReport(index));
-                    var rect = (RectTransform)button.transform;
-                    rect.pivot = Vector2.up;
-                    rect.sizeDelta = new Vector2(0, step - 3);
-                    rect.anchoredPosition = new Vector2(0, -i * step);
+                    var item = LegacyOpeningCareerMenu.Instantiate("UI/Club/moba_pregame_history", content,
+                        "Pregame Report " + i, competition.font);
+                    var link = Instantiate(item.transform.Find("cp").GetComponent<Text>(), item.transform, false);
+                    link.name = "View Report";
+                    link.alignment = TextAnchor.MiddleRight;
+                    link.color = new Color32(255, 210, 104, 255);
+                    item.AddComponent<Image>().color = Color.clear;
+                    button = item.AddComponent<Button>();
+                    button.targetGraphic = link;
+                    button.onClick.AddListener(() => OpenReport(index));
                 }
+                var row = (RectTransform)button.transform;
+                PlaceRow(row, height);
+                height += row.rect.height;
                 var game = reports[i];
                 var match = game.Fixture;
                 var (blue, red) = league.GetMobaScoreThrough(match, game.GameNumber);
                 string context = match == fixture
                     ? LegacyTitleGameSettings.Localize($"本场第{game.GameNumber}局", $"This series · Game {game.GameNumber}")
-                    : $"{LegacyTitleGameSettings.FormatDate(match.Date)} · {league.GetDomesticLeagueName(match.CompetitionId)}";
+                    : league.GetDomesticLeagueName(match.CompetitionId);
                 string outcome = game.WinnerSide == 0 ? LegacyTitleGameSettings.Localize("胜", "Win") :
                     LegacyTitleGameSettings.Localize("负", "Loss");
-                string tally = match == fixture ? LegacyTitleGameSettings.Localize("总比分", "Series") : $"BO{match.BestOf}";
-                string action = LegacyTitleGameSettings.Localize("查看战报", "View report");
-                button.GetComponentInChildren<Text>(true).text = $"{context}   {outcome}   {tally} {blue} : {red}   {action}";
+                string tally = match == fixture ? LegacyTitleGameSettings.Localize("总比分 ", "Series ") : $"BO{match.BestOf} ";
+                // Keep the two original lines. Share the header with the report link, and leave
+                // the score enough room to distinguish the ongoing series from this game's result.
+                Cell("date", 6, 108, LegacyTitleGameSettings.FormatDate(match.Date));
+                Cell("cp", 120, 255, $"{context} · {outcome}");
+                Cell("View Report", 381, 105, LegacyTitleGameSettings.Localize("查看战报", "View report"));
+                Cell("t1", 0, 182, league.GetMatchTeam(match.Team1Id).Name);
+                Cell("vs", 187, 111, $"{tally}{blue} : {red}");
+                Cell("t2", 303, 191, league.GetMatchTeam(match.Team2Id).Name);
+
+                void Cell(string path, float left, float width, string text)
+                {
+                    var label = row.Find(path).GetComponent<Text>();
+                    label.rectTransform.SetInsetAndSizeFromParentEdge(RectTransform.Edge.Left, left, width);
+                    label.raycastTarget = false;
+                    LegacyOpeningFpsPresentation.FitRosterName(label, text, 18);
+                }
                 button.interactable = ReportRequested != null;
                 button.gameObject.SetActive(true);
             }
             for (int i = reports.Length; i < content.childCount; i++)
                 content.GetChild(i).gameObject.SetActive(false);
+            content.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, height);
             ResetScroll(pastRecords);
         }
 

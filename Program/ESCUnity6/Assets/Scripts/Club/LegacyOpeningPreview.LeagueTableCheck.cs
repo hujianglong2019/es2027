@@ -840,6 +840,18 @@ namespace ESportsClub.Club
                 yield return null;
                 require(button(close) == null && league.GetDuePlayerFixture(day, _ => false) == null,
                     "Closing the report cannot replay the completed game.");
+                if (!fps)
+                {
+                    var rematch = league.RegularFixtures.Select(match => match.Date.Date).Distinct()
+                        .Where(next => next > day).OrderBy(next => next)
+                        .Select(next => league.GetDuePlayerFixture(next, _ => false))
+                        .First(next => next?.Team2Id == played.Team2Id && next.RegularFixture.HasValue);
+                    require(home.TryShowMatchDay(rematch.Date.Date, _ => false, _ =>
+                        throw new InvalidOperationException("Reviewing a meeting must not start a draft.")),
+                        "Open preparation for the second leg.");
+                    foreach (var step in InspectMobaMeeting(rematch, league.GetMobaResult(played),
+                        press, button, Capture, require)) yield return step;
+                }
             }
             Debug.Log($"Standalone league table passed: {phase} AI {table.SettledAiMatches}, kills {ranking[1][0].Kills}, " +
                 $"assists {ranking[2][0].Assists}, deaths {ranking[3][0].Deaths}, rating {ranking[0][0].Rating:0.00}.");

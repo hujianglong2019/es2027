@@ -214,6 +214,7 @@ def main():
     parser.add_argument("--write", action="store_true")
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--investigation-slots", action="store_true", help="Extract the three staff investigation slots")
+    group.add_argument("--moba-pregame-history", action="store_true", help="Extract the original MOBA pregame meeting row")
     group.add_argument("--calendar-meeting", action="store_true", help="Extract the original calendar head-to-head row")
     group.add_argument("--calendar-advance", action="store_true", help="Extract the original calendar pause and event strip")
     group.add_argument("--team-hints", action="store_true", help="Extract the original team mood and morale details")
@@ -264,6 +265,7 @@ def main():
     panels = ({"UICareerPreMatch": "pre_match", "UICareerPlayerSelect": "player_select"} if args.career_prematch else
               {"UIMemberHeroPool": "moba_pool_header"} if args.hero_pool else
               {"UIStaffDetail": "investigation_slots"} if args.investigation_slots else
+              {"UIPerGameOverviewMoba": "moba_pregame_history"} if args.moba_pregame_history else
               {"UICalendar": "calendar_meeting"} if args.calendar_meeting else
               {"UINextDay": "calendar_advance"} if args.calendar_advance else
               {"UIEmotionDetail": "team_emotion_hint", "UIMoraleDetail": "team_morale_hint"} if args.team_hints else
@@ -292,6 +294,9 @@ def main():
             icon = "Heros/Scroll View/Viewport/Content/BigItem/HeroIcon/"
             converted[dest / "moba_pool_exp.prefab"] = convert(source_text, icon + "Exp")
             converted[dest / "moba_pool_book.prefab"] = convert(source_text, icon + "Image")
+            continue
+        if args.moba_pregame_history:
+            converted[dest / (target + ".prefab")] = convert(source_text, "PastRecord/PastRecord/Item")
             continue
         if args.moba_battle_stars:
             converted[dest / (target + ".prefab")] = convert(source_text, "Default/Detail/Player/overall")

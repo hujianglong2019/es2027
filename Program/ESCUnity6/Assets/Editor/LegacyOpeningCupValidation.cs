@@ -688,11 +688,13 @@ namespace ESportsClub.Editor
                 var game = games[games.Length - 1 - i];
                 int blue = games.Take(game.GameNumber).Count(item => item.WinnerSide == 0);
                 string score = $"{blue} : {game.GameNumber - blue}";
-                string label = buttons[i].GetComponentInChildren<Text>().text;
-                Require(buttons[i].IsInteractable() && label.StartsWith(english ?
+                string Cell(string name) => buttons[i].transform.Find(name).GetComponent<Text>().text;
+                Require(buttons[i].IsInteractable() && Cell("cp").StartsWith(english ?
                     $"This series · Game {game.GameNumber} " : $"本场第{game.GameNumber}局 ") &&
-                    label.Contains((english ? "Series " : "总比分 ") + score) &&
-                    label.EndsWith(english ? "View report" : "查看战报"), "Review newest first with the score through each game.");
+                    Cell("vs") == (english ? "Series " : "总比分 ") + score &&
+                    Cell("View Report") == (english ? "View report" : "查看战报") &&
+                    Cell("date").Length > 0 && Cell("t1").Length > 0 && Cell("t2").Length > 0,
+                    "Review newest first with the score through each game.");
                 buttons[i].onClick.Invoke();
                 var report = home.transform.Find("MOBA Result/Result Panel");
                 var back = report.Find("Close MOBA Result").GetComponent<Button>();
@@ -1924,18 +1926,18 @@ namespace ESportsClub.Editor
             Require(confirm.IsInteractable() && target.isActiveAndEnabled && status.text.Contains(picker) &&
                 confirm.GetComponentInChildren<Text>().text == (english ? "Confirm pick" : "确认选用"),
                 "The real Jungle starter remains the target when browsing another player's pool.");
+            var pending = target.sprite;
+            void StillPending(string reason)
+            {
+                Require(confirm.IsInteractable() && target.isActiveAndEnabled && target.sprite == pending &&
+                    compare.gameObject.activeInHierarchy && status.text.Contains(reason) &&
+                    status.text.Contains(english ? "Pending pick" : "待选用") && draft.PlayerPicks[1] == null,
+                    "Inspecting a used hero must show its status and keep the unconfirmed Jungle pick.");
+            }
             Click("Red Details/Inspect Ban 1");
-            Require(!confirm.IsInteractable() && !target.isActiveAndEnabled && !compare.gameObject.activeSelf &&
-                status.text.Contains(english ? "Banned by your opponent" : "对方已禁用"),
-                "Inspecting an opponent ban must release the previous pick.");
-            confirm.onClick.Invoke();
-            Require(draft.PlayerPicks[1] == null && frame.gameObject.activeInHierarchy,
-                "A stale confirmation cannot advance the resumed turn.");
-            Click(Card(hero));
+            StillPending(english ? "Banned by your opponent" : "对方已禁用");
             Click(Card(draft.PlayerPicks[0].Value.HeroId));
-            Require(!confirm.IsInteractable() && status.text.Contains(english ? "Picked by your team" : "己方已选用"),
-                "A used hero in the grid must also clear confirmation.");
-            Click(Card(hero));
+            StillPending(english ? "Picked by your team" : "己方已选用");
             Click("Compare Target");
             string actual = frame.Find("Blue Details/Hero Profile/Viewport/Content/BaseInfo/HeroIcon/productname").GetComponent<Text>().text;
             Require(status.text.EndsWith(actual, StringComparison.Ordinal),
@@ -1952,6 +1954,8 @@ namespace ESportsClub.Editor
             Require(!confirm.IsInteractable() && !target.isActiveAndEnabled && draft.PlayerPicks[1] == null,
                 "Reopening details must not restore an unconfirmed comparison.");
             Click(Card(hero));
+            Click("Red Details/Inspect Ban 1");
+            StillPending(english ? "Banned by your opponent" : "对方已禁用");
             Click("Confirm Selection");
             Require(!frame.gameObject.activeInHierarchy, "Return to the board after the confirmed pick.");
             var saved = Invoke(board, "CaptureCompletedDraft");

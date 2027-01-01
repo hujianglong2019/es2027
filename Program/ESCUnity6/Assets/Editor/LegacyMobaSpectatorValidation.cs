@@ -1940,9 +1940,14 @@ namespace ESportsClub.Editor
                 var list = Bound<ScrollRect>(overview, "pastRecords");
                 var button = list.content.GetComponentsInChildren<Button>().Single();
                 var game = league.GetMobaResult(first);
+                string Cell(string name) => button.transform.Find(name).GetComponent<Text>().text;
                 Require(list.transform.parent.Find("title").GetComponent<Text>().text ==
-                    (english ? "Head-to-head" : "交手记录") && button.GetComponentInChildren<Text>().text.Contains(
-                        game.WinnerSide == 0 ? "BO1 1 : 0" : "BO1 0 : 1"), "Show the saved meeting in the return fixture.");
+                    (english ? "Head-to-head" : "交手记录") && Cell("date") == ReportDate(first.Date) &&
+                    Cell("cp").Length > 0 && Cell("vs") == (game.WinnerSide == 0 ? "BO1 1 : 0" : "BO1 0 : 1") &&
+                    Cell("t1") == league.Teams.Single(team => team.Id == first.Team1Id).Name &&
+                    Cell("t2") == league.Teams.Single(team => team.Id == first.Team2Id).Name &&
+                    Cell("View Report") == (english ? "View report" : "查看战报"),
+                    "Show both clubs and the saved first leg on the original meeting row.");
                 Click(button);
                 var report = home.transform.Find("MOBA Result/Result Panel");
                 Require(report.Find("Match Details").GetComponent<Text>().text.Contains(ReportDate(first.Date)) &&

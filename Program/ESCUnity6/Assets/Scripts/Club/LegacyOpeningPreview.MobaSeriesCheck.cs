@@ -538,6 +538,9 @@ namespace ESportsClub.Club
             if (phase == "MobaCupReports")
             {
                 foreach (var step in InspectPregameCupReport(fixture, press, button, Capture, require)) yield return step;
+                press("1 (0)");
+                foreach (var step in InspectMobaMeeting(fixture, league.GetLatestMobaGame(fixture),
+                    press, button, Capture, require)) yield return step;
                 yield break;
             }
             if (phase is "MobaSponsorStart" or "MobaSponsorNext")
@@ -886,6 +889,55 @@ namespace ESportsClub.Club
                 foreach (var step in InspectPregameCupReport(fixture, press, button, Capture, require)) yield return step;
             require(league.GetMobaSeriesScore(fixture) == score, "Reviewing a game must never score twice.");
             Debug.Log($"Standalone MOBA series verified: {phase}, BO{bestOf}, {score.Blue}-{score.Red}.");
+        }
+
+        private IEnumerable InspectMobaMeeting(LegacyOpeningLeague.PlayerFixture fixture, LegacyOpeningMobaResult game,
+            Action<string> press, Func<string, Button> button, Func<string, IEnumerable> capture, Action<bool, string> require)
+        {
+            foreach (var step in capture("Meeting")) yield return step;
+            var row = button("Pregame Report 0");
+            var match = game.Fixture;
+            string Cell(string path)
+            {
+                var label = row.transform.Find(path).GetComponent<Text>();
+                var layout = label.cachedTextGenerator;
+                require(layout.lineCount == 1 && layout.characterCountVisible >= label.text.Length,
+                    $"Clipped {path} on the native meeting row: {label.text}");
+                return label.text;
+            }
+            var (blue, red) = league.GetMobaScoreThrough(match, game.GameNumber);
+            string series = match == fixture ? LegacyTitleGameSettings.Localize("总比分 ", "Series ") : $"BO{match.BestOf} ";
+            require(row != null && row.IsInteractable() && Cell("date") == LegacyTitleGameSettings.FormatDate(match.Date) &&
+                Cell("t1") == league.GetMatchTeam(match.Team1Id).Name && Cell("t2") == league.GetMatchTeam(match.Team2Id).Name &&
+                Cell("vs") == $"{series}{blue} : {red}" && Cell("cp").Contains(match == fixture
+                    ? LegacyTitleGameSettings.Localize($"本场第{game.GameNumber}局", $"This series · Game {game.GameNumber}")
+                    : league.GetDomesticLeagueName(match.CompetitionId)) && Cell("View Report") == LegacyTitleGameSettings.Localize("查看战报", "View report"),
+                "Show the saved game and both clubs on the original two-line meeting row.");
+            var list = row.GetComponentInParent<ScrollRect>();
+            var position = list.content.anchoredPosition;
+            var balance = league.Balance;
+            int count = league.GetMobaGames(fixture).Count;
+            ClickStandalone(row);
+            foreach (var step in capture("MeetingReport")) yield return step;
+            require(button("Close MOBA Result") != null && !row.IsInteractable() && button("Leave MOBA Result") == null,
+                "Open a read-only meeting report without leaking input to pregame.");
+            press("Close MOBA Result");
+            foreach (var step in capture("MeetingBack")) yield return step;
+            require(row.isActiveAndEnabled && row.IsInteractable() && league.Balance == balance &&
+                league.GetMobaGames(fixture).Count == count && league.GetMobaResult(fixture) == null &&
+                Vector2.Distance(list.content.anchoredPosition, position) < 1f,
+                "Return to the same meeting without settling a match.");
+            if (!fixture.IsCup) yield break;
+            var sponsor = button("Open Match Cup Sponsors");
+            require(sponsor.GetComponentInChildren<Text>().text == LegacyTitleGameSettings.Localize("杯赛赞助", "Cup sponsors"),
+                "Label the overview sponsor shortcut in the active language.");
+            ClickStandalone(sponsor);
+            foreach (var step in capture("OverviewSponsors")) yield return step;
+            press("Close Business");
+            foreach (var step in capture("OverviewBack")) yield return step;
+            require(row.isActiveAndEnabled && row.IsInteractable() && sponsor.isActiveAndEnabled &&
+                league.Balance == balance && league.GetMobaGames(fixture).Count == count,
+                "Closing sponsors must keep the overview, its report and the incomplete series.");
         }
     }
 }
