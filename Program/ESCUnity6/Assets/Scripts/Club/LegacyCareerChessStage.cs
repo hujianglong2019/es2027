@@ -666,17 +666,25 @@ namespace ESportsClub.Club
 
         internal Vector2 Viewport(Vector2Int cell, float elevation) => camera.WorldToViewportPoint(Point(cell, elevation));
 
-        internal bool ContainsPortrait(int index, Vector2 point)
+        internal bool HitPortrait(int index, Vector2 point, out float distance)
         {
-            // The portrait faces the camera, so its projected bounds stay axis aligned.
-            // A fixed viewport tolerance would pick empty space at the far end of the board.
+            // Billboard faces are round. The transparent corners must not intercept a
+            // neighbouring face or tile, even after a camera rotation or zoom.
             var hero = heroes[index];
-            if (hero.sprite == null)
+            distance = float.PositiveInfinity;
+            if (hero.sprite == null || !hero.gameObject.activeInHierarchy)
                 return false;
             var bounds = hero.sprite.bounds;
-            Vector2 min = camera.WorldToViewportPoint(hero.transform.TransformPoint(bounds.min));
-            Vector2 max = camera.WorldToViewportPoint(hero.transform.TransformPoint(bounds.max));
-            return point.x >= min.x && point.x <= max.x && point.y >= min.y && point.y <= max.y;
+            Vector3 world = hero.transform.TransformPoint(bounds.center);
+            Vector2 center = camera.WorldToViewportPoint(world);
+            Vector2 corner = camera.WorldToViewportPoint(hero.transform.TransformPoint(bounds.max));
+            Vector2 radius = corner - center;
+            Vector2 offset = point - center;
+            if (radius.x <= 0 || radius.y <= 0 || new Vector2(offset.x / radius.x, offset.y / radius.y).sqrMagnitude > 1)
+                return false;
+            // The portrait SortingGroups share one order and use perspective distance.
+            distance = (world - camera.transform.position).sqrMagnitude;
+            return true;
         }
 
         internal Sprite Hero(int id)

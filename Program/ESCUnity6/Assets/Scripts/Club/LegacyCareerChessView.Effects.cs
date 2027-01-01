@@ -75,6 +75,76 @@ namespace ESportsClub.Club
 
         private readonly TargetTip[] targetTips = new TargetTip[10];
 
+        // Ten heroes and the tower share one action track. Retain the original
+        // action-value anchors and move only badges that crowd their neighbours.
+        private readonly Text[] gaugeValues = new Text[11];
+        private readonly int[] gaugeOrder = new int[11];
+        private readonly (float Start, int Count)[] gaugeGroups = new (float, int)[11];
+
+        private void LayoutGauges()
+        {
+            RectTransform Marker(int i) => i == speedMarkers.Length ? towerMarker : speedMarkers[i];
+            int count = 0;
+            for (int i = 0; i < gaugeValues.Length; i++)
+            {
+                var marker = Marker(i);
+                if (!marker.gameObject.activeSelf)
+                    continue;
+                int at = count++;
+                while (at > 0)
+                {
+                    int previous = gaugeOrder[at - 1];
+                    float delta = marker.anchorMin.x - Marker(previous).anchorMin.x;
+                    if (delta > 0 || delta == 0 && previous != frame.ActiveIndex)
+                        break;
+                    gaugeOrder[at--] = previous;
+                }
+                gaugeOrder[at] = i;
+            }
+
+            float width = progress.rect.width;
+            float gap = speedMarkers[0].rect.width + 6;
+            // Neighbouring runs that overlap share a centre, preserving their order.
+            // Removing one gap per index makes each merged run a weighted average.
+            int groups = 0;
+            for (int i = 0; i < count; i++)
+            {
+                float start = Marker(gaugeOrder[i]).anchorMin.x * width - gap * i;
+                int size = 1;
+                while (groups > 0 && gaugeGroups[groups - 1].Start > start)
+                {
+                    var left = gaugeGroups[--groups];
+                    start = (left.Start * left.Count + start * size) / (left.Count + size);
+                    size += left.Count;
+                }
+                gaugeGroups[groups++] = (start, size);
+            }
+            int placed = 0;
+            for (int i = 0; i < groups; i++)
+            {
+                var group = gaugeGroups[i];
+                float start = Mathf.Clamp(group.Start, 0, width - gap * (count - 1));
+                for (int j = 0; j < group.Count; j++, placed++)
+                {
+                    int index = gaugeOrder[placed];
+                    var marker = Marker(index);
+                    float shift = start + gap * placed - marker.anchorMin.x * width;
+                    marker.anchoredPosition = new Vector2(shift, 0);
+                    // Show the actual charge opposite the lane name if displaced by a point or more.
+                    var value = gaugeValues[index];
+                    bool displaced = Mathf.Abs(shift) >= width / 125f;
+                    value.gameObject.SetActive(displaced);
+                    if (!displaced)
+                        continue;
+                    bool tower = marker == towerMarker;
+                    int side = tower ? 1 - frame.AttackingSide : frame.Pieces[index].Side;
+                    float charge = tower ? board.TowerActionValue : frame.Pieces[index].ActionValue;
+                    value.rectTransform.anchoredPosition = new Vector2(0, side == 0 ? -46 : 46);
+                    value.text = Mathf.FloorToInt(Mathf.Min(charge, 100)) + "%";
+                }
+            }
+        }
+
         private struct HealthPlacement
         {
             internal RectTransform Bar;

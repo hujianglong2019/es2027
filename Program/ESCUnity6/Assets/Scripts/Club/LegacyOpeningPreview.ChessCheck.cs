@@ -65,13 +65,14 @@ namespace ESportsClub.Club
                 $"icon={icon.sprite?.name} burst={mark.isActiveAndEnabled}/{burst}");
         }
 
-        private void TapChessCell(LegacyCareerChessView view, Vector2Int cell, bool inspect, Action<bool, string> require)
+        private void TapChessCell(LegacyCareerChessView view, Vector2Int cell, bool inspect, Action<bool, string> require,
+            Vector2? point = null)
         {
             Canvas.ForceUpdateCanvases();
             var driver = GetComponentsInChildren<LegacyCareerChessViewDriver>()
                 .Single(item => item.name == "Player Career Chess Viewport");
             var viewport = (RectTransform)driver.transform;
-            Vector2 local = Rect.NormalizedToPoint(viewport.rect, view.CellViewport(cell));
+            Vector2 local = Rect.NormalizedToPoint(viewport.rect, point ?? view.CellViewport(cell));
             var input = new PointerEventData(EventSystem.current)
             {
                 button = inspect ? PointerEventData.InputButton.Right : PointerEventData.InputButton.Left,
@@ -307,6 +308,9 @@ namespace ESportsClub.Club
                 yield return null;
                 foreach (var item in WaitForScreen(snapshot("ChessHint" + command))) yield return item;
                 var window = GameObject.Find("Original Chess Skill").transform;
+                var bounds = RectTransformUtility.CalculateRelativeRectTransformBounds(viewportRect, window);
+                require(bounds.max.x < viewportRect.rect.center.x && bounds.min.x >= viewportRect.rect.xMin &&
+                    bounds.max.y <= viewportRect.rect.yMax, "Keep the command hint on screen and off the centre of the board.");
                 require(window.Find("ContentName/Name").GetComponent<Text>().cachedTextGenerator.vertexCount > 0 &&
                     window.Find("ContentDesc/Desc").GetComponent<Text>().cachedTextGenerator.vertexCount > 0,
                     command + " needs a visible name and description.");
@@ -331,6 +335,9 @@ namespace ESportsClub.Club
                         ((RectTransform)window).rect.height < 370f,
                         "Talent preview has lost its effect or retained a blank content section.");
                 }
+                press("Player Career Chess " + command);
+                require(!window.gameObject.activeInHierarchy && board.LastAttack == null && board.LastTalent == null,
+                    "Selecting a command must dismiss the hover hint before aiming or moving the pointer.");
                 ExecuteEvents.Execute(control, cursor, ExecuteEvents.pointerExitHandler);
             }
             yield return new WaitForSecondsRealtime(3.6f);
@@ -729,6 +736,100 @@ namespace ESportsClub.Club
             Show(board);
             require(!Floating() && Silent(), "Reopening the encounter repeated the talent or its follow-up.");
             view.Hide();
+
+            // Put the rear unit's feet over the front enemy's portrait, as in the LG final.
+            var mage = Player(1, 15, 1, 102, 1, 6, 4, 5, 6, new[] { 0, 0, 0, 104, 6, 0 }, true);
+            board = new LegacyCareerChessBoard(new Random(1729), new LegacyCareerChessEventInput(
+                LegacyCareerChessEventKind.Teamfight, 0, 0, new[] { mage }, new[] { second }));
+            Show(board);
+            while (board.Capture().ActivePiece == null) yield return null;
+            // Operate was just enabled in Tick. Wait for the first rendered command row
+            // before sending Move through the same pointer raycast as a player.
+            yield return null;
+            enemyIndex = 1 - board.Capture().ActiveIndex;
+            enemy = board.Capture().Pieces[enemyIndex];
+            approach = board.GetLegalMoves().First(cell => (enemy.Location - cell).sqrMagnitude == 2);
+            press("Player Career Chess Move");
+            Tap(approach);
+            yield return new WaitForSecondsRealtime(.6f);
+            var duel = board.Capture();
+            require(duel.ActivePiece.Location == approach && board.GetLegalAttackTargets().Contains(enemy.Location),
+                "Move next to the front enemy using a legal step.");
+            ExecuteEvents.Execute(attackButton, cursor, ExecuteEvents.pointerEnterHandler);
+            require(GameObject.Find("Original Chess Skill") != null, "Show the attack hint on hover.");
+            Command("Attack");
+            require(GameObject.Find("Original Chess Skill") == null, "Clear the hint before choosing the target.");
+            var lens = GameObject.Find("Original Career Chess Camera").GetComponent<Camera>();
+            Transform Face(LegacyCareerChessPiece piece) =>
+                GameObject.Find($"Career Chess Hero {piece.Side} {piece.Participant.Position}").transform;
+            var front = Face(enemy);
+            var rear = Face(duel.ActivePiece);
+            float facing = Quaternion.LookRotation(rear.position - front.position).eulerAngles.y;
+            var drag = new PointerEventData(EventSystem.current)
+            {
+                button = PointerEventData.InputButton.Right,
+                delta = Vector2.right * (Mathf.DeltaAngle(lens.transform.eulerAngles.y, facing) * Screen.width / 360f)
+            };
+            field.OnBeginDrag(drag);
+            field.OnDrag(drag);
+            field.OnEndDrag(drag);
+            Vector2 facePoint = lens.WorldToViewportPoint(front.position + front.up * .22f);
+            Vector2 foot = lens.WorldToViewportPoint(rear.position - Vector3.up * (LegacyCareerChessFeedback.Height - .02f));
+            Vector2 oldCenter = lens.WorldToViewportPoint(front.position + Vector3.up * .04f);
+            require(Vector2.Distance(facePoint, foot) < Vector2.Distance(facePoint, oldCenter),
+                "The pointer must be closer to the rear tile than the front portrait's centre.");
+            cursor.position = RectTransformUtility.WorldToScreenPoint(viewportRect.GetComponentInParent<Canvas>().worldCamera,
+                viewportRect.TransformPoint(Rect.NormalizedToPoint(viewportRect.rect, facePoint)));
+            field.OnPointerMove(cursor);
+            yield return new WaitForSecondsRealtime(.56f);
+            CheckCard("Original Chess Target", enemy);
+            RequireTip(enemyIndex, true);
+            require(board.LastAttack == null && board.CanUndoMove, "Aiming at a portrait must not submit an attack.");
+            foreach (var item in WaitForScreen(snapshot("ChessFrontTarget"))) yield return item;
+            TapChessCell(view, enemy.Location, false, require, facePoint);
+            require(board.LastAttack?.TargetPosition == enemy.Location && board.LastAttack.TargetSide == enemy.Side &&
+                board.LastAttack.TargetSlot == enemy.Participant.Position, "Hit the visible enemy on the first click.");
+            view.Hide();
+
+            // The five lower-initiative teammates start within five points of each other.
+            LegacyCareerChessParticipant[] Team(int offset, int awareness) => new[] { 18, 4, 14, 23, 22 }
+                .Select((id, slot) => Player(offset + slot, id, slot, 901, 1, 6, 4, awareness, 6,
+                    new[] { 0, 0, 0, 104, 6, 0 }, true)).ToArray();
+            board = new LegacyCareerChessBoard(new Random(1729), new LegacyCareerChessEventInput(
+                LegacyCareerChessEventKind.Gank, 0, 0, Team(1, 5), Team(6, 16)));
+            Show(board);
+            while (board.Capture().ActivePiece == null) yield return null;
+            yield return null;
+            Canvas.ForceUpdateCanvases();
+            var packed = board.Capture();
+            float right = float.NegativeInfinity;
+            int shifted = 0;
+            foreach (int index in Enumerable.Range(0, packed.Pieces.Count)
+                .OrderBy(i => packed.Pieces[i].ActionValue))
+            {
+                var marker = (RectTransform)GameObject.Find($"Career Chess Action Gauge {index}").transform;
+                var piece = packed.Pieces[index];
+                var lane = marker.Find((piece.Side == 0 ? "blue" : "red") + "/position/Text").GetComponent<Text>();
+                var value = marker.Find("Career Chess Gauge Value").GetComponent<Text>();
+                float track = ((RectTransform)marker.parent).rect.width;
+                float x = marker.anchorMin.x * track + marker.anchoredPosition.x;
+                require(Mathf.Approximately(marker.anchorMin.x, Mathf.Clamp01((piece.ActionValue + 25) / 125)) &&
+                    x >= 0 && x <= track + .01f && x + marker.rect.xMin > right && lane.isActiveAndEnabled &&
+                    lane.cachedTextGenerator.characterCountVisible >= lane.text.Length && lane.text.Length > 0,
+                    $"Keep action order, charge and unobscured lane names on the crowded track at {index}.");
+                right = x + marker.rect.xMax;
+                if (Mathf.Abs(marker.anchoredPosition.x) < track / 125f)
+                    continue;
+                require(value.isActiveAndEnabled && value.text == Mathf.FloorToInt(Mathf.Min(piece.ActionValue, 100)) + "%" &&
+                    value.cachedTextGenerator.characterCountVisible >= value.text.Length &&
+                    (value.rectTransform.position.y < lane.rectTransform.position.y) == (piece.Side == 0),
+                    "Displaced portraits need the true charge opposite their lane name.");
+                shifted++;
+            }
+            require(packed.Pieces.Count == 10 && shifted >= 4, "Exercise a crowded ten-player action track.");
+            foreach (var item in WaitForScreen(snapshot("ChessCrowdedGauges"))) yield return item;
+            view.Hide();
+
             board = new LegacyCareerChessBoard(new Random(1729), Gank(false));
             Show(board);
             bool impact = false, death = false;

@@ -161,6 +161,15 @@ namespace ESportsClub.Club
             }
             towerMarker = Object.Instantiate(actionTemplate, progress, false);
             towerMarker.name = "Career Chess Tower Gauge";
+            for (int i = 0; i < gaugeValues.Length; i++)
+            {
+                var marker = i == speedMarkers.Length ? towerMarker : speedMarkers[i];
+                var value = Label("Career Chess Gauge Value", marker, font, "", 15,
+                    new Vector2(0, .34f), new Vector2(1, .66f));
+                value.gameObject.AddComponent<Outline>().effectColor = new Color(0, 0, 0, .95f);
+                value.gameObject.SetActive(false);
+                gaugeValues[i] = value;
+            }
             var atlas = Resources.LoadAll<Sprite>("PlayerCareer/CareerUI2");
             var tip = atlas.Single(sprite => sprite.name == "bg_12");
             var enemyTip = atlas.Single(sprite => sprite.name == "icon_attack3");
@@ -242,8 +251,9 @@ namespace ESportsClub.Club
                 new Vector2(.612f, .094f), new Vector2(.726f, .147f));
             skillPanel = (RectTransform)LegacyOpeningCareerMenu.Instantiate("PlayerCareer/Chess/skill_window",
                 root, "Original Chess Skill", font).transform;
-            skillPanel.anchorMin = skillPanel.anchorMax = skillPanel.pivot = new Vector2(.5f, 0);
-            skillPanel.anchoredPosition = new Vector2(0, 270);
+            // Keep the original detail window over the actor card, clear of the central tiles.
+            skillPanel.anchorMin = skillPanel.anchorMax = skillPanel.pivot = Vector2.zero;
+            skillPanel.anchoredPosition = new Vector2(32, 344);
             skillPanel.GetComponent<VerticalLayoutGroup>().enabled = false;
             foreach (var fit in skillPanel.GetComponentsInChildren<ContentSizeFitter>(true))
                 fit.enabled = false;
@@ -675,6 +685,7 @@ namespace ESportsClub.Club
         {
             if (roster.Open)
                 return;
+            skillPanel.gameObject.SetActive(false);
             selection = next;
             RefreshTargets();
             InspectAt(pointer);
@@ -739,30 +750,24 @@ namespace ESportsClub.Club
             InspectTarget(inspected);
         }
 
-        // A portrait can overlap the tile in the next row. Use the closest centre for
-        // inspection and casting, including non-targets, before checking legality.
+        // As in WarChessRender's hero raycast, the visible portrait covers the ground
+        // behind it. Hover, inspect and cast agree even if the front unit is not legal.
         private bool PickPieceCell(Vector2 view, out Vector2Int cell)
         {
-            bool found = stage.TryPick(view, out var ground);
-            cell = ground;
-            float best = found && frame.Pieces.Any(piece => piece.IsAlive && piece.Location == ground)
-                ? Distance(stage.Viewport(ground, .02f)) : float.PositiveInfinity;
+            int front = -1;
+            float nearest = float.PositiveInfinity;
             for (int index = 0; index < frame.Pieces.Count; index++)
             {
-                var piece = frame.Pieces[index];
-                if (!piece.IsAlive || !stage.ContainsPortrait(index, view))
+                if (!frame.Pieces[index].IsAlive || !stage.HitPortrait(index, view, out float distance) ||
+                    distance >= nearest)
                     continue;
-                var icon = stage.PortraitViewport(index, .04f);
-                float distance = Distance(icon);
-                if (distance >= best)
-                    continue;
-                best = distance;
-                cell = piece.Location;
-                found = true;
+                nearest = distance;
+                front = index;
             }
-            return found;
-
-            float Distance(Vector2 point) => Vector2.Scale(view - point, new Vector2(16, 9)).sqrMagnitude;
+            if (front < 0)
+                return stage.TryPick(view, out cell);
+            cell = frame.Pieces[front].Location;
+            return true;
         }
 
         private bool ReadTarget(Vector2 view, out Vector2Int cell)
@@ -1085,6 +1090,7 @@ namespace ESportsClub.Club
                     stage.Hero(piece.Participant.HeroId));
             }
             RenderTower();
+            LayoutGauges();
             RenderAction(animate && (!board.QuickPass || ladder));
             RenderControls();
             RefreshTargets();
@@ -1108,7 +1114,11 @@ namespace ESportsClub.Club
             var red = marker.Find("red");
             blue.gameObject.SetActive(side == 0);
             red.gameObject.SetActive(side == 1);
-            (side == 0 ? blue : red).Find("position/Text").GetComponent<Text>().text = label;
+            var position = (side == 0 ? blue : red).Find("position/Text").GetComponent<Text>();
+            position.resizeTextForBestFit = true;
+            position.resizeTextMinSize = 12;
+            position.resizeTextMaxSize = position.fontSize;
+            position.text = label;
             var icon = marker.Find("heroIcon").GetComponent<Image>();
             icon.sprite = portrait;
             icon.preserveAspect = true;
@@ -2748,6 +2758,14 @@ namespace ESportsClub.Club
                 parent.Find(name)?.gameObject.SetActive(false);
         }
 
-        internal Vector2 CellViewport(Vector2Int cell) => stage.Viewport(cell, .02f);
+        internal Vector2 CellViewport(Vector2Int cell)
+        {
+            // Aim at the visible face of an occupied cell. Its projected floor can
+            // belong to a different portrait further down the screen.
+            for (int index = 0; index < frame.Pieces.Count; index++)
+                if (frame.Pieces[index].IsAlive && frame.Pieces[index].Location == cell)
+                    return stage.PortraitViewport(index);
+            return stage.Viewport(cell, .02f);
+        }
     }
 }
