@@ -320,11 +320,24 @@ namespace ESportsClub.Club
             }
             Set("SNS/Level", home.CareerSocialLevel.ToString());
             Set("SNS/Title", home.CareerSocialTitle);
-            Set("SNS/Bg/Text", Localize("粉丝", "Fans"));
-            Set("SNS/CurrentFans", home.CareerFans.ToString());
-            Set("SNS/Bg/Text (1)", Localize("工资加成", "Salary bonus"));
+            // Align both labels inside the angled lower edge of the original SNS background.
+            // Both the schedule and the status page can reuse this panel after a language change.
+            void SocialRow(string labelPath, string label, string valuePath, string value)
+            {
+                var caption = Read(panel, "SNS/Bg/" + labelPath);
+                var amount = Read(panel, "SNS/" + valuePath);
+                caption.text = label;
+                amount.text = value;
+                caption.alignment = TextAnchor.MiddleRight;
+                caption.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, 164);
+                caption.rectTransform.anchoredPosition = new Vector2(-106, caption.rectTransform.anchoredPosition.y);
+                amount.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, 236);
+                amount.rectTransform.anchoredPosition = new Vector2(120, amount.rectTransform.anchoredPosition.y);
+            }
+            SocialRow("Text", Localize("粉丝", "Fans"), "CurrentFans", home.CareerFans.ToString());
             int salaryBonus = (home.CareerSocialLevel - 1) * 100;
-            Set("SNS/CurrentEffect", salaryBonus > 0 ? $"+{salaryBonus}G" : Localize("无", "None"));
+            SocialRow("Text (1)", Localize("工资加成", "Salary bonus"), "CurrentEffect",
+                salaryBonus > 0 ? $"+{salaryBonus}G" : Localize("无", "None"));
             Set("SNS/Bg/TextNextLevel", Localize("下一级", "Next level"));
             Set("SNS/NextLevel", home.CareerSocialNextLevel == 0 ? "—" :
                 home.CareerSocialNextLevel + Localize(" 粉丝", " fans"));
@@ -337,7 +350,11 @@ namespace ESportsClub.Club
             Icon(match, "Club2", opponent.logo);
             Read(match, "Club1/name1").text = home.TeamName;
             Read(match, "Club2/name2").text = opponent.name;
-            Read(match, "title").text = LegacyPlayerCareerView.CompetitionTitle(opponent.title);
+            // UICareerNavStatus shows the opposing team's title here, not the name of the event.
+            var title = Read(match, "title");
+            title.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, 520);
+            title.text = string.IsNullOrWhiteSpace(opponent.title) ? "" :
+                Localize("对手头衔 · ", "Opponent · ") + LegacyPlayerCareerView.CompetitionTitle(opponent.title);
             Read(match, "NextMatchDate").text = date.ToString(Localize("M月d日", "MMM d"), System.Globalization.CultureInfo.InvariantCulture);
             int days = (date - home.Date).Days;
             Read(match, "NextMatchTime").text = Localize($"{days} 天后", days == 1 ? "1 day left" : $"{days} days left");

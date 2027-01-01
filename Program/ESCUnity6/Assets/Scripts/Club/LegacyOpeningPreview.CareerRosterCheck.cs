@@ -97,6 +97,26 @@ namespace ESportsClub.Club
             press("Open Career Menu");
             yield return new WaitForSecondsRealtime(.6f);
             foreach (var step in capture("Status")) yield return step;
+            var status = GetComponentsInChildren<Transform>().Single(t => t.name == "Career Player Status")
+                .Find("StatusPanel");
+            Text Label(string path) => status.Find(path).GetComponent<Text>();
+            bool english = LegacyTitleGameSettings.English;
+            require(career.TryNextFreeTimeMatch(out _, out var opponent) && !string.IsNullOrEmpty(opponent.title),
+                "The roster fixture must have an upcoming opponent.");
+            var heading = Label("NextMatchDetail/title");
+            Complete(heading, (english ? "Opponent · " : "对手头衔 · ") +
+                LegacyPlayerCareerView.CompetitionTitle(opponent.title));
+            var salary = Label("SNS/Bg/Text (1)");
+            Complete(salary, english ? "Salary bonus" : "工资加成");
+            Complete(Label("SNS/CurrentFans"), career.CareerFans.ToString());
+            var effect = Label("SNS/CurrentEffect");
+            int bonus = (career.CareerSocialLevel - 1) * 100;
+            Complete(effect, bonus > 0 ? $"+{bonus}G" : english ? "None" : "无");
+            var r = salary.rectTransform;
+            require(heading.cachedTextGenerator.lineCount == 1 && salary.cachedTextGenerator.lineCount == 1 &&
+                r.anchoredPosition.x + r.rect.xMin >= -190 &&
+                r.anchoredPosition.x + r.rect.xMax < effect.rectTransform.anchoredPosition.x + effect.rectTransform.rect.xMin,
+                "Keep the salary label off the clipped corner and out of the bonus value.");
             press("Open Career Status Details");
             foreach (var step in capture("Self")) yield return step;
             var nickname = Nick();
