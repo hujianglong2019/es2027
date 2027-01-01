@@ -1,5 +1,13 @@
 # 1 月 1 日 Win64 阶段试玩
 
+## 11:16 版
+
+[本机启动](../Program/ESCUnity6/Builds/Preview-20270101-1116/Win64/ESportsClub.exe) · [本机 ZIP](../Program/ESCUnity6/Builds/Preview-20270101-1116/ESportsClub-Preview-20270101-1116-Win64.zip) · [205 项校验记录](unity6-jan01-preview-1116.sha256)
+
+- 代码 `d37e10ef`，构建输入 `1ca9f5237c56a071`。ZIP 153,962,759 字节，SHA-256 为 `419b48fa5cd8e45007d0e152c1537b17c2aa97e00d9c556f7c326c845edf35bf`。从 ZIP 解压到新目录并核对 149 个文件。清单相对 `Program/ESCUnity6/Builds`。
+- 增加[早期存档研发教学](unity6-research-lesson.md)、[双项目通关及手动保存](unity6-world-ending.md)，青年赛片头尚未包含。
+- 同源 Win64 隔离包通过 23 段，767 次指针操作、173 图。含原有 15 段主线，另验双项目每项两条通关路径、两个经理存档页的快速保存及覆盖、研发教学简中到英文重启。冠军样本由赛季测试准备。普通包仅核包，未在用户资料下启动。B6、F2 未在此包验收，未打标签。
+
 ## 10:24 版
 
 [本机启动](../Program/ESCUnity6/Builds/Preview-20270101-1024/Win64/ESportsClub.exe) · [本机 ZIP](../Program/ESCUnity6/Builds/Preview-20270101-1024/ESportsClub-Preview-20270101-1024-Win64.zip) · [103 项校验表](unity6-jan01-preview-1024.sha256)
