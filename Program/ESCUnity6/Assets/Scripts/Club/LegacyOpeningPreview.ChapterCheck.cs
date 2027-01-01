@@ -486,10 +486,29 @@ namespace ESportsClub.Club
                             "Switch tabs without dropping the chosen draft mode.");
                         press("Edit Player Career Ban Priorities");
                         foreach (var step in Capture("BanPool")) yield return step;
+                        string beforeBans = File.ReadAllText(active);
+                        var candidate = button("Select Player Career Draft Hero 1");
+                        var hover = CheckPickerHint(candidate, 1, require);
+                        var rightClick = new PointerEventData(EventSystem.current) { button = PointerEventData.InputButton.Right };
+                        ExecuteEvents.Execute(candidate.gameObject, rightClick, ExecuteEvents.pointerClickHandler);
+                        yield return null;
+                        require(!hover.gameObject.activeSelf && button("Back from Career Hero Catalog") != null,
+                            "Right-click must replace the ban preview with the full hero page.");
+                        press("Back from Career Hero Catalog");
+                        yield return null;
                         press("Select Player Career Draft Hero 1");
                         press("Select Player Career Draft Hero 2");
                         press("Select Player Career Draft Hero 3");
+                        var middle = button("Remove Player Career Draft Priority 1");
+                        var last = button("Remove Player Career Draft Priority 2");
+                        require(CheckPickerHint(middle, 2, require) == hover, "Reuse the pool hint on a ban slot.");
                         press("Remove Player Career Draft Priority 1");
+                        ExecuteEvents.Execute(last.gameObject, rightClick, ExecuteEvents.pointerEnterHandler);
+                        require(!hover.gameObject.activeSelf && !last.IsInteractable() && File.ReadAllText(active) == beforeBans,
+                            "Discard the old hint when bans shift and do not preview empty slots or save pending edits.");
+                        CheckPickerHint(middle, 3, require);
+                        foreach (var step in Capture("BanHint")) yield return step;
+                        ExecuteEvents.Execute(middle.gameObject, rightClick, ExecuteEvents.pointerExitHandler);
                         foreach (var step in Capture("Bans")) yield return step;
                         press("Confirm Player Career Hero Priorities");
                         yield return null;
@@ -506,6 +525,9 @@ namespace ESportsClub.Club
                         yield return null;
                         press("Select Player Career Draft Hero 4");
                         press("Select Player Career Draft Hero 5");
+                        CheckPickerHint(button("Remove Player Career Draft Priority 0"), 4, require);
+                        ExecuteEvents.Execute(button("Remove Player Career Draft Priority 0").gameObject, rightClick,
+                            ExecuteEvents.pointerExitHandler);
                         foreach (var step in Capture("Picks")) yield return step;
                         press("Confirm Player Career Hero Priorities");
                         yield return null;

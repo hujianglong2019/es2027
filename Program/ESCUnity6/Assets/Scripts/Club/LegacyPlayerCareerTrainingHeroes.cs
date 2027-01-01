@@ -23,9 +23,8 @@ namespace ESportsClub.Club
         private readonly List<int> visibleHeroes = new();
         private LegacyPlayerCareerHeroCatalogView details;
         private readonly LegacyPlayerCareerHeroCatalogView.HeroHint hover;
-        private readonly LegacyCareerHeroHover slotHover;
         private int preview;
-        private readonly Transform empty, selected, categoryMarker;
+        private readonly Transform categoryMarker;
         private readonly Dictionary<int, (Transform Card, Transform Background)> cards = new();
         private readonly Dictionary<int, int> masteryLevels = new();
         private readonly Dictionary<int, int[]> categories;
@@ -102,9 +101,8 @@ namespace ESportsClub.Club
             fitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
 
             categories = LegacyPlayerCareerDraftRules.Original.champions.ToDictionary(hero => hero.id, hero => hero.characters);
-            // The original training panel has a champion hint on both the pool item and the chosen slot.
-            if (!draft && !ladder)
-                hover = new LegacyPlayerCareerHeroCatalogView.HeroHint(root, font);
+            // Train, ladder, ban and pick use the same UICareerHeroSelectPanel.
+            hover = new LegacyPlayerCareerHeroCatalogView.HeroHint(root, font);
             foreach (var hero in LegacyPlayerCareer.Training.heroes)
             {
                 var card = Object.Instantiate(template, tiles, false);
@@ -115,7 +113,7 @@ namespace ESportsClub.Club
                     Choose(id);
                 });
                 button.gameObject.AddComponent<LegacyCareerHeroPointer>().Bind(() => preview = id, () => Inspect(id));
-                hover?.Bind(button.transform, id);
+                hover.Bind(button.transform, id);
                 card.Find("Icon").GetComponent<Image>().sprite = Resources.Load<Sprite>(hero.portrait);
                 foreach (var graphic in card.GetComponentsInChildren<Graphic>(true))
                     graphic.raycastTarget = graphic == button.targetGraphic;
@@ -164,15 +162,8 @@ namespace ESportsClub.Club
             else
             {
                 remove = BindSlot(slot, $"Remove Player Career {context} Hero", () => Choose(0));
-                if (hover != null)
-                {
-                    slotHover = slot.gameObject.AddComponent<LegacyCareerHeroHover>();
-                    slotHover.enabled = false;
-                }
-                empty = slot.Find("Lock");
-                empty.GetComponent<Image>().sprite = Resources.LoadAll<Sprite>("PlayerCareer/CareerUI")
+                slot.Find("Lock").GetComponent<Image>().sprite = Resources.LoadAll<Sprite>("PlayerCareer/CareerUI")
                     .Single(sprite => sprite.name == "icon_hero");
-                selected = slot.Find("Item");
             }
             var footer = LegacyOpeningCareerMenu.Instantiate("PlayerCareer/Practice/receipt_bottom", root,
                 $"Original Player Career {context} Footer", font).transform.Find("Content");
@@ -285,7 +276,7 @@ namespace ESportsClub.Club
             if (details?.IsOpen == true)
                 details.UpdateShortcuts();
             else if (root.gameObject.activeInHierarchy)
-                hover?.Reposition();
+                hover.Reposition();
         }
 
         internal void Back()
@@ -367,25 +358,31 @@ namespace ESportsClub.Club
                 preview = id;
             foreach (var (hero, tile) in cards)
                 tile.Card.Find("Lock").gameObject.SetActive(hero == id);
+            ShowSlot(remove, id);
+            confirm.interactable = id != 0;
+            confirm.gameObject.SetActive(id != 0);
+            if (id != 0)
+                confirm.Select();
+        }
+
+        private void ShowSlot(Button slot, int id)
+        {
             bool filled = id != 0;
-            if (slotHover != null)
-            {
-                if (filled)
-                    slotHover.Bind(hover, id);
-                slotHover.enabled = filled;
-            }
-            remove.interactable = filled;
+            // Removing a priority shifts every following hero to a different button.
+            var pointer = slot.GetComponent<LegacyCareerHeroHover>() ?? slot.gameObject.AddComponent<LegacyCareerHeroHover>();
+            if (filled)
+                pointer.Bind(hover, id);
+            pointer.enabled = filled;
+            slot.interactable = filled;
+            var selected = slot.transform.Find("Item");
             selected.gameObject.SetActive(filled);
-            empty.gameObject.SetActive(!filled);
-            confirm.interactable = filled;
-            confirm.gameObject.SetActive(filled);
+            slot.transform.Find("Lock").gameObject.SetActive(!filled);
             if (!filled)
                 return;
             var card = cards[id].Card;
             selected.Find("Icon").GetComponent<Image>().sprite = card.Find("Icon").GetComponent<Image>().sprite;
             selected.Find("Name").GetComponent<Text>().text = card.Find("Name").GetComponent<Text>().text;
             ShowMastery(selected, selected.Find("Bg"), SkillLevel(id));
-            confirm.Select();
         }
 
         private void ChoosePriority(int id)
@@ -399,21 +396,7 @@ namespace ESportsClub.Club
             foreach (var (hero, tile) in cards)
                 tile.Card.Find("Lock").gameObject.SetActive(priorities.Contains(hero));
             for (int index = 0; index < slots.Count; index++)
-            {
-                bool filled = index < priorities.Count;
-                var slot = slots[index];
-                slot.interactable = filled;
-                var item = slot.transform.Find("Item");
-                slot.transform.Find("Lock").gameObject.SetActive(!filled);
-                item.gameObject.SetActive(filled);
-                if (!filled)
-                    continue;
-                int hero = priorities[index];
-                var source = cards[hero].Card;
-                item.Find("Icon").GetComponent<Image>().sprite = source.Find("Icon").GetComponent<Image>().sprite;
-                item.Find("Name").GetComponent<Text>().text = source.Find("Name").GetComponent<Text>().text;
-                ShowMastery(item, item.Find("Bg"), SkillLevel(hero));
-            }
+                ShowSlot(slots[index], index < priorities.Count ? priorities[index] : 0);
             confirm.interactable = true;
             confirm.gameObject.SetActive(true);
         }

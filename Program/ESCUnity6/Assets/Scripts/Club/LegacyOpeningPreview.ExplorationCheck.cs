@@ -678,6 +678,35 @@ namespace ESportsClub.Club
             Debug.Log($"Standalone {route} completed with {walks} moves, {attacks} attacks and {waits} waits.");
         }
 
+        private static RectTransform CheckPickerHint(Button target, int hero, Action<bool, string> require)
+        {
+            Canvas.ForceUpdateCanvases();
+            ExecuteEvents.Execute(target.gameObject, new PointerEventData(EventSystem.current), ExecuteEvents.pointerEnterHandler);
+            Canvas.ForceUpdateCanvases();
+            var window = GameObject.Find("UICareerChampionWindow")?.GetComponent<RectTransform>();
+            require(window != null && !window.GetComponent<CanvasGroup>().blocksRaycasts,
+                "Hero hints must not intercept selection or removal.");
+            var name = window.Find("Name").GetComponent<Text>();
+            var range = window.Find("bg/OutPut/OffenseAbility").GetComponent<Text>();
+            require(name.text == LegacyPlayerCareer.Training.heroes.Single(item => item.id == hero).DisplayName &&
+                name.cachedTextGenerator.vertexCount > 0 && range.cachedTextGenerator.vertexCount > 0,
+                $"Preview the current hero and attack range on {target.name}.");
+            var corners = new Vector3[4];
+            window.GetWorldCorners(corners);
+            var camera = window.GetComponentInParent<Canvas>().worldCamera;
+            var card = (RectTransform)target.transform;
+            var center = RectTransformUtility.WorldToScreenPoint(camera, card.TransformPoint(card.rect.center));
+            require(!RectTransformUtility.RectangleContainsScreenPoint(window, center, camera),
+                "Keep the hovered hero and its click target visible.");
+            foreach (var corner in corners)
+            {
+                var point = RectTransformUtility.WorldToScreenPoint(camera, corner);
+                require(point.x >= -1 && point.y >= -1 && point.x <= Screen.width + 1 && point.y <= Screen.height + 1,
+                    "The hero hint must stay on screen.");
+            }
+            return window;
+        }
+
         private static void CheckCareerHeroTier(LegacyPlayerCareer career, string context,
             Func<string, Button> button, Action<bool, string> require)
         {
@@ -750,9 +779,23 @@ namespace ESportsClub.Club
                 yield return null;
                 press("Filter Player Career Ladder Role 0");
                 yield return null;
-                press("Select Player Career Ladder Hero 1");
+                const string candidate = "Select Player Career Ladder Hero 1";
+                const string remove = "Remove Player Career Ladder Hero";
+                string beforePicker = File.ReadAllText(save);
+                var hint = CheckPickerHint(button(candidate), 1, require);
+                ExecuteEvents.Execute(button(candidate).gameObject, pointer, ExecuteEvents.pointerExitHandler);
+                require(!hint.gameObject.activeSelf && button("Confirm Player Career Ladder Hero") == null,
+                    "Leaving the ladder preview must not select a hero.");
+                press(candidate);
                 foreach (var step in capture("Hero")) yield return step;
                 CheckCareerHeroTier(career, "Ladder", button, require);
+                require(CheckPickerHint(button(remove), 1, require) == hint, "Reuse the hint in the ranked hero slot.");
+                foreach (var step in capture("HeroHint")) yield return step;
+                press(remove);
+                require(!hint.gameObject.activeSelf && button("Confirm Player Career Ladder Hero") == null &&
+                    career.Stamina == stamina && File.ReadAllText(save) == beforePicker,
+                    "Removing a previewed hero must leave the ladder match unstarted.");
+                press(candidate);
                 var randomState = UnityEngine.Random.state;
                 try
                 {
@@ -2245,26 +2288,12 @@ namespace ESportsClub.Club
                 const string trainingSlot = "Remove Player Career Training Hero";
                 RectTransform TrainingHint(string target)
                 {
-                    ExecuteEvents.Execute(button(target).gameObject, trainingCursor, ExecuteEvents.pointerEnterHandler);
-                    Canvas.ForceUpdateCanvases();
-                    var window = GameObject.Find("UICareerChampionWindow")?.GetComponent<RectTransform>();
-                    require(window != null && !window.GetComponent<CanvasGroup>().blocksRaycasts,
-                        "Training hero hints must not intercept selection or removal.");
+                    var window = CheckPickerHint(button(target), 1, require);
                     var name = window.Find("Name").GetComponent<Text>();
                     var range = window.Find("bg/OutPut/OffenseAbility").GetComponent<Text>();
                     require(name.text == button(hero).transform.parent.Find("Name").GetComponent<Text>().text &&
-                        name.cachedTextGenerator.vertexCount > 0 && range.cachedTextGenerator.vertexCount > 0 &&
                         range.text.StartsWith("1.5", StringComparison.Ordinal) && File.ReadAllText(save) == pending,
                         "Preview the same fighter and range without spending a training session.");
-                    var corners = new Vector3[4];
-                    window.GetWorldCorners(corners);
-                    var camera = window.GetComponentInParent<Canvas>().worldCamera;
-                    foreach (var corner in corners)
-                    {
-                        var point = RectTransformUtility.WorldToScreenPoint(camera, corner);
-                        require(point.x >= -1 && point.y >= -1 && point.x <= Screen.width + 1 && point.y <= Screen.height + 1,
-                            "The training hero hint must stay on screen.");
-                    }
                     return window;
                 }
                 var poolHint = TrainingHint(hero);
