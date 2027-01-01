@@ -53,6 +53,24 @@ namespace ESportsClub.Club
             if (button("Close Mailbox") != null) press("Close Mailbox");
             yield return null;
             long balance = league.Balance;
+            // This July reload has a promoted team and a complete earlier season in the lower division.
+            ClickStandalone(home.transform.Find("Team/Button").GetComponent<Button>());
+            foreach (var step in Capture("PromotedTeam")) yield return step;
+            var page = home.transform.Find("Club Team Home/UITeam/Home");
+            var history = page.Find("fighthistory/Scroll View/Viewport/Content");
+            var spring = league.LeagueOptions.Single(option => option.Id == config.LeagueId);
+            var summer = league.LeagueOptions.Single(option => option.Id == league.GetEnrolledLeagueId(date));
+            bool Displays(Transform icon, LegacyOpeningConfig.LeagueOption option) =>
+                icon.Find("name").GetComponent<Text>().text == option.DisplayName &&
+                icon.GetComponent<Image>() is { enabled: true, sprite: { } logo } && logo.name == option.Icon;
+            require(summer.Id == config.HigherLeagueId && summer.Id != spring.Id &&
+                Displays(page.Find("Profile/league/leagueIcon"), summer), "Show the promoted team's July league.");
+            require(history.childCount == rounds.Length && Visible(history.Find("Item 0/leagueIcon/name").GetComponent<Text>()) &&
+                history.Cast<Transform>().All(row => Displays(row.Find("leagueIcon"), spring)),
+                "Keep the original league name and emblem on all spring results after promotion.");
+            press("Close Team Home");
+            yield return null;
+            require(league.Balance == balance && home.CurrentDate == date, "Inspecting past results must not settle a match.");
             ClickStandalone(home.GetComponentsInChildren<LegacyOpeningHomeNav>().Single(n => n.name == "scouting")
                 .GetComponentInChildren<Button>());
             yield return null;

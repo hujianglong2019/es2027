@@ -105,13 +105,14 @@ namespace ESportsClub.Club
             return true;
         }
 
-        private (string Name, string Icon) DisplayLeague()
+        private (string Name, string Icon) DisplayLeague(int? competitionId = null)
         {
-            if (sellerDivision != null)
+            if (sellerDivision != null && (!competitionId.HasValue || competitionId == sellerDivision.Definition.LeagueId))
                 return (sellerDivision.Definition.LeagueDisplayName,
                     LegacyOpeningConfig.SavedLeague(sellerDivision.Definition.LeagueId).Icon);
-            var division = league.LeagueOptions.FirstOrDefault(item => item.Id == league.GetEnrolledLeagueId(day));
-            return (division?.DisplayName, division?.Icon);
+            int id = competitionId ?? league.GetEnrolledLeagueId(day);
+            var division = league.LeagueOptions.FirstOrDefault(item => item.Id == id);
+            return division != null ? (division.DisplayName, division.Icon) : LegacyOpeningConfig.SavedLeague(id);
         }
 
         private void OpenPage()
@@ -592,18 +593,21 @@ namespace ESportsClub.Club
             var schedule = Wire(next.Find("BtnSchdule"), "Team Open Calendar", calendar);
             schedule.GetComponentInChildren<Text>(true).text = Localize("赛程", "Schedule");
             schedule.gameObject.SetActive(Own && !fromCup);
-            var record = new List<(DateTime Date, Team First, Team Second, string Score, string Name, string Stage)>();
-            var division = DisplayLeague();
-            string title = division.Name ?? Localize("联赛", "League");
+            var record = new List<(DateTime Date, Team First, Team Second, string Score,
+                (string Name, string Icon) Competition, string Stage, bool IsCup)>();
             if (Own)
             {
                 foreach (var match in league.GetMatchArchive(day).Select(game => game.Match).Distinct())
                 {
                     if (league.GetMobaResult(match) == null && league.GetFpsMatchResult(match) == null)
                         continue;
+                    // UICompetitionIcon.Show(match) uses the competition of that fixture, including
+                    // playoffs hosted by a different division from the team's regular season.
+                    var competition = match.IsFriendly ? (Localize("友谊赛", "Friendly"), null) :
+                        match.IsCup ? (league.GetCupMatchLabels(match).Name, league.GetCupPreview(match).Rewards?.Icon) :
+                        DisplayLeague(match.CompetitionId);
                     record.Add((match.Date, league.GetMatchTeam(match.Team1Id), league.GetMatchTeam(match.Team2Id),
-                        FixtureScoreOrTime(league, match), match.IsFriendly ? Localize("友谊赛", "Friendly") :
-                        match.IsCup ? league.GetCupMatchLabels(match).Name : title, FixturePhase(league, match)));
+                        FixtureScoreOrTime(league, match), competition, FixturePhase(league, match), match.IsCup));
                 }
             }
             DateTime? kickoff = null;
@@ -655,8 +659,8 @@ namespace ESportsClub.Club
                             score = LegacyOpeningAiResultsView.Score(league, fixture);
                     }
                     if (score != null)
-                        record.Add((fixture.Date, left, right, score, title,
-                            Localize($"第 {fixture.RoundIndex + 1} 轮", $"Round {fixture.RoundIndex + 1}")));
+                        record.Add((fixture.Date, left, right, score, DisplayLeague(fixture.SeasonId % 1000),
+                            Localize($"第 {fixture.RoundIndex + 1} 轮", $"Round {fixture.RoundIndex + 1}"), false));
                     else if (!kickoff.HasValue && fixture.Date.Date >= day)
                         (kickoff, first, second) = (fixture.Date, left, right);
                 }
@@ -680,12 +684,26 @@ namespace ESportsClub.Club
                 Copy(row, "Text").text = result.First.Name;
                 Copy(row, "Text (2)").text = result.Second.Name;
                 Copy(row, "vs").text = result.Score;
-                Copy(row, "leagueIcon/name").text = result.Name;
+                Copy(row, "leagueIcon/name").text = result.Competition.Name;
                 Copy(row, "leagueIcon/phase").text = FormatShortDate(result.Date) + " · " + result.Stage;
-                row.Find("leagueIcon").GetComponent<Image>().enabled = result.Name == title;
-                if (result.Name == title)
-                    row.Find("leagueIcon").GetComponent<Image>().sprite =
-                        leagueIcons.FirstOrDefault(sprite => sprite.name == division.Icon);
+                var icon = row.Find("leagueIcon").GetComponent<Image>();
+                string key = result.Competition.Icon;
+                icon.sprite = string.IsNullOrEmpty(key) ? null : result.IsCup ? Resources.Load<Sprite>("UI/cuplogo/" + key) :
+                    leagueIcons.FirstOrDefault(sprite => sprite.name == key);
+                icon.enabled = icon.sprite != null;
+                icon.preserveAspect = true;
+                if (result.IsCup && icon.enabled)
+                {
+                    var logo = icon.rectTransform;
+                    var plate = Rect("Cup Backing", row, logo.anchorMin, logo.anchorMax);
+                    plate.SetSiblingIndex(logo.GetSiblingIndex());
+                    plate.pivot = logo.pivot;
+                    plate.anchoredPosition = logo.anchoredPosition;
+                    plate.sizeDelta = logo.sizeDelta + Vector2.one * 2;
+                    var background = plate.gameObject.AddComponent<Image>();
+                    background.raycastTarget = false;
+                    LegacyOpeningCupView.BindCupBackground(background, key);
+                }
             });
         }
     }
