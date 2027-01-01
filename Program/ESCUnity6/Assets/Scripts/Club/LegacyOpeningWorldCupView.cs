@@ -14,56 +14,164 @@ namespace ESportsClub.Club
         private readonly RectTransform root;
         private readonly Button midSeason, globalFinals, previousGroup, nextGroup, previousYear, nextYear;
         private readonly Text dates, status, groupTitle, seasonYear, knockoutTitle;
-        private readonly Text[] standings = new Text[10], knockoutMatches = new Text[7];
+        private readonly Transform artwork;
+        private readonly Transform[] standings = new Transform[10], knockoutMatches = new Transform[7];
+        private readonly Text played, points;
+        private Action closeTeam;
         private LegacyOpeningLeague league;
         private DateTime currentDate, viewedDate;
         private int selection, group, midSeasonId, globalFinalsId;
         private bool IsFps => league.GameType == LegacyOpeningConfig.Game.FPS;
-
         internal bool IsOpen => root.gameObject.activeSelf;
 
         internal LegacyOpeningWorldCupView(Transform parent, Font font, Action<DateTime, int> openDetails)
         {
-            root = Rect("World Cup Calendar", parent, new Vector2(0.025f, 0.045f), new Vector2(0.975f, 0.88f));
-            midSeason = Button("World Cup Midseason", "季中冠军赛", 0.02f, 0.23f, 0.92f, 1, () => Select(midSeasonId));
-            globalFinals = Button("World Cup Finals", "全球总冠军赛", 0.245f, 0.475f, 0.92f, 1, () => Select(globalFinalsId));
-            Button("World Cup Details", Localize("赛事详情", "Cup details"), .49f, .665f, .92f, 1,
-                () => openDetails(viewedDate, selection));
-            previousYear = Button("Previous World Cup Year", "‹", 0.69f, 0.75f, 0.92f, 1, () => MoveYear(-1));
-            nextYear = Button("Next World Cup Year", "›", 0.91f, 0.97f, 0.92f, 1, () => MoveYear(1));
-            seasonYear = Label("World Cup Year", root, font, "", 19, new Vector2(0.76f, 0.92f), new Vector2(0.90f, 1));
-            dates = Label("World Cup Dates", root, font, "", 17, new Vector2(0.02f, 0.83f), new Vector2(0.98f, 0.91f));
-            status = Label("World Cup Qualification", root, font, "", 18, new Vector2(0.02f, 0.74f), new Vector2(0.98f, 0.82f));
-            groupTitle = Label("World Cup Group", root, font, "", 20, new Vector2(0.10f, 0.65f), new Vector2(0.40f, 0.73f));
-            previousGroup = Button("Previous World Cup Group", "‹", 0.035f, 0.11f, 0.65f, 0.73f, () => MoveGroup(-1));
-            nextGroup = Button("Next World Cup Group", "›", 0.39f, 0.47f, 0.65f, 0.73f, () => MoveGroup(1));
-            knockoutTitle = Label("World Cup Knockout", root, font, "", 20, new Vector2(0.51f, 0.65f), new Vector2(0.98f, 0.73f));
+            root = Rect("World Cup Calendar", parent, new Vector2(.025f, .045f), new Vector2(.975f, .892f));
+            // UICalender routes into a cup. This calendar overview also supports comparing
+            // earlier seasons, so use the original cup rows without replacing the calendar.
+            var overview = LegacyOpeningCareerMenu.Instantiate("UI/Club/cup_overview", root, "World Overview", font);
+            overview.SetActive(false);
+            var draw = LegacyOpeningCareerMenu.Instantiate("UI/Club/cup_schedule", root, "World Schedule", font);
+            draw.SetActive(false);
+            var top = (RectTransform)UnityEngine.Object.Instantiate(overview.transform.Find("CupDetail/Top"), root, false);
+            artwork = top;
+            top.name = "World Cup Artwork";
+            top.anchorMin = top.anchorMax = new Vector2(.137f, .925f);
+            top.anchoredPosition = Vector2.zero;
+            top.localScale = Vector3.one * .59f;
+            top.Find("Name").gameObject.SetActive(false);
+            top.Find("Time").gameObject.SetActive(false);
+            DisableHits(top);
+
+            midSeason = Tab("World Cup Midseason", .287f, .493f, () => Select(midSeasonId));
+            globalFinals = Tab("World Cup Finals", .501f, .722f, () => Select(globalFinalsId));
+            Tab("World Cup Details", .742f, .991f, () => openDetails(viewedDate, selection))
+                .GetComponentInChildren<Text>().text = Localize("赛事详情", "Cup details");
+            previousYear = Arrow("Previous World Cup Year", true, .77f, .814f, () => MoveYear(-1));
+            nextYear = Arrow("Next World Cup Year", false, .961f, .814f, () => MoveYear(1));
+            seasonYear = Label("World Cup Year", root, font, "", 22, new Vector2(.805f, .785f), new Vector2(.925f, .844f));
+            dates = Label("World Cup Dates", root, font, "", 18, new Vector2(.287f, .813f), new Vector2(.733f, .877f));
+            status = Label("World Cup Qualification", root, font, "", 19, new Vector2(.287f, .752f), new Vector2(.733f, .812f));
+            status.color = new Color32(243, 207, 129, 255);
+
+            Header(.003f, .464f);
+            Header(.477f, .997f);
+            previousGroup = Arrow("Previous World Cup Group", true, .034f, .681f, () => MoveGroup(-1));
+            nextGroup = Arrow("Next World Cup Group", false, .256f, .681f, () => MoveGroup(1));
+            groupTitle = Label("World Cup Group", root, font, "", 20, new Vector2(.067f, .649f), new Vector2(.222f, .713f));
+            played = Label("World Cup Played", root, font, "", 18, new Vector2(.285f, .649f), new Vector2(.382f, .713f));
+            points = Label("World Cup Points", root, font, "", 18, new Vector2(.383f, .649f), new Vector2(.464f, .713f));
+            knockoutTitle = Label("World Cup Knockout", root, font, "", 20, new Vector2(.477f, .649f), new Vector2(.997f, .713f));
+
+            var ranking = draw.transform.Find("RoundRobin/Ranking/RankingItem");
             for (int i = 0; i < standings.Length; i++)
-                standings[i] = ScoreRow("World Cup Standing " + (i + 1), 0.015f, 0.47f, 0.65f - 0.061f * i, 0.056f);
+            {
+                float y = .635f - .0625f * i;
+                var row = Copy(ranking, $"World Cup Standing {i + 1}", .003f, .464f, y - .061f, y);
+                standings[i] = row;
+                row.Find("Tag").gameObject.SetActive(false);
+                row.Find("Result").gameObject.SetActive(false);
+                Place(row, "Rank", 23, 42);
+                Place(row, "No", 183, 224);
+                Place(row, "Record", 344, 92);
+                Place(row, "Point", 437, 77);
+                PlaceBadge(row, "ClubIcon", 68, 207);
+            }
+            var record = draw.transform.Find("RoundRobin/Record/RecordItem");
             for (int i = 0; i < knockoutMatches.Length; i++)
-                knockoutMatches[i] = ScoreRow("World Cup Match " + (i + 1), 0.49f, 0.985f, 0.65f - 0.086f * i, 0.077f);
+            {
+                float y = .633f - .089f * i;
+                var row = Copy(record, $"World Cup Match {i + 1}", .477f, .997f, y - .083f, y);
+                knockoutMatches[i] = row;
+                row.Find("System").gameObject.SetActive(false);
+                row.Find("No1").gameObject.SetActive(false);
+                row.Find("No2").gameObject.SetActive(false);
+                PlaceBadge(row, "Club1Icon", 24, 131);
+                Place(row, "Score", 220, 80);
+                PlaceBadge(row, "Club2Icon", 282, 134);
+                Place(row, "Time", 487, 91);
+            }
+            UnityEngine.Object.Destroy(overview);
+            UnityEngine.Object.Destroy(draw);
             Close();
 
-            Button Button(string name, string label, float left, float right, float bottom, float top, Action click)
+            RectTransform Copy(Transform source, string name, float left, float right, float bottom, float upper)
             {
-                var bounds = Rect(name, root, new Vector2(left, bottom), new Vector2(right, top));
-                var background = bounds.gameObject.AddComponent<Image>();
-                background.color = new Color(0.16f, 0.23f, 0.34f, 1f);
-                var button = bounds.gameObject.AddComponent<Button>();
-                button.targetGraphic = background;
+                var clone = (RectTransform)UnityEngine.Object.Instantiate(source, root, false);
+                clone.name = name;
+                clone.anchorMin = new Vector2(left, bottom);
+                clone.anchorMax = new Vector2(right, upper);
+                clone.offsetMin = clone.offsetMax = Vector2.zero;
+                clone.gameObject.SetActive(true);
+                DisableHits(clone);
+                return clone;
+            }
+
+            void Header(float left, float right) =>
+                Copy(overview.transform.Find("Teams/Bg"), "World Cup Heading", left, right, .649f, .713f);
+
+            Button Tab(string name, float left, float right, Action click)
+            {
+                var rect = Rect(name, root, new Vector2(left, .897f), new Vector2(right, .98f));
+                var bg = rect.gameObject.AddComponent<Image>();
+                var button = rect.gameObject.AddComponent<Button>();
+                button.targetGraphic = bg;
+                var colors = button.colors;
+                colors.normalColor = new Color32(55, 68, 89, 255);
+                colors.highlightedColor = new Color32(78, 105, 127, 255);
+                colors.pressedColor = colors.disabledColor = new Color32(51, 114, 131, 255);
+                colors.fadeDuration = 0;
+                button.colors = colors;
                 button.onClick.AddListener(() => click());
-                Label("Label", bounds, font, label, 19, Vector2.zero, Vector2.one);
+                Label("Label", rect, font, "", 21, new Vector2(.03f, 0), new Vector2(.97f, 1));
                 return button;
             }
 
-            Text ScoreRow(string name, float left, float right, float top, float height)
+            Button Arrow(string name, bool previous, float x, float y, Action click)
             {
-                var rect = Rect(name, root, new Vector2(left, top - height), new Vector2(right, top));
-                var background = rect.gameObject.AddComponent<Image>();
-                background.color = new Color(0.13f, 0.19f, 0.28f, 1f);
-                background.raycastTarget = false;
-                return Label("Details", rect, font, "", 17, new Vector2(0.035f, 0), new Vector2(0.965f, 1), TextAnchor.MiddleLeft);
+                var rect = (RectTransform)UnityEngine.Object.Instantiate(
+                    parent.Find(previous ? "Previous Month" : "Next Month"), root, false);
+                rect.name = name;
+                rect.pivot = new Vector2(.5f, .5f);
+                rect.anchorMin = rect.anchorMax = new Vector2(x, y);
+                rect.anchoredPosition = Vector2.zero;
+                rect.gameObject.SetActive(true);
+                var button = rect.GetComponent<Button>();
+                button.onClick.RemoveAllListeners();
+                button.onClick.AddListener(() => click());
+                return button;
             }
+        }
+
+        private static void DisableHits(Transform parent)
+        {
+            foreach (var graphic in parent.GetComponentsInChildren<Graphic>(true))
+            {
+                graphic.raycastTarget = false;
+                if (graphic is not Text caption) continue;
+                caption.supportRichText = false;
+                caption.resizeTextForBestFit = true;
+                caption.resizeTextMinSize = 12;
+                caption.resizeTextMaxSize = 19;
+            }
+        }
+
+        private static RectTransform Place(Transform row, string path, float center, float width)
+        {
+            var rect = (RectTransform)row.Find(path);
+            rect.anchorMin = rect.anchorMax = new Vector2(0, .5f);
+            rect.pivot = new Vector2(.5f, .5f);
+            rect.anchoredPosition = new Vector2(center, 0);
+            rect.sizeDelta = new Vector2(width, 35);
+            if (rect.TryGetComponent<Text>(out var text)) text.alignment = TextAnchor.MiddleCenter;
+            return rect;
+        }
+
+        private static void PlaceBadge(Transform row, string key, float center, float nameWidth)
+        {
+            var icon = Place(row, key, center, 35);
+            var label = Place(icon, "name", 39 + nameWidth * .5f, nameWidth);
+            label.GetComponent<Text>().alignment = TextAnchor.MiddleLeft;
         }
 
         internal void Show(LegacyOpeningLeague state, DateTime day) => ShowEdition(state, day, null);
@@ -79,7 +187,11 @@ namespace ESportsClub.Club
             root.gameObject.SetActive(true);
         }
 
-        internal void Close() => root.gameObject.SetActive(false);
+        internal void Close()
+        {
+            closeTeam?.Invoke();
+            root.gameObject.SetActive(false);
+        }
 
         private void Select(int cup)
         {
@@ -137,39 +249,76 @@ namespace ESportsClub.Club
             nextGroup.gameObject.SetActive(count > 1);
             previousGroup.interactable = group > 0;
             nextGroup.interactable = group + 1 < count;
-
+            played.text = Localize("场次", "Played");
+            points.text = Localize("积分", "Points");
+            LegacyOpeningCupView.BindCupLogo(artwork, league.WorldCupRewards(selection)?.Icon);
             var ranks = edition.GetGroupStandings(group);
+            int size = count == 0 ? definition.PoolSize(0) : ranks.Count;
             for (int i = 0; i < standings.Length; i++)
             {
-                bool visible = i < ranks.Count;
-                standings[i].transform.parent.gameObject.SetActive(visible);
-                if (!visible)
-                    continue;
-                var row = ranks[i];
-                standings[i].text = English ? FormattableString.Invariant(
-                    $"{i + 1,2}    {teams[row.TeamId].Name}   ·   Played {row.Played}  Pts {row.Points}") : FormattableString.Invariant(
-                    $"{i + 1,2}    {teams[row.TeamId].Name}   ·   {row.Played} 场  {row.Points} 分");
+                var row = standings[i];
+                row.gameObject.SetActive(i < size);
+                if (i >= size) continue;
+                var entry = i < ranks.Count ? ranks[i] : default;
+                var team = i < ranks.Count ? teams[entry.TeamId] : null;
+                row.Find("Rank").GetComponent<Text>().text = (i + 1).ToString();
+                row.Find("IsPlayer").gameObject.SetActive(team?.Id == league.PlayerTeam.Id);
+                row.Find("No").gameObject.SetActive(team == null);
+                row.Find("No").GetComponent<Text>().text = Localize("待定", "TBD");
+                ShowTeam(row.Find("ClubIcon"), team);
+                row.Find("Record").GetComponent<Text>().text = team == null ? "–" : entry.Played.ToString();
+                row.Find("Point").GetComponent<Text>().text = team == null ? "–" : entry.Points.ToString();
             }
 
             var fixtures = edition.KnockoutMatches;
             var scores = edition.SettledAiMatches.ToDictionary(result => result.Fixture.MatchId);
             for (int i = 0; i < knockoutMatches.Length; i++)
             {
-                bool visible = i < (fixtures.Count > 0 ? fixtures.Count : definition.KnockoutDates.Count);
-                knockoutMatches[i].transform.parent.gameObject.SetActive(visible);
-                if (!visible)
-                    continue;
-                if (fixtures.Count == 0)
-                {
-                    knockoutMatches[i].text = FormattableString.Invariant($"{LegacyTitleGameSettings.FormatShortDate(definition.KnockoutDates[i], true)}   ·   {Localize("等待晋级队伍", "Awaiting teams")}");
-                    continue;
-                }
-
-                var match = fixtures[i];
-                string result = GetMatchScore(match, scores.GetValueOrDefault(match.Id));
-                knockoutMatches[i].text = FormattableString.Invariant(
-                    $"{LegacyTitleGameSettings.FormatShortDate(match.Date, true)}   {teams[match.FirstTeamId].Name}   {result}   {teams[match.SecondTeamId].Name}");
+                bool announced = fixtures.Count > 0;
+                var row = knockoutMatches[i];
+                bool visible = i < (announced ? fixtures.Count : definition.KnockoutDates.Count);
+                row.gameObject.SetActive(visible);
+                if (!visible) continue;
+                var match = announced ? fixtures[i] : default;
+                var first = announced ? teams[match.FirstTeamId] : null;
+                var second = announced ? teams[match.SecondTeamId] : null;
+                ShowTeam(row.Find("Club1Icon"), first);
+                ShowTeam(row.Find("Club2Icon"), second);
+                bool ours = first?.Id == league.PlayerTeam.Id || second?.Id == league.PlayerTeam.Id;
+                row.Find("Kuang").gameObject.SetActive(ours);
+                row.Find("Image").GetComponent<Image>().color = ours
+                    ? new Color32(105, 159, 171, 78) : new Color32(78, 105, 127, 64);
+                row.Find("Time").GetComponent<Text>().text = FormatShortDate(announced ? match.Date : definition.KnockoutDates[i], true);
+                var score = Place(row, "Score", 220, announced ? 80 : 412).GetComponent<Text>();
+                score.text = announced ? GetMatchScore(match, scores.GetValueOrDefault(match.Id)) :
+                    Localize("等待晋级队伍", "Awaiting teams");
             }
+        }
+
+        private void ShowTeam(Transform icon, LegacyOpeningLeague.LeagueTeam team)
+        {
+            icon.gameObject.SetActive(team != null);
+            var name = icon.Find("name").GetComponent<Text>();
+            var link = name.GetComponent<Button>();
+            if (link != null) link.onClick.RemoveAllListeners();
+            if (team == null)
+            {
+                name.text = "";
+                return;
+            }
+            LegacyClubBadgeView.BindOriginal(icon).ShowNamedBadge(team.Name, team.BadgeFigure, league.IdentityEditConfig.Colors);
+            if (link == null) link = name.gameObject.AddComponent<Button>();
+            name.raycastTarget = true;
+            link.targetGraphic = name;
+            link.onClick.AddListener(() =>
+            {
+                if (closeTeam != null || !link.isActiveAndEnabled || !link.IsInteractable()) return;
+                LegacyTitleSettingsView.PlayClick();
+                // A past score still links to today's team, just like UIClubIcon in the draw.
+                closeTeam = LegacyOpeningCupView.OpenClubLink(link, root.parent, "World Cup Team", league,
+                    currentDate, team.Id, null, () => closeTeam = null);
+                if (closeTeam == null) status.text = Localize("该战队当前未注册。", "This team is not currently registered.");
+            });
         }
 
         private string GetMatchScore(LegacyOpeningWorldCup.Match match, LegacyOpeningAiMatchResult played)

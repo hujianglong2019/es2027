@@ -691,6 +691,10 @@ namespace ESportsClub.Editor
             var calendar = home.transform.Find("Club Schedule/Schedule Panel");
             calendar.Find("Open World Cups").GetComponent<Button>().onClick.Invoke();
             var view = calendar.Find("World Cup Calendar");
+            int CompletedWorldScores() => view.GetComponentsInChildren<Text>().Count(label =>
+                label.name == "Score" && label.transform.parent.name.StartsWith("World Cup Match ") &&
+                label.text.Contains(" - ") && label.transform.parent.Find("Club1Icon/name").GetComponent<Text>().text.Length > 0 &&
+                label.transform.parent.Find("Club2Icon/name").GetComponent<Text>().text.Length > 0);
             Require(view.Find("World Cup Year").GetComponent<Text>().text == "2018 年",
                 "The world cup calendar must open in the current career year.");
             view.Find("Previous World Cup Year").GetComponent<Button>().onClick.Invoke();
@@ -701,16 +705,16 @@ namespace ESportsClub.Editor
             Require(view.gameObject.activeInHierarchy && global.Groups.Count == 4 && global.ChampionTeamId.HasValue &&
                 view.GetComponentsInChildren<Text>().Any(label => label.name == "World Cup Qualification" &&
                     label.text.Contains("本队未入围")) &&
-                view.GetComponentsInChildren<Text>().Count(label => label.transform.parent.name.StartsWith("World Cup Match") &&
-                    !label.text.Contains("待赛")) == 7,
+                CompletedWorldScores() == 7,
                 "The historical career calendar must show all seven official Global Finals BO5 scores after reload.");
             view.Find("Next World Cup Group").GetComponent<Button>().onClick.Invoke();
             Require(view.Find("World Cup Group").GetComponent<Text>().text == "小组 B",
                 "The world cup view must allow switching between actual groups.");
             view.Find("World Cup Midseason").GetComponent<Button>().onClick.Invoke();
-            Require(view.GetComponentsInChildren<Text>().Count(label => label.transform.parent.name.StartsWith("World Cup Standing")) == 10 &&
-                view.GetComponentsInChildren<Text>().Count(label => label.transform.parent.name.StartsWith("World Cup Match") &&
-                    !label.text.Contains("待赛")) == 3,
+            Require(view.GetComponentsInChildren<Text>().Count(label => label.name == "Rank" &&
+                label.transform.parent.name.StartsWith("World Cup Standing ") &&
+                label.transform.parent.Find("ClubIcon/name").GetComponent<Text>().text.Length > 0) == 10 &&
+                CompletedWorldScores() == 3,
                 "The same career calendar must display all ten Midseason entrants and three actual BO5 scores.");
             calendar.Find("Toggle Standings").GetComponent<Button>().onClick.Invoke();
             Require(!view.gameObject.activeSelf && calendar.Find("Days").gameObject.activeInHierarchy,

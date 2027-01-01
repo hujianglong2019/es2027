@@ -665,7 +665,14 @@ namespace ESportsClub.Club
             press("Open World Cups");
             yield return null;
             press("World Cup Finals");
-            yield return null;
+            foreach (var step in Capture("WorldCalendar")) yield return step;
+            var worldCalendar = Rows("World Cup Calendar").Single();
+            require(worldCalendar.Find("World Cup Artwork/Icon").GetComponent<Image>().sprite != null &&
+                Rows("World Cup Standing ").All(row => row.Find("No").gameObject.activeInHierarchy &&
+                    !row.Find("ClubIcon").gameObject.activeInHierarchy) &&
+                Rows("World Cup Match ").All(row => row.Find("Score").GetComponent<Text>().text ==
+                    LegacyTitleGameSettings.Localize("等待晋级队伍", "Awaiting teams")),
+                "Do not reveal clubs in the calendar before qualification.");
             press("World Cup Details");
             foreach (var step in Capture("WorldFinals")) yield return step;
             require(Rows("Cup Entrant ").Length == 16 && button("Cup Entrant 1")?.IsInteractable() == false &&

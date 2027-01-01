@@ -183,6 +183,49 @@ namespace ESportsClub.Club
                     "Keep the same article, read state and single championship payment.");
             }
             foreach (var step in Capture("WorldPodiumBack")) yield return step;
+            press("Close Mailbox");
+            yield return null;
+            ClickStandalone(home.transform.Find("Btn_Date/bg").GetComponent<Button>());
+            yield return null;
+            press("Open World Cups");
+            foreach (var step in Capture("WorldCalendarFinals")) yield return step;
+            var calendar = button("World Cup Finals").transform.parent;
+            var completed = league.GetWorldCupStatus(cup, home.CurrentDate);
+            var opening = completed.GetGroupStandings(0);
+            var firstGame = completed.KnockoutMatches[0];
+            var names = completed.Groups.SelectMany(items => items).ToDictionary(item => item.Id);
+            Transform Match(int i) => calendar.Find($"World Cup Match {i + 1}");
+            Transform Row(int i) => calendar.Find($"World Cup Standing {i + 1}");
+            require(!button("World Cup Finals").IsInteractable() && completed.ChampionTeamId == player &&
+                Enumerable.Range(0, opening.Count).All(i =>
+                    Row(i).Find("ClubIcon/name").GetComponent<Text>().text == names[opening[i].TeamId].Name &&
+                    Row(i).Find("Record").GetComponent<Text>().text == opening[i].Played.ToString() &&
+                    Row(i).Find("Point").GetComponent<Text>().text == opening[i].Points.ToString()) &&
+                Enumerable.Range(0, completed.KnockoutMatches.Count).All(i =>
+                    Match(i).Find("Score").GetComponent<Text>().text.Contains(" - ") &&
+                    Match(i).Find("Club1Icon/name").GetComponent<Text>().text == names[completed.KnockoutMatches[i].FirstTeamId].Name &&
+                    Match(i).Find("Club2Icon/name").GetComponent<Text>().text == names[completed.KnockoutMatches[i].SecondTeamId].Name),
+                "Keep the official order, points and completed bracket in the calendar.");
+            foreach (var step in InspectClubLink(Match(0).Find("Club1Icon/name").GetComponent<Text>(),
+                firstGame.FirstTeamId, press, button, Capture, require, "CalendarPlayoffClub")) yield return step;
+            press("Next World Cup Group");
+            foreach (var step in Capture("WorldCalendarGroupB")) yield return step;
+            int top = completed.GetGroupStandings(1)[0].TeamId;
+            foreach (var step in InspectClubLink(Row(0).Find("ClubIcon/name").GetComponent<Text>(),
+                top, press, button, Capture, require, "CalendarRankClub")) yield return step;
+            require(Row(0).Find("ClubIcon/name").GetComponent<Text>().text == names[top].Name &&
+                calendar.Find("World Cup Group").GetComponent<Text>().text.EndsWith(" B", StringComparison.Ordinal),
+                "Closing the team must keep the selected group.");
+            press("World Cup Midseason");
+            foreach (var step in Capture("WorldCalendarMidseason")) yield return step;
+            require(!button("World Cup Midseason").IsInteractable() &&
+                league.Balance == balance + reward.Cash && league.CupPoints == points + reward.Points,
+                "Reviewing both tournaments cannot change the payment.");
+            press("Toggle Standings");
+            yield return null;
+            require(!calendar.gameObject.activeSelf, "Return to the calendar.");
+            press("Close Schedule");
+            yield return null;
             Debug.Log($"World title validated {cup} {day:yyyy-MM-dd} level={league.StartingLeagueLevel} award={reward.Cash} points={reward.Points}.");
         }
     }
