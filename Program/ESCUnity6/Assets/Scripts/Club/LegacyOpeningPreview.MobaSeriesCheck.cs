@@ -13,6 +13,44 @@ namespace ESportsClub.Club
 {
     public sealed partial class LegacyOpeningPreview
     {
+        private static void CheckMapBadges(Transform map, string page, Action<bool, string> require)
+        {
+            var corners = new Vector3[4];
+            Rect Bounds(Transform item)
+            {
+                ((RectTransform)item).GetWorldCorners(corners);
+                return Rect.MinMaxRect(corners[0].x, corners[0].y, corners[2].x, corners[2].y);
+            }
+            var area = Bounds(map);
+            var heroes = map.Find("Heroes");
+            var badges = new Rect[heroes.childCount];
+            for (int i = 0; i < heroes.childCount; ++i)
+            {
+                var hero = heroes.GetChild(i);
+                var cross = hero.Find("Fallen Hero").GetComponent<Image>();
+                var role = hero.Find("img_position").GetComponent<Image>();
+                var bar = hero.Find("HPBar");
+                bool alive = hero.GetComponent<Image>().enabled;
+                require(cross.enabled != alive && role.enabled == alive && bar.gameObject.activeSelf == alive &&
+                    hero.Find("Portrait").GetComponent<Image>().enabled == alive,
+                    $"Wrong map visibility at {page}, slot {i}.");
+                var box = Bounds(alive ? hero : cross.transform);
+                if (alive)
+                {
+                    var hp = Bounds(bar);
+                    box.xMin = hp.xMin;
+                    box.xMax = hp.xMax;
+                    box.yMax = Bounds(role.transform).yMax;
+                }
+                require(box.width > 0 && box.height > 0 && box.xMin >= area.xMin - .01f &&
+                    box.yMin >= area.yMin - .01f && box.xMax <= area.xMax + .01f && box.yMax <= area.yMax + .01f,
+                    $"Map badge outside the battlefield at {page}, slot {i}.");
+                for (int j = 0; j < i; ++j)
+                    require(!badges[j].Overlaps(box), $"Map badges overlap at {page}, slots {j} and {i}.");
+                badges[i] = box;
+            }
+        }
+
         private static IEnumerable InspectMapMovement(Transform hud, string page, Action<string> press,
             Func<string, IEnumerable> capture, Action<bool, string> require)
         {
@@ -25,6 +63,7 @@ namespace ESportsClub.Club
             require(heroes.Length == positions.Length * 2, "Expected two complete lineups.");
             void CheckPositions()
             {
+                CheckMapBadges(map, page, require);
                 for (int i = 0; i < heroes.Length; i++)
                 {
                     var hero = heroes[i];
@@ -109,6 +148,7 @@ namespace ESportsClub.Club
                 (ring.rectTransform.anchorMin + ring.rectTransform.anchorMax)).sqrMagnitude < 1e-9f;
             require(Aligned() && icon.GetComponent<Image>().enabled && ring.sprite.name == "cirle" &&
                 ring.color == Color.red, "Show the original red trade ring on the living attacker after seeking.");
+            CheckMapBadges(map, "ReplayTrade", require);
             foreach (var step in capture("ReplayTrade")) yield return step;
             press("Btn_Play");
             float until = Time.realtimeSinceStartup + 2;
@@ -182,6 +222,7 @@ namespace ESportsClub.Club
             require(icon.Find("img_position").GetComponent<Image>().enabled &&
                 icon.anchorMin.x > 0f && icon.anchorMax.x < 1f && icon.anchorMax.y < 1f,
                 "A returned champion must retain its role at the visible fountain.");
+            CheckMapBadges(map, "ReplayFountain", require);
             foreach (var step in capture("ReplayFountain")) yield return step;
             bar.value = 0f;
             require(rings.All(r => !r.enabled), "A second rewind must clear every ring.");
@@ -757,12 +798,16 @@ namespace ESportsClub.Club
                 if (phase == "MobaCup")
                 {
                     int ticks = games[^1].FinishedTick - MatchClock.StartingTick;
+                    CheckMapBadges(replayHud.Find("Map Area/Battlefield"), "ReplaySpawn", require);
+                    foreach (var step in Capture("ReplaySpawn")) yield return step;
                     foreach (var step in InspectLaneTrade(replayHud, bar, ticks, press, Capture, require)) yield return step;
                     foreach (var step in InspectMobaRecall(replayHud, bar, ticks, press, Capture, require)) yield return step;
                 }
                 int seconds = int.Parse(firstBlood.Substring(0, 2)) * 60 + int.Parse(firstBlood.Substring(3, 2));
                 bar.value = (seconds / MatchClock.SecondsPerTick - MatchClock.StartingTick) /
                     (float)(games[^1].FinishedTick - MatchClock.StartingTick);
+                if (phase == "MobaCup")
+                    CheckMapBadges(replayHud.Find("Map Area/Battlefield"), "FirstBloodReplay", require);
                 foreach (var step in Capture("FirstBloodReplay")) yield return step;
                 require(log.text.Contains(firstBlood) && MobaKillTips(replayHud).Any(t => t.text.Length > 0),
                     "Seeking to the first kill must restore the player tip and log entry.");

@@ -853,6 +853,15 @@ namespace ESportsClub.Club
             private float progress;
             private readonly Dictionary<Vector2Int, int> occupants = new();
             private readonly Dictionary<Vector2Int, int> placed = new();
+            private struct Badge
+            {
+                internal Vector2 From, To, Center;
+                internal float FromSize, ToSize, Size;
+                internal bool Fallen;
+            }
+            private readonly Badge[] badges;
+            private readonly List<Rect> damagedBars;
+            private bool movingHeroes;
             private Image encounterMarker;
             private int selectedPlayer;
 
@@ -871,6 +880,7 @@ namespace ESportsClub.Club
 
                 waveLayer = Rect("Creep Waves", chart, 0, 1, 0, 1);
                 towers = CreateMarkers("Towers", "Tower", initial.Towers.Count);
+                damagedBars = new List<Rect>(towers.Length);
                 inhibitors = new Image[towers.Length];
                 for (int i = 0; i < towers.Length; i++)
                 {
@@ -913,6 +923,7 @@ namespace ESportsClub.Club
                 selectedImage.sprite = selectionArt.sprite;
                 selectedImage.color = selectionArt.color;
                 players = CreateMarkers("Heroes", "Hero", portraits.Length);
+                badges = new Badge[players.Length];
                 heroPortraits = new Image[players.Length];
                 heroRoles = new Image[players.Length];
                 fallenHeroes = new Image[players.Length];
@@ -1040,13 +1051,18 @@ namespace ESportsClub.Club
 
             internal void Advance(float fraction, float elapsed = 0f)
             {
-                if (movement.Count == 0 && !channeling && !consuming) return;
+                if (movement.Count == 0 && !movingHeroes && !channeling && !consuming) return;
                 progress = Mathf.Clamp01(progress + fraction);
                 foreach (var step in movement)
                 {
                     var offset = step.From * (1f - progress);
                     step.Icon.anchorMin = step.Min + offset;
                     step.Icon.anchorMax = step.Max + offset;
+                }
+                if (movingHeroes)
+                {
+                    DrawHeroes();
+                    if (progress >= 1f) movingHeroes = false;
                 }
                 if (channeling) ShowRecalls();
                 if (consuming) ShowConsumeRings(elapsed);
@@ -1062,6 +1078,7 @@ namespace ESportsClub.Club
                 progress = 0f;
                 channeling = false;
                 consuming = false;
+                damagedBars.Clear();
                 for (int i = 0; i < towers.Length; i++)
                 {
                     var tower = frame.Towers[i];
@@ -1069,8 +1086,15 @@ namespace ESportsClub.Club
                     bool nexus = type == (int)LegacyMobaTowerType.Nexus;
                     int side = tower.Side + 1;
                     towers[i].sprite = MobaSprite(nexus ? $"base{side}" : $"tower{side}{(tower.Health <= 0 ? "dead" : "")}");
-                    Place(towers[i].rectTransform, tower.Position, nexus ? 1.10f : careerMap ? 1.05f : 0.83f);
+                    float size = nexus ? 1.10f : careerMap ? 1.05f : 0.83f;
+                    var icon = towers[i].rectTransform;
+                    Place(icon, tower.Position, size);
                     towerHealth[i].Show(tower.Health, always: false);
+                    if (tower.Health > 0f && tower.Health < 1f)
+                    {
+                        var at = Vector2.Scale(Center(icon), new Vector2(columns, rows));
+                        damagedBars.Add(new Rect(at.x - .56f * size, at.y + .36f * size, 1.12f * size, .3f * size));
+                    }
                     if (inhibitors[i] != null)
                         inhibitors[i].gameObject.SetActive(tower.Health > 0);
                 }
@@ -1101,13 +1125,14 @@ namespace ESportsClub.Club
                 placed.Clear();
                 foreach (var hero in frame.Players)
                     if (hero.Health > 0f)
-                        occupants[hero.Position] = occupants.GetValueOrDefault(hero.Position) + 1;
+                    {
+                        var tile = DisplayTile(hero.Position);
+                        occupants[tile] = occupants.GetValueOrDefault(tile) + 1;
+                    }
                 for (int i = 0; i < players.Length; i++)
                 {
                     var hero = frame.Players[i];
                     bool alive = hero.Health > 0f;
-                    var icon = players[i].rectTransform;
-                    var origin = Center(icon);
                     bool fromChannel = recallSteps[i] != 0;
                     // Backbase calls OnRespawn, which resets the render position. Do
                     // not interpolate a successful recall across the entire map.
@@ -1125,18 +1150,14 @@ namespace ESportsClub.Club
                     heroRoles[i].enabled = alive;
                     fallenHeroes[i].enabled = !alive;
                     heroHealth[i].Show(hero.Health, always: true);
-                    if (!alive)
-                    {
-                        Place(players[i].rectTransform, hero.Position, 0.84f);
-                        continue;
-                    }
-                    int index = placed.GetValueOrDefault(hero.Position);
-                    placed[hero.Position] = index + 1;
-                    PlaceHero(icon, hero.Position, occupants[hero.Position], index);
-                    if (moving) MoveFrom(icon, origin);
+                    var tile = DisplayTile(hero.Position);
+                    int index = placed.GetValueOrDefault(tile);
+                    if (alive) placed[tile] = index + 1;
+                    PlaceHero(ref badges[i], tile, alive ? occupants[tile] : 0, index, moving);
                 }
 
-                if (movement.Count > 0 || channeling || consuming) Advance(0f);
+                if (!movingHeroes) DrawHeroes();
+                if (movingHeroes || movement.Count > 0 || channeling || consuming) Advance(0f);
                 else UpdateSelection();
             }
 
@@ -1203,25 +1224,162 @@ namespace ESportsClub.Club
                 return image;
             }
 
-            private void PlaceHero(RectTransform icon, Vector2Int tile, int count, int index)
+            private Vector2Int DisplayTile(Vector2Int tile)
             {
-                // Both maps draw the fountain one tile in from the simulated spawn corner.
+                // Group by the visible fountain, including heroes already on the first lane tile.
                 if (tile == Vector2Int.zero)
-                    tile = Vector2Int.one;
-                else if (tile.x == columns - 1 && tile.y == rows - 1)
-                    tile -= Vector2Int.one;
+                    return Vector2Int.one;
+                return tile.x == columns - 1 && tile.y == rows - 1 ? tile - Vector2Int.one : tile;
+            }
 
+            private void PlaceHero(ref Badge badge, Vector2Int tile, int count, int index, bool moving)
+            {
+                badge.Fallen = count == 0;
+                if (badge.Fallen)
+                {
+                    badge.To = (Vector2)tile + Vector2.one * .5f;
+                    return;
+                }
                 // Clamp a stack as one unit so the edge never collapses two badges onto one another.
                 int width = Mathf.CeilToInt(Mathf.Sqrt(count));
                 int height = (count + width - 1) / width;
                 float size = count == 1 ? 1.30f : count == 2 ? 0.96f : 0.80f;
-                float dx = size * 1.06f, dy = size * 1.52f;
+                float dx = size * 1.16f, dy = size * 1.52f;
                 float spanX = (width - 1) * dx * .5f, spanY = (height - 1) * dy * .5f;
                 float x = Mathf.Clamp(tile.x + .5f, spanX + dx * .5f, columns - spanX - dx * .5f);
                 float y = Mathf.Clamp(tile.y + .5f, spanY + size * .5f, rows - spanY - size);
-                var offset = new Vector2(x - tile.x - .5f + index % width * dx - spanX,
-                    y - tile.y - .5f + index / width * dy - spanY);
-                Place(icon, tile, size, offset);
+                var center = new Vector2(x + index % width * dx - spanX, y + index / width * dy - spanY);
+                // Ease into a small clearance above/below a damaged tower bar with the regular tween.
+                foreach (var bar in damagedBars)
+                {
+                    float offset = center.y + .79f * size - bar.center.y;
+                    float clearance = .19f * size + bar.height * .5f;
+                    if (Mathf.Abs(center.x - bar.center.x) < bar.width * .5f + .46f * size &&
+                        Mathf.Abs(offset) < clearance)
+                        center.y += Mathf.Sign(offset) * clearance - offset;
+                }
+                badge.From = moving ? badge.To : center;
+                badge.FromSize = moving ? badge.ToSize : size;
+                badge.To = center;
+                badge.ToSize = size;
+                movingHeroes |= badge.From != center || badge.FromSize != size;
+            }
+
+            // Work in map tiles, independent of canvas scale. Always start from the unadjusted
+            // tween, never from last frame's separation, so pauses and rewinds cannot accumulate drift.
+            private void DrawHeroes()
+            {
+                for (int i = 0; i < badges.Length; ++i)
+                {
+                    ref var a = ref badges[i];
+                    if (a.Fallen) continue;
+                    a.Center = Vector2.Lerp(a.From, a.To, progress);
+                    a.Size = Mathf.Lerp(a.FromSize, a.ToSize, progress);
+                    for (int j = 0; j < i; ++j)
+                    {
+                        ref var b = ref badges[j];
+                        if (b.Fallen) continue;
+                        var d = a.Center - b.Center;
+                        // HPBar spans 1.12 diameters; img_position reaches .96 above the center.
+                        float fit = Mathf.Max(.8f, Mathf.Max(Mathf.Abs(d.x) / 1.16f, Mathf.Abs(d.y) / 1.52f));
+                        a.Size = Mathf.Min(a.Size, fit);
+                        b.Size = Mathf.Min(b.Size, fit);
+                        // Give crossing paths a small sideways arc instead of swapping sides in one frame.
+                        var start = a.From - b.From;
+                        var finish = a.To - b.To;
+                        if (progress > 0 && progress < 1 && Vector2.Dot(start, finish) < 0)
+                        {
+                            var normal = Vector2.Perpendicular(finish - start).normalized;
+                            float side = Vector2.Dot(start, normal);
+                            float bend = Mathf.Max(0, .82f - Mathf.Abs(side)) * Mathf.Sign(side);
+                            var arc = normal * (bend * 2f * progress * (1f - progress));
+                            a.Center += arc;
+                            b.Center -= arc;
+                        }
+                    }
+                }
+                SeparateHeroes();
+                var scale = new Vector2(1f / columns, 1f / rows);
+                for (int i = 0; i < badges.Length; ++i)
+                {
+                    ref var badge = ref badges[i];
+                    if (badge.Fallen) PlaceFallen(i);
+                    var icon = players[i].rectTransform;
+                    var half = Vector2.one * (.5f * badge.Size);
+                    icon.anchorMin = Vector2.Scale(badge.Center - half, scale);
+                    icon.anchorMax = Vector2.Scale(badge.Center + half, scale);
+                }
+            }
+
+            private void SeparateHeroes()
+            {
+                for (int i = 0; i < badges.Length; ++i)
+                    if (!badges[i].Fallen) ClampBadge(ref badges[i]);
+                // Adjacent stacks can touch even at the smallest existing stack scale.
+                // Most frames need only one pass. Limit the work even for ten champions at a corner.
+                for (int pass = 0; pass < 48; pass++)
+                {
+                    bool separated = false;
+                    for (int i = 0; i < badges.Length; ++i)
+                    {
+                        ref var a = ref badges[i];
+                        if (a.Fallen) continue;
+                        for (int j = 0; j < i; ++j)
+                        {
+                            ref var b = ref badges[j];
+                            if (b.Fallen) continue;
+                            var d = a.Center - b.Center;
+                            float w = .58f * (a.Size + b.Size);
+                            float h = .52f * (a.Size + b.Size) + .48f * (d.y > 0 ? b.Size : a.Size);
+                            float gap = Mathf.Max(Mathf.Abs(d.x) / w, Mathf.Abs(d.y) / h);
+                            if (gap >= .999f) continue;
+                            var shift = gap < .001f ? Vector2.right * w : d * (1f / gap - 1f);
+                            a.Center += shift * .5f;
+                            b.Center -= shift * .5f;
+                            ClampBadge(ref a);
+                            ClampBadge(ref b);
+                            separated = true;
+                        }
+                    }
+                    if (!separated) break;
+                }
+            }
+
+            private void ClampBadge(ref Badge badge)
+            {
+                badge.Center.x = Mathf.Clamp(badge.Center.x, .58f * badge.Size, columns - .58f * badge.Size);
+                badge.Center.y = Mathf.Clamp(badge.Center.y, .5f * badge.Size, rows - badge.Size);
+            }
+
+            private void PlaceFallen(int index)
+            {
+                // Keep living champions in place. Move only overlapping crosses to nearby free space.
+                ref var badge = ref badges[index];
+                badge.Size = .84f;
+                for (int radius = 0; radius <= 8; radius++)
+                for (int y = -radius; y <= radius; y++)
+                for (int x = -radius; x <= radius; x++)
+                {
+                    if (Mathf.Abs(x) + Mathf.Abs(y) != radius) continue;
+                    var point = badge.To + new Vector2(x, y) * .6f;
+                    if (point.x < .42f || point.x > columns - .42f || point.y < .42f || point.y > rows - .42f)
+                        continue;
+                    bool free = true;
+                    for (int j = 0; j < badges.Length; ++j)
+                    {
+                        ref var other = ref badges[j];
+                        if (other.Fallen && j >= index) continue;
+                        var d = point - other.Center;
+                        if (Mathf.Abs(d.x) >= .44f + .56f * other.Size || d.y <= -.44f - .5f * other.Size ||
+                            d.y >= .44f + (other.Fallen ? .5f : .96f) * other.Size) continue;
+                        free = false;
+                        break;
+                    }
+                    if (!free) continue;
+                    badge.Center = point;
+                    return;
+                }
+                badge.Center = badge.To;
             }
 
             private void Place(RectTransform marker, Vector2Int tile, float size, Vector2 offset = default)
