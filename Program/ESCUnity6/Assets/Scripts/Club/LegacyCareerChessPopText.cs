@@ -20,9 +20,13 @@ namespace ESportsClub.Club
             internal Vector2Int Cell;
             internal float Time;
             internal float Lift;
+            internal float Left, Right;
+            internal Vector2 Offset;
+            internal bool Placed;
         }
 
         private readonly List<Entry> entries = new();
+        private readonly List<Rect> occupied = new(20);
         private readonly RectTransform viewport;
         private readonly Font font;
         private readonly LegacyCareerChessStage stage;
@@ -86,13 +90,16 @@ namespace ESportsClub.Club
             free.Caption.gameObject.SetActive(true);
             free.Caption.text = message;
             free.Caption.color = color;
-            free.Caption.resizeTextMaxSize = message.Length > 5 ? 30 : 50;
+            free.Caption.fontSize = free.Caption.resizeTextMaxSize = message.Length > 5 ? 30 : 50;
+            float half = Mathf.Min(free.Caption.preferredWidth, free.Caption.rectTransform.rect.width) * .5f;
+            free.Left = free.Right = half + 4f;
             free.Group.alpha = 0;
             free.Advantage.gameObject.SetActive(advantage);
             if (advantage)
             {
                 free.Advantage.color = color;
-                free.Advantage.rectTransform.anchoredPosition = Vector2.left * (free.Caption.preferredWidth * .5f + 22);
+                free.Advantage.rectTransform.anchoredPosition = Vector2.left * (half + 22);
+                free.Left += 40;
             }
         }
 
@@ -117,6 +124,94 @@ namespace ESportsClub.Club
             return entry;
         }
 
+        // Both the HUD and the board fill the same viewport. Reserve the entire rise,
+        // including the advantage star, before the fade starts. Staggered hits on the
+        // same cell share a translation so their relative timing and spacing survive.
+        internal void Arrange(Rect[] bars, int count)
+        {
+            occupied.Clear();
+            foreach (var entry in entries)
+                entry.Placed = !entry.Caption.gameObject.activeSelf;
+            foreach (var first in entries)
+            {
+                if (first.Placed)
+                    continue;
+                if (occupied.Count == 0)
+                    for (int i = 0; i < count; i++)
+                        Reserve(bars[i]);
+                var size = viewport.rect.size;
+                var anchor = stage.Viewport(first.Cell, 2f);
+                var origin = Vector2.Scale(size, anchor);
+                float left = 0, right = 0, low = first.Lift, high = first.Lift;
+                foreach (var item in entries)
+                {
+                    if (item.Placed || item.Cell != first.Cell)
+                        continue;
+                    left = Mathf.Max(left, item.Left);
+                    right = Mathf.Max(right, item.Right);
+                    low = Mathf.Min(low, item.Lift);
+                    high = Mathf.Max(high, item.Lift);
+                }
+                var path = Rect.MinMaxRect(origin.x - left, origin.y + low - CaptionHeight / 2,
+                    origin.x + right, origin.y + high + Rise + CaptionHeight / 2);
+                var offset = ClearPath(path, size);
+                path.position += offset;
+                Reserve(path);
+                foreach (var item in entries)
+                {
+                    if (item.Placed || item.Cell != first.Cell)
+                        continue;
+                    item.Placed = true;
+                    item.Offset = offset;
+                    var box = item.Caption.rectTransform;
+                    box.anchorMin = box.anchorMax = anchor;
+                    box.anchoredPosition = offset + Vector2.up * (item.Lift + Rise * Mathf.Max(0, item.Time));
+                }
+            }
+        }
+
+        private void Reserve(Rect area)
+        {
+            int at = occupied.Count;
+            while (at > 0 && occupied[at - 1].yMin > area.yMin)
+                at--;
+            occupied.Insert(at, area);
+        }
+
+        private Vector2 ClearPath(Rect path, Vector2 size)
+        {
+            // For a fixed horizontal offset, the lowest clear path is found in one
+            // bottom-to-top pass. Try the original column and each neighbouring edge.
+            var best = Vector2.zero;
+            float cost = float.PositiveInfinity;
+            Try(0);
+            foreach (var area in occupied)
+            {
+                Try(area.xMin - path.xMax - 1);
+                Try(area.xMax - path.xMin + 1);
+            }
+            return best;
+
+            void Try(float x)
+            {
+                x = Mathf.Clamp(x, -path.xMin, size.x - path.xMax);
+                if (x * x >= cost)
+                    return;
+                float y = Mathf.Max(0, -path.yMin);
+                foreach (var area in occupied)
+                    if (path.xMax + x > area.xMin && path.xMin + x < area.xMax &&
+                        path.yMax + y > area.yMin && path.yMin + y < area.yMax)
+                        y = area.yMax - path.yMin + 1;
+                float overlap = Mathf.Max(0, path.yMax + y - size.y + 110f);
+                float distance = x * x + y * y + 4 * overlap * overlap;
+                if (distance < cost)
+                {
+                    cost = distance;
+                    best = new Vector2(x, y);
+                }
+            }
+        }
+
         internal void Tick(float seconds)
         {
             foreach (var entry in entries)
@@ -131,9 +226,7 @@ namespace ESportsClub.Club
                     entry.Caption.gameObject.SetActive(false);
                     continue;
                 }
-                var box = entry.Caption.rectTransform;
-                box.anchorMin = box.anchorMax = stage.Viewport(entry.Cell, 2f);
-                box.anchoredPosition = Vector2.up * (entry.Lift + Rise * entry.Time);
+                entry.Caption.rectTransform.anchoredPosition = entry.Offset + Vector2.up * (entry.Lift + Rise * entry.Time);
                 entry.Group.alpha = 1 - Mathf.Abs(2 * entry.Time - 1);
             }
         }

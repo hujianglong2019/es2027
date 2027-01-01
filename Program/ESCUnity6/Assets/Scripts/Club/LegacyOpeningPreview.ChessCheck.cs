@@ -429,6 +429,38 @@ namespace ESportsClub.Club
             yield return new WaitForSecondsRealtime(3.6f);
             require(GameObject.Find("Original Chess Target") == null && GameObject.Find("Original Chess Skill") == null &&
                 GameObject.Find("Original Chess Actor") != null && Silent(), "Target or skill card failed to close.");
+            Rect HealthArea(Text number)
+            {
+                var bar = number.transform.parent;
+                var border = RectTransformUtility.CalculateRelativeRectTransformBounds(viewportRect, bar.Find("HP/kuang"));
+                var label = RectTransformUtility.CalculateRelativeRectTransformBounds(viewportRect, number.transform);
+                var icon = RectTransformUtility.CalculateRelativeRectTransformBounds(viewportRect, bar.Find("skill/value"));
+                var area = Rect.MinMaxRect(Mathf.Min(icon.min.x, border.min.x), Mathf.Min(icon.min.y, border.min.y),
+                    border.max.x, Mathf.Max(label.max.y, icon.max.y));
+                require(number.isActiveAndEnabled && number.cachedTextGenerator.vertexCount > 0 &&
+                    label.center.y > border.max.y && area.width > 0, "Hidden health or invalid frame: " + number.name);
+                return area;
+            }
+            void CheckFloatingPaths(params Text[] captions)
+            {
+                Canvas.ForceUpdateCanvases();
+                var bars = GetComponentsInChildren<Text>().Where(t =>
+                    t.name.StartsWith("Career Chess Health Value", StringComparison.Ordinal)).Select(HealthArea).ToArray();
+                var shown = new List<Rect>();
+                foreach (var caption in captions)
+                {
+                    var box = caption.rectTransform;
+                    Vector2 center = viewportRect.InverseTransformPoint(box.TransformPoint(box.rect.center));
+                    float half = Mathf.Min(box.rect.width, caption.preferredWidth) * .5f;
+                    var area = new Rect(center.x - half, center.y + box.rect.yMin, half * 2, box.rect.height);
+                    var marker = box.Find("Attack Advantage");
+                    if (marker.gameObject.activeSelf)
+                        area.xMin = RectTransformUtility.CalculateRelativeRectTransformBounds(viewportRect, marker).min.x;
+                    require(!bars.Any(other => area.Overlaps(other)) && !shown.Any(other => area.Overlaps(other)),
+                        $"Floating result {caption.text} at {area} overlaps health or another caption.");
+                    shown.Add(area);
+                }
+            }
             void CheckHealthSpacing()
             {
                 Canvas.ForceUpdateCanvases();
@@ -436,14 +468,7 @@ namespace ESportsClub.Club
                 for (int i = 0; i < health.Length; i++)
                 {
                     var number = health[i];
-                    var bar = number.transform.parent;
-                    var border = RectTransformUtility.CalculateRelativeRectTransformBounds(bar.parent, bar.Find("HP/kuang"));
-                    var label = RectTransformUtility.CalculateRelativeRectTransformBounds(bar.parent, number.transform);
-                    var icon = RectTransformUtility.CalculateRelativeRectTransformBounds(bar.parent, bar.Find("skill/value"));
-                    areas[i] = Rect.MinMaxRect(Mathf.Min(icon.min.x, border.min.x), Mathf.Min(icon.min.y, border.min.y),
-                        border.max.x, Mathf.Max(label.max.y, icon.max.y));
-                    require(number.isActiveAndEnabled && number.cachedTextGenerator.vertexCount > 0 &&
-                        label.center.y > border.max.y && areas[i].width > 0, "Hidden health or invalid frame: " + number.name);
+                    areas[i] = HealthArea(number);
                     for (int j = 0; j < i; j++)
                         require(!areas[i].Overlaps(areas[j]),
                             $"Overlapping chess health frames: {number.name} {areas[i]} and {health[j].name} {areas[j]}.");
@@ -923,6 +948,8 @@ namespace ESportsClub.Club
                 primaryText.rectTransform.anchoredPosition.y - followUpText.rectTransform.anchoredPosition.y >=
                 followUpText.rectTransform.rect.height - .1f,
                 "Show both localized action changes without overlapping the triggered technique.");
+            CheckFloatingPaths(primaryText);
+            CheckFloatingPaths(followUpText);
             foreach (var item in WaitForScreen(snapshot("ChessTechniqueHit"))) yield return item;
             float openingLimit = Time.realtimeSinceStartup + 5;
             while (openingBanner.gameObject.activeSelf && Time.realtimeSinceStartup < openingLimit)
@@ -1096,6 +1123,37 @@ namespace ESportsClub.Club
             press("Resume Player Career Chess");
             require(board.Capture().ActiveIndex == packed.ActiveIndex && board.LastAttack == null &&
                 board.LastTalent == null && !board.CanUndoMove, "Inspecting techniques must leave the turn untouched.");
+            view.Hide();
+
+            // Quiet Song creates five simultaneous action captions in the LG final.
+            var singers = Team(6, 16);
+            singers[4] = Player(10, 9, 4, 301, 1, 6, 4, 20, 6, new[] { 0, 0, 0, 104, 6, 0 }, true, 50004);
+            board = new LegacyCareerChessBoard(new Random(1729), new LegacyCareerChessEventInput(
+                LegacyCareerChessEventKind.Gank, 0, 0, Team(1, 5), singers));
+            Show(board);
+            foreach (var step in AwaitActorCard()) yield return step;
+            press("Player Career Chess Talent");
+            yield return null;
+            self = board.Capture().ActivePiece.Location;
+            require(board.GetLegalTalentTargets().Contains(self) && board.PreviewTalentTargets(self).Count == 5,
+                "The singer must be able to target itself and reach all five allies.");
+            Tap(self);
+            while (view.ChargingTalent) yield return null;
+            var chorus = GetComponentsInChildren<Text>().Where(t => t.name == "Career Chess Floating Result" &&
+                t.text.StartsWith(counter + "+", StringComparison.Ordinal)).ToArray();
+            require(board.LastTalent?.TalentId == 50004 && board.LastActionChanges.Count == 5 && chorus.Length == 5,
+                "Show each ally's action gain once.");
+            CheckFloatingPaths(chorus);
+            until = Time.realtimeSinceStartup + 3;
+            while (chorus.Any(t => t.GetComponent<CanvasGroup>().alpha < .3f) && Time.realtimeSinceStartup < until)
+                yield return null;
+            require(chorus.All(t => t.isActiveAndEnabled && t.GetComponent<CanvasGroup>().alpha >= .3f),
+                "All five action gains must appear together.");
+            CheckFloatingPaths(chorus);
+            orbit.scrollDelta = Vector2.down * 100;
+            field.OnScroll(orbit);
+            CheckFloatingPaths(chorus);
+            foreach (var item in WaitForScreen(snapshot("ChessTeamActionGain"))) yield return item;
             view.Hide();
 
             // Chen Ran and Luo Han both teach a one-turn LockMove. Exhausting the
@@ -1406,6 +1464,9 @@ namespace ESportsClub.Club
             // PopText waits .2s, then fades in over .5s of the view's unscaled clock. Check this
             // shot's own rendered digits during that fade, without racing a real-time sleep.
             string redDamage = ((int)redShot.Damage).ToString();
+            var redCaption = GetComponentsInChildren<Text>().Single(t =>
+                t.name == "Career Chess Floating Result" && t.text == redDamage);
+            CheckFloatingPaths(redCaption);
             bool RedDamageVisible() => VisibleChange(redDamage) is { isActiveAndEnabled: true } label &&
                 !label.canvasRenderer.cull && label.cachedTextGenerator.characterCountVisible >= redDamage.Length &&
                 label.GetComponent<CanvasGroup>().alpha >= .5f;
@@ -1414,6 +1475,7 @@ namespace ESportsClub.Club
                 yield return null;
             require(ReferenceEquals(board.LastAttack, redShot) && Floating() && RedDamageVisible(),
                 $"The tower caption must show its actual damage ({redDamage}) on the first impact.");
+            CheckFloatingPaths(redCaption);
             foreach (var item in WaitForScreen(snapshot("ChessTowerHit"))) yield return item;
             foreach (var item in WaitForScreen(towerShot)) yield return item;
             foreach (var item in WaitForScreen(flying)) yield return item;

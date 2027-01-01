@@ -192,6 +192,7 @@ namespace ESportsClub.Club
         }
 
         private readonly HealthPlacement[] placements = new HealthPlacement[10];
+        private readonly Rect[] healthBounds = new Rect[10];
 
         // Keep the original HP anchor until projected bars meet in the full-board view.
         // Work in HUD coordinates so the same spacing holds at either canvas scale.
@@ -200,7 +201,8 @@ namespace ESportsClub.Club
             Vector2 size = healthContainer.rect.size;
             var hp = (RectTransform)healthFill[0].transform.parent;
             var iconMin = SkillOffset + SkillValueOffset - Vector2.one * (AttackIconSize * .5f);
-            float spacing = hp.anchoredPosition.x + hp.rect.xMax - iconMin.x + 8f;
+            float width = hp.anchoredPosition.x + hp.rect.xMax - iconMin.x;
+            float spacing = width + 8f;
             int count = 0;
             for (int i = 0; i < frame.Pieces.Count; i++)
             {
@@ -257,7 +259,10 @@ namespace ESportsClub.Club
                         current.Point.y = Mathf.Max(current.Point.y, front.Point.y + front.Height);
                 }
                 current.Bar.anchoredPosition = current.Point - current.Origin;
+                // The imported frame extends 1.5 px beyond the HP image on the right.
+                healthBounds[i] = new Rect(current.Point + iconMin, new Vector2(width + 2f, current.Height));
             }
+            popText.Arrange(healthBounds, count);
         }
 
         // EMMobaWarChessHeroHud has four slots. Longer descriptions remain in the participant panel.
