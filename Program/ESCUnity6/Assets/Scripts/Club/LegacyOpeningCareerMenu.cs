@@ -53,9 +53,14 @@ namespace ESportsClub.Club
             root.transform.Find("ManagerMode_ModNewGame").gameObject.SetActive(false);
 
             BindMenu(title, "EnterMode", "Enter Career Game", () => Select(Page.Modes));
-            BindMenu(title, "Mod", "Open Career Workshop", null, true);
+            var workshop = BindMenu(title, "Mod", "Open Career Workshop", null, true);
             BindMenu(title, "Setting", "Open Career Title Settings", showSettings);
-            BindMenu(title, "Register", "Register Career Player", null);
+            // UILogin.ShowRegsiter opens the distribution client's online browser.
+            // The original registration row has no second line of its own.
+            var register = title.Find("Register");
+            if (register.Find("Newgame1 (1)") == null)
+                Object.Instantiate(workshop.transform.Find("Newgame1 (1)"), register, false).name = "Newgame1 (1)";
+            BindMenu(title, "Register", "Register Career Player", null, true);
             BindMenu(title, "Exit", "Exit Career Game", () => exitDialog.SetActive(true));
 
             BindMenu(modes, "ManagerMode", "Open Career Manager Mode", () => Select(Page.Manager));

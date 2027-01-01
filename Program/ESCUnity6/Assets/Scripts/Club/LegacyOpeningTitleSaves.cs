@@ -48,7 +48,7 @@ namespace ESportsClub.Club
             try
             {
                 var copy = LegacyOriginalSavePreview.Read(path);
-                string mode = copy.Story ? Localize("故事模式", "Story Mode") : Localize("经理模式", "Career Mode");
+                string mode = copy.Story ? Localize("故事模式", "Story Mode") : Localize("经理模式", "Manager Mode");
                 string level = Localize("等级", "Level");
                 string details = $"{level} {copy.Level}";
                 void Counts<TKey, TValue>(string caption, KeyValuePair<TKey, TValue>[] entries)

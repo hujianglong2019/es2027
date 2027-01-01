@@ -1207,6 +1207,25 @@ namespace ESportsClub.Club
             press("Button_OK");
             foreach (var step in Capture("Confirmed")) yield return step;
             require(titleSettings == null && LegacyTitleGameSettings.English == english, "Did not commit language.");
+            void Caption(Button item, string name, string expected)
+            {
+                var text = item.transform.Find(name).GetComponent<Text>();
+                require(text.isActiveAndEnabled && text.text == expected &&
+                    text.cachedTextGenerator.characterCountVisible >= expected.Length &&
+                    text.cachedTextGenerator.lineCount == 1, "Incomplete title caption: " + expected);
+            }
+            var registration = button("Register Career Player");
+            require(!registration.interactable, "Offline player registration must stay unavailable.");
+            Caption(registration, "Newgame1", english ? "Player Registration" : "选手注册");
+            Caption(registration, "Newgame1 (1)", english ? "Unavailable in this build" : "本版本未开放");
+            press("Enter Career Game");
+            yield return new WaitForSecondsRealtime(.6f);
+            foreach (var step in Capture("Modes")) yield return step;
+            Caption(button("Open Career Manager Mode"), "Newgame1", english ? "Manager Mode" : "经理模式");
+            Caption(button("Open Career Story Mode"), "Newgame1", english ? "Story Mode" : "故事模式");
+            press("Back To Career Title");
+            yield return new WaitForSecondsRealtime(.6f);
+            require(button("Open Career Title Settings") != null, "Return from modes to the title.");
         }
 
         private IEnumerator CheckStandalone(string phase)
