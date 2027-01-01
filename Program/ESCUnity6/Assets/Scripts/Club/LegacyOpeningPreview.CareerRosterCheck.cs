@@ -265,10 +265,34 @@ namespace ESportsClub.Club
             press("Open Career Home Team");
             yield return new WaitForSecondsRealtime(.6f);
             foreach (var step in capture("Team")) yield return step;
+            var travel = (LegacyPlayerCareerFreeTimeView)typeof(LegacyPlayerCareerView).GetField("freeTime",
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).GetValue(playerCareer);
+            var members = career.TeamMembers();
+            bool Highlighted(int member) => button("Career Team Card " + member).transform.Find("Select").gameObject.activeInHierarchy;
+            require(Highlighted(members.First()) && travel.TryMenuShortcut(KeyCode.UpArrow) && Highlighted(members.Last()) &&
+                travel.TryMenuShortcut(KeyCode.DownArrow) && Highlighted(members.First()),
+                "Cycle through the roster and wrap without opening a profile or leaving the team tab.");
+            require(travel.TryMenuShortcut(KeyCode.LeftArrow) && button("Open Career Status Details") != null,
+                "Left from the team list must open Status.");
+            yield return null;
+            require(travel.TryMenuShortcut(KeyCode.RightArrow) && button("Open Career Team Details") != null,
+                "Right from Status must reopen the team list.");
+            yield return null;
+            require(travel.TryMenuShortcut(KeyCode.RightArrow) && button("Career Catalog Skill Help") != null &&
+                button("Open Career Team Details") == null, "Right from the team list must open Heroes.");
+            yield return new WaitForSecondsRealtime(.6f);
+            foreach (var step in capture("TeamToHeroes")) yield return step;
+            press("BtnRelation");
+            yield return new WaitForSecondsRealtime(.6f);
+            press("BtnTeam");
+            yield return new WaitForSecondsRealtime(.6f);
+            require(Highlighted(members.First()) && File.ReadAllText(path) == changed,
+                "Return from Relationships to the first team card without changing the save.");
             int teammate = career.TeamMembers().First(id => id > 0);
             press("Career Team Card " + teammate);
             foreach (var step in capture("Member")) yield return step;
-            require(button("Open Career Member Bag") != null, "Use food on a teammate.");
+            require(button("Open Career Member Bag") != null && !travel.TryMenuShortcut(KeyCode.LeftArrow) &&
+                !travel.TryMenuShortcut(KeyCode.RightArrow), "The open teammate sheet owns the arrow keys and the food action.");
             press(Hero().name);
             yield return new WaitForSecondsRealtime(.6f);
             foreach (var step in capture("TeamPool")) yield return step;

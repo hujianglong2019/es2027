@@ -551,7 +551,9 @@ namespace ESportsClub.Club
             switch (key)
             {
                 case KeyCode.Q: SwitchLineup(); break;
+                case KeyCode.UpArrow when Listing:
                 case KeyCode.LeftArrow: Change(-1); break;
+                case KeyCode.DownArrow when Listing:
                 case KeyCode.RightArrow: Change(1); break;
                 case KeyCode.Space:
                     if (Listing) OpenSelected();

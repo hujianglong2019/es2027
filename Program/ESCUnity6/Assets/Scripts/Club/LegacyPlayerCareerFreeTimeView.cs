@@ -391,6 +391,36 @@ namespace ESportsClub.Club
             root.gameObject.SetActive(false);
         }
 
+        private static readonly KeyCode[] MenuKeys =
+            { KeyCode.A, KeyCode.LeftArrow, KeyCode.D, KeyCode.RightArrow, KeyCode.UpArrow, KeyCode.DownArrow };
+
+        private bool MenuTabsVisible => activePage == 5 || (activePage == 4 ? foodView.CanSwitchPage : scout.InTeamMenu);
+
+        // UICareerNavigationBar owns Left/Right above the team list. The player sheet
+        // takes over those keys only after the selected card has been opened.
+        internal bool TryMenuShortcut(KeyCode key)
+        {
+            if (navigation == null || !navigation.gameObject.activeInHierarchy || !MenuTabsVisible ||
+                (foodView.IsOpen && !foodView.InNavigation))
+                return false;
+            switch (key)
+            {
+                case KeyCode.A:
+                case KeyCode.LeftArrow:
+                    ChangePage(activePage - 1);
+                    return true;
+                case KeyCode.D:
+                case KeyCode.RightArrow:
+                    ChangePage(activePage + 1);
+                    return true;
+                case KeyCode.UpArrow or KeyCode.DownArrow when activePage == 1:
+                    scout.Shortcut(key);
+                    return true;
+                default:
+                    return false;
+            }
+        }
+
         internal void UpdateShortcuts()
         {
             TickCityReward();
@@ -398,22 +428,10 @@ namespace ESportsClub.Club
                 return;
             if (navigation != null && navigation.gameObject.activeSelf)
             {
-                bool tabVisible = activePage == 5 || (activePage == 4 ? foodView.CanSwitchPage : scout.InTeamMenu);
-                tabs.gameObject.SetActive(tabVisible);
-                if (tabVisible && (!foodView.IsOpen || foodView.InNavigation))
-                {
-                    bool arrows = activePage != 1;
-                    if (Input.GetKeyDown(KeyCode.A) || arrows && Input.GetKeyDown(KeyCode.LeftArrow))
-                    {
-                        ChangePage(activePage - 1);
+                tabs.gameObject.SetActive(MenuTabsVisible);
+                foreach (var key in MenuKeys)
+                    if (Input.GetKeyDown(key) && TryMenuShortcut(key))
                         return;
-                    }
-                    if (Input.GetKeyDown(KeyCode.D) || arrows && Input.GetKeyDown(KeyCode.RightArrow))
-                    {
-                        ChangePage(activePage + 1);
-                        return;
-                    }
-                }
             }
             if (relationshipResult?.Visible == true)
             {
