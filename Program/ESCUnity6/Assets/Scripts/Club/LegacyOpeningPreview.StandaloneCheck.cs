@@ -1215,31 +1215,17 @@ namespace ESportsClub.Club
             bool inspectSponsors = phase == "MOBA-reload" && Environment.GetCommandLineArgs().Contains("-checkCupSponsors");
             bool inspectManagement = phase == "MOBA-reload" && Environment.GetCommandLineArgs().Contains("-checkManagement");
             bool inspectAdvice = phase == "MOBA-reload" && Environment.GetCommandLineArgs().Contains("-checkHomeAdvice");
-            if (inspectSponsors || inspectManagement || inspectAdvice || phase.StartsWith("Chapter", StringComparison.Ordinal) ||
-                phase.StartsWith("MentorTour", StringComparison.Ordinal) || phase is "LadderAuto" or "LadderResume" or "LadderTeam" or "LadderPlayer" or "ContactQueue" or "ContactReload" or
-                    "NightBed" or "NightPC" or "NightBedReload" or "NightPCReload" or "DayMap" or "NightMap" or
-                    "Rank2" or "Rank3" or "Rank10" or "RankReload" or
-                    "HeroCatalog" or "CareerRoster" or "CareerSettings" or "FreeNoon" or "FreeEvening" or "DraftClock" or "DraftHand" or "DraftBench0" or "DraftBench1" or "DraftBench2" or "DraftBench3" or "DraftBench4" or "DraftEquipped" or "DraftLibrary" or "PhoneVisit" or "MentorVisit" or "MentorCinema" or "MentorTrain" or "MentorLimit" or "MentorNear" or "MentorOver" or "MentorApril" or "MentorJune" or "MentorPair" or
-                    "DormNap" or "DormPC" or "DormForum" or "Restaurant" or "BookVisit" or "SocialFeed" or "FoodUse" or "FoodReturn" or "FoodPressure" or "PlanStore" or "PlanTrain" or "PlanFans" or "PlanAprilFans" or "PlanJuneStore" or
-                    "QuizStart" or "QuizResume" or "CityVote" or "BarVisit" or "BallotEligible" or "BallotLoss" or
-                    "BallotRegistered" or "BallotClosed" or "BallotNoon" or "AprilWin" or "AprilLoss" or
-                    "AprilVote" or "BarExact" or "BarBroke" or "WorldEntry" or "SponsorSign" or "FpsCupDecider" or "RoomReserve" or "ClubHistory" or "MobaChampion" or "FpsChampion" or "MobaTrainingMail" or "FpsTrainingMail" or "MobaStaffUnlock" or "FpsStaffUnlock" or "MobaFacilityMail" or "FpsFacilityMail" or "CupClaims" or "MobaScoutMail" or "FpsScoutMail" or "MobaFreeScout" or "FpsFreeScout" or "MobaCompare" or "FpsCompare" or "PlayerMarket" or "FpsMarket" or "MobaRelationFull" or "FpsRelationFull" or "MobaScoutMove" or "FpsScoutMove" or "MobaScoutHistory" or "FpsScoutHistory" or "MobaClosed" or "FpsClosed" or "PlayerTerms" or "FpsTerms" or "PlayerRenew" or "FpsRenew" or "MobaRelationRenew" or "FpsRelationRenew" or "FullEncounter" or "MobaYouth" or "FpsYouth" or
-                    "MobaWorldTitle" or "FpsWorldTitle" or "MobaWorldKeep" or "FpsWorldKeep" or
-                    "LessonStart" or "LessonResume" or "ChessFX" or "ChessFXLow" or
-                    "Preview-stream" or "Preview-loss" or
-                    "Noon2" or "Noon4" or "Noon5" or "Noon6" or "Noon7" or "Noon10" or "Noon11" or "Noon12" or "Noon14" or "Noon15" or "Noon16" or
-                    "Night1" or "Night2" or "Night7" or "Night14" or "Night15" or "Night16" or
-                    "Preview-draft" or "Preview-discard" or "Preview-live" or "Preview-finalPlay" or "Preview-finalDefend" or "Preview-finalWin" or "Preview-finalLoss" or "Preview-interview" or "HeroResearch" or "ResearchSlots" or "FpsPlayoff" or "FpsPeriods" or "FpsMatch" or "FpsOpening" or "FpsSpareShop" or "MobaAdvance" or "FpsAdvance" or "MobaHealth" or "FpsHealth" or "MobaHealthFull" or "FpsHealthFull" or "RoomMax" or "MobaStaff" or "FpsStaff" or "MobaHire" or "FpsHire" or "MobaResult" or "FpsResult" or "MobaDiscard" or "FpsDiscard" or "MobaTable" or "FpsTable" or "MobaTableEnd" or "FpsTableEnd" or "MobaTableWinter" or "FpsTableWinter" or
-                    "ClubCamp" or "CampRepeat" or "ClubBundle" or "ClubCash" or "ClubShort" or "ClubKnowledge" or "ClubTrade" or "ClubDecline" or "TradeMail" or "TrainMail" or "CampEndMail" or "MobaActivity" or "FpsActivity" or "MobaTeam" or "FpsTeam" or "MobaAnalysis" or "FpsAnalysis" or "MobaRate" or "FpsRate" or "MobaDraw" or "FpsDraw" or "SponsorTabs" or "SponsorBrands" or "LeagueQuotes" or "BusinessDetails" or "FpsPublicity" or "MobaPublicity" or "FpsCampaignResult" or "MobaCampaignResult" or "BusinessEndorser" or "MobaEndorsementResult" or "FpsEndorsementResult" or "EndorserListing" or "EndorserRenewal" or
-                    "FpsPrizeFromBusiness" or "FpsBonusFromMail" or "MobaRenewalMail" or "MobaRenewalPair" or "MobaTitlePay" or "FpsTitlePay" or
-                    "MobaBadgeHistory" or "FpsBadgeHistory" or "MobaNat" or "FpsNat" or "MobaObserverExit" or "FpsObserverExit" or "MobaObserverYear" or "FpsObserverYear" or "MobaArchive" or "FpsArchive" or "MobaBills" or "MobaFinance" or "FpsFinance" or
-                    "StorySlots" or "MobaSlots" or "FpsSlots" or "AdvicePriority" or "TwoCoaches" or "MobaTraining" or "FpsTraining" or "MobaIdentity" or "FpsIdentity" or
-                    "MobaDeparture" or "FpsDeparture" or
-                    "MobaCup" or "MobaCupNext" or "MobaSponsorNext" or "MobaSponsorStart" or "MobaBenchNext" or "MobaStatsResume" or "MobaGoldResume" or "MobaOrdersResume" or "MobaChartsNext" or "MobaTacticResumeNext" or "MobaBattle" or "MobaSkills" or "MobaWorld" or "MobaWorldNext" or "MobaWorldDecider" or "MobaWorldNews" or "MobaCupReports")
-                PlayerPrefs.SetInt(LegacyTitleGameSettings.LanguageKey, Environment.GetCommandLineArgs().Contains("-checkEnglish") ? 1 : 0);
+            // Title settings deliberately exercise saved preferences and an unsaved preview.
+            // Every other isolated run chooses its language even if this phase has just been added.
+            bool testingLanguage = phase is "SettingsApply" or "SettingsReload";
+            bool checkEnglish = Environment.GetCommandLineArgs().Contains("-checkEnglish");
+            if (!testingLanguage)
+                PlayerPrefs.SetInt(LegacyTitleGameSettings.LanguageKey, checkEnglish ? 1 : 0);
 
             string Snapshot(string page)
             {
+                Require(testingLanguage || LegacyTitleGameSettings.English == checkEnglish,
+                    $"Unexpected language for {phase} at {page}.");
                 string language = LegacyTitleGameSettings.English ? "en" : "zh";
                 string file = $"{page}-{language}-{Screen.width}x{Screen.height}.png";
                 string path = Path.Combine(root, file);
@@ -1463,11 +1449,8 @@ namespace ESportsClub.Club
                     }
                     if (phase == "FPS-reload" && Environment.GetCommandLineArgs().Contains("-checkFpsResearch"))
                     {
-                        PlayerPrefs.SetInt(LegacyTitleGameSettings.LanguageKey,
-                            Environment.GetCommandLineArgs().Contains("-checkEnglish") ? 1 : 0);
                         var steps = InspectFpsResearch(Press, ButtonFor, Snapshot);
                         while (steps.MoveNext()) yield return steps.Current;
-                        PlayerPrefs.SetInt(LegacyTitleGameSettings.LanguageKey, 0);
                     }
                     var saved = save.Load();
                     Require(saved.saveName == label && saved.days == current.days && MatchesGame(saved.game) &&
@@ -1485,7 +1468,7 @@ namespace ESportsClub.Club
                 }
             }
 
-            var run = phase is "SettingsApply" or "SettingsReload"
+            var run = testingLanguage
                 ? InspectTitleSettings(phase, Press, ButtonFor, Snapshot, Require)
                 : phase is "MobaChampion" or "FpsChampion" ? InspectChampionAward(phase, Press, ButtonFor, Snapshot, Require)
                 : phase is "MobaTrainingMail" or "FpsTrainingMail" ? InspectTrainingMail(phase, Press, ButtonFor, Snapshot, Require)
