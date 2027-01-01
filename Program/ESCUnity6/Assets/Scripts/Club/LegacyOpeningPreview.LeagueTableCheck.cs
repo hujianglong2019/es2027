@@ -383,6 +383,16 @@ namespace ESportsClub.Club
                     .Select(head => head.GetComponentInChildren<TMPro.TMP_Text>()).ToArray();
                 ScrollTo(names[2].rectTransform);
                 foreach (var step in capture("DigestAwards")) yield return step;
+                bool isEnglish = LegacyTitleGameSettings.English;
+                var killLabel = stars.Find("P1/points").GetComponent<Text>();
+                var assistLabel = stars.Find("P1 (1)/points").GetComponent<Text>();
+                var summary = body.Find("DetailMember/seasonReport").GetComponent<Text>();
+                require(killLabel.text.StartsWith(isEnglish ? "Kills per match " : "场均击杀 ", StringComparison.Ordinal) &&
+                    assistLabel.text.StartsWith(isEnglish ? "Assists per match " : "场均助攻 ", StringComparison.Ordinal) &&
+                    summary.text.Contains(isEnglish ? "season MVP" : "赛季评分") &&
+                    killLabel.cachedTextGenerator.characterCountVisible == killLabel.text.Length &&
+                    assistLabel.cachedTextGenerator.characterCountVisible == assistLabel.text.Length,
+                    "Show complete localized per-match figures and the recorded season rating.");
                 for (int i = 0; i < winners.Length; i++)
                 {
                     var winner = winners[i];
@@ -422,6 +432,9 @@ namespace ESportsClub.Club
             var promoted = body.Find("Promoted/bg/Team1/clubicon").GetComponent<LegacyClubBadgeView>().ClubNameLabel;
             ScrollTo(promoted.rectTransform);
             foreach (var step in capture("DigestPromotion")) yield return step;
+            var place = body.Find("Promoted/bg/Team1/Rank").GetComponent<Text>();
+            require(LegacyTitleGameSettings.English ? place.text == "1st" : place.text == "第 1 名",
+                "The promoted champion must use the selected language.");
             float start = scroll.verticalNormalizedPosition;
             foreach (var step in InspectClubLink(promoted, data.promoted[0].teamId, press, button, capture, require,
                 "DigestPromotedTeam", inbox)) yield return step;

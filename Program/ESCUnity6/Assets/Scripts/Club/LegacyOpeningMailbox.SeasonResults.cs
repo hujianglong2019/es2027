@@ -68,10 +68,11 @@ namespace ESportsClub.Club
             if (hasHonors)
             {
                 var mvp = data.bestFive[0];
-                summary += English ? FormattableString.Invariant(
-                    $"\n\n{mvp.nickname} was named season MVP with an average rating of {mvp.Kda:F2} across {mvp.played} matches.") :
-                    FormattableString.Invariant(
-                    $"\n\n{mvp.nickname}\u88ab\u8bc4\u9009\u4e3a\u672c\u8d5b\u5b63\u7684MVP\uff0c\u4ed6\u5728{mvp.played}\u573a\u6bd4\u8d5b\u4e2d\u53d6\u5f97\u4e86{mvp.Kda:F2}\u7684\u573a\u5747Rating\u3002");
+                string rating = mvp.Kda.ToString("F2", CultureInfo.InvariantCulture);
+                string games = mvp.played == 1 ? "1 match" : $"{mvp.played} matches";
+                summary += Localize(
+                    $"\n\n{mvp.nickname} 当选赛季 MVP，出场 {mvp.played} 次，赛季评分为 {rating}。",
+                    $"\n\n{mvp.nickname} was named season MVP with a rating of {rating} across {games}.");
             }
             else
                 summary += "\n\n" + unavailable + Localize("\u3002", ".");
@@ -98,7 +99,7 @@ namespace ESportsClub.Club
                     FitSeasonName(clubName);
                 BindMailClub(badge, team.Id);
                 MailResultLabel(item, "TeamName").text = team.Name;
-                MailResultLabel(item, "Rank").text = entry.rank switch
+                MailResultLabel(item, "Rank").text = !English ? $"第 {entry.rank} 名" : entry.rank switch
                 { 1 => "1st", 2 => "2nd", 3 => "3rd", _ => $"{entry.rank}th" };
             }
         }
@@ -108,8 +109,10 @@ namespace ESportsClub.Club
             string noStatistics = Localize("\u7f3a\u5c11\u4e2a\u4eba\u6570\u636e", "No player data");
             MailResultLabel(root, "Name").text = visible ? honor.name : kills ? Localize("\u51fb\u6740\u738b", "Most kills") : Localize("\u52a9\u653b\u738b", "Most assists");
             float average = visible ? (float)(kills ? honor.kills : honor.assists) / honor.played : 0f;
-            MailResultLabel(root, "points").text = visible ? FormattableString.Invariant(
-                $"{average:0.0} {(kills ? "Kills" : "Assists")}/{Localize("\u573a", "match")}") : noStatistics;
+            string metric = kills ? Localize("场均击杀", "Kills per match") : Localize("场均助攻", "Assists per match");
+            var points = MailResultLabel(root, "points");
+            LegacyOpeningExpenseDialog.FitLine(points, 14, 24);
+            points.text = visible ? metric + " " + average.ToString("0.0", CultureInfo.InvariantCulture) : noStatistics;
             var head = root.Find("Head");
             head.gameObject.SetActive(visible);
             if (visible)
