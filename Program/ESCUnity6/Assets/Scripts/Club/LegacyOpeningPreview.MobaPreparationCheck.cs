@@ -81,9 +81,11 @@ namespace ESportsClub.Club
             foreach (var step in capture("Paid")) yield return step;
             press("Return To Match Sponsors");
             foreach (var step in capture("SponsorsReturn")) yield return step;
+            require(!record.IsInteractable() && pregame.GetComponent<CanvasGroup>().alpha == 0,
+                "Returning from the receipt must hide the same game behind sponsors again.");
             press("Close Business");
             foreach (var step in capture("CupReturn")) yield return step;
-            require(IsSelected(1) && record.isActiveAndEnabled && !report.Pending && league.Balance == balance + campaigns.Total(report),
+            require(IsSelected(1) && record.isActiveAndEnabled && record.IsInteractable() && !report.Pending && league.Balance == balance + campaigns.Total(report),
                 "Collect once and return to this series.");
             var preparation = pregame.CapturePreparation();
             void CheckFollow(int memberId)

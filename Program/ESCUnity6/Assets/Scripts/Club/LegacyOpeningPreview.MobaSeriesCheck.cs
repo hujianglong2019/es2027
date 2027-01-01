@@ -896,6 +896,14 @@ namespace ESportsClub.Club
         {
             foreach (var step in capture("Meeting")) yield return step;
             var row = button("Pregame Report 0");
+            var overview = row.GetComponentInParent<LegacyOpeningMobaOverview>();
+            var discs = overview.GetComponentsInChildren<Text>().Where(t => t.name == "Text" &&
+                t.transform.parent.parent?.parent?.name == "Map").ToArray();
+            require(discs.Length == 10 && discs.All(t => t.cachedTextGenerator.lineCount == 1 &&
+                t.cachedTextGenerator.characterCountVisible >= t.text.Length && t.canvasRenderer.GetInheritedAlpha() > .9f) &&
+                discs.Count(t => t.text == LegacyTitleGameSettings.Localize("打野", "JGL")) == 2 &&
+                discs.Count(t => t.text == LegacyTitleGameSettings.Localize("辅助", "SUP")) == 2,
+                "Both teams need five visible single-line minimap positions each.");
             var match = game.Fixture;
             string Cell(string path)
             {
@@ -931,11 +939,32 @@ namespace ESportsClub.Club
             var sponsor = button("Open Match Cup Sponsors");
             require(sponsor.GetComponentInChildren<Text>().text == LegacyTitleGameSettings.Localize("杯赛赞助", "Cup sponsors"),
                 "Label the overview sponsor shortcut in the active language.");
+            var before = overview.CapturePreparation();
+            void CheckCovered()
+            {
+                var group = overview.GetComponent<CanvasGroup>();
+                var current = overview.CapturePreparation();
+                require(overview.isActiveAndEnabled && !row.IsInteractable() && !sponsor.IsInteractable() &&
+                    !group.blocksRaycasts && discs.All(t => t.canvasRenderer.GetInheritedAlpha() == 0) &&
+                    current.gameNumber == before.gameNumber && current.page == before.page && current.step == before.step,
+                    "Hide and suspend the live pregame without losing its checkpoint on a business tab.");
+            }
             ClickStandalone(sponsor);
             foreach (var step in capture("OverviewSponsors")) yield return step;
+            CheckCovered();
+            press("Open Business Endorsements");
+            foreach (var step in capture("OverviewEndorsements")) yield return step;
+            CheckCovered();
+            press("Endorsement Publicity Tab");
+            foreach (var step in capture("OverviewPublicity")) yield return step;
+            CheckCovered();
+            press("Return to Business Sponsors");
+            yield return null;
+            CheckCovered();
             press("Close Business");
             foreach (var step in capture("OverviewBack")) yield return step;
-            require(row.isActiveAndEnabled && row.IsInteractable() && sponsor.isActiveAndEnabled &&
+            require(row.isActiveAndEnabled && row.IsInteractable() && sponsor.IsInteractable() &&
+                overview.GetComponent<CanvasGroup>().blocksRaycasts && discs.All(t => t.canvasRenderer.GetInheritedAlpha() > .9f) &&
                 league.Balance == balance && league.GetMobaGames(fixture).Count == count,
                 "Closing sponsors must keep the overview, its report and the incomplete series.");
         }

@@ -50,6 +50,7 @@ namespace ESportsClub.Club
         private LegacyOpeningBusinessView business;
         private LegacyOpeningCupSponsors.Reminder businessSourceMail;
         private LegacyOpeningLeague.PlayerFixture businessFixture;
+        private Action resumeSponsorPreparation;
         private enum SponsorPage { Default, Cup, League }
         private SponsorPage sponsorPage;
         private LegacyOpeningPublicityView publicityView;
@@ -1236,8 +1237,41 @@ namespace ESportsClub.Club
                 OpenBusiness(null);
         }
 
+        // The original business pages are translucent. Keep a live match underneath for
+        // checkpoints and receipt returns, but hide its labels and suspend its controls.
+        private void CoverSponsorPreparation()
+        {
+            if (resumeSponsorPreparation != null)
+                return;
+            var page = fpsPregame != null ? fpsPregame : pregame?.gameObject;
+            if (page == null || !page.activeInHierarchy)
+                return;
+            if (!page.TryGetComponent<CanvasGroup>(out var group))
+                group = page.AddComponent<CanvasGroup>();
+            float alpha = group.alpha;
+            bool interactable = group.interactable, blocksRaycasts = group.blocksRaycasts;
+            group.alpha = 0;
+            group.interactable = group.blocksRaycasts = false;
+            resumeSponsorPreparation = () =>
+            {
+                if (group == null)
+                    return;
+                group.alpha = alpha;
+                group.interactable = interactable;
+                group.blocksRaycasts = blocksRaycasts;
+            };
+        }
+
+        private void ResumeSponsorPreparation()
+        {
+            resumeSponsorPreparation?.Invoke();
+            resumeSponsorPreparation = null;
+        }
+
         private void RefreshSponsorTab(Text caption, string activeTab)
         {
+            if (businessFixture != null)
+                CoverSponsorPreparation();
             caption.text = sponsorPage switch
             {
                 SponsorPage.Cup when businessFixture != null || businessSourceMail != null =>
@@ -1304,6 +1338,8 @@ namespace ESportsClub.Club
                 business.BindBusinessTabs(funds.font, OpenPublicity, OpenEndorsements);
             }
             businessFixture = fixture;
+            if (fixture != null)
+                CoverSponsorPreparation();
             sponsorPage = SponsorPage.Cup;
             businessNav.SetSelected(fixture == null);
             if (returning && fixture != null)
@@ -1714,6 +1750,7 @@ namespace ESportsClub.Club
 
         private void CloseBusiness()
         {
+            ResumeSponsorPreparation();
             returnToCampaign = null;
             resumeLeagueDetails = false;
             businessFixture = null;

@@ -66,7 +66,16 @@ namespace ESportsClub.Club
                         "The bottom FPS sponsor shortcut must display its own caption.");
                 }
                 CheckSponsors();
+                var shortcut = button("Open Match Cup Sponsors");
+                var start = button("Btn_StartMatch");
                 press("Open Match Cup Sponsors");
+                yield return null;
+                press("Open Business Publicity");
+                foreach (var step in WaitForScreen(snapshot(phase + "Publicity"))) yield return step;
+                require(!start.IsInteractable() && !shortcut.IsInteractable() &&
+                    shortcut.GetComponentInChildren<Text>().canvasRenderer.GetInheritedAlpha() == 0,
+                    "Hide FPS preparation and prevent an accidental start under the publicity page.");
+                press("Return to Business Sponsors");
                 yield return null;
                 press("Sign Cup Sponsor 0 0");
                 yield return null;

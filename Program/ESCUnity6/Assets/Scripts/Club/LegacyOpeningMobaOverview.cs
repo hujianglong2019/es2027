@@ -60,6 +60,13 @@ namespace ESportsClub.Club
                         rows[i].Show(member.Draft, lanes[i], state.RatingMagnification, showEndurance, injured, morale, known);
                     }
                     mapNames[i].text = i < count ? team.Members[i].Draft.PlayerIdentity.Nickname : string.Empty;
+                    // The 35 px role discs have their own labels above the hidden nickname strips.
+                    // BindCaptions restores the original text on a switch back to Chinese.
+                    if (LegacyTitleGameSettings.English && i is 1 or 4)
+                    {
+                        var marker = mapNames[i].transform.parent.parent;
+                        marker.Find("Text").GetComponent<Text>().text = i == 1 ? "JGL" : "SUP";
+                    }
                 }
                 lineup.content.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical,
                     count == 0 ? 0f : count * (height + rowGap) - rowGap);
