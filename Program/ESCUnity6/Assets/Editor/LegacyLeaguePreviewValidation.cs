@@ -949,8 +949,8 @@ namespace ESportsClub.Editor
                 Text Label(string key) => scouting.Find(key).GetComponent<Text>();
                 var rival = league.Teams.First(team => team.ClubId != int.MaxValue);
                 Require(RendersFullLabel(Label("Title/Text")) &&
-                    Label("Scouting Candidate").text.StartsWith(rival.Members[0].Draft.PlayerIdentity.Nickname, StringComparison.Ordinal) &&
-                    Label("Assigned Observer").text.EndsWith(league.Observer.Value.Staff.Name, StringComparison.Ordinal) &&
+                    Label("Desk Target/Scouting Candidate").text.StartsWith(rival.Members[0].Draft.PlayerIdentity.Nickname, StringComparison.Ordinal) &&
+                    Label("Desk Analyst/Icon/Assigned Observer").text.EndsWith(league.Observer.Value.Staff.Name, StringComparison.Ordinal) &&
                     Label("Investigation Status").text == "考察耗时 7 天",
                     "The scouting panel must use the appointed analyst, a real rival and the original seven-day duration.");
                 var tasks = scouting.Find("Active Investigations");
@@ -1298,17 +1298,25 @@ namespace ESportsClub.Editor
             var first = league.GetNextPlayerFixture(league.OpeningDate, _ => false);
             Canvas.ForceUpdateCanvases();
             ValidateLineups(first);
+            var body = Bound<RectTransform>(panel, "body");
+            var overviewActions = new[] { Bound<Button>(panel, "close"), Bound<Button>(panel, "overviewTab"),
+                Bound<Button>(panel, "tacticsTab"), Bound<Button>(panel, "bpTab"), Bound<Button>(panel, "adjust"),
+                body.Find("overview/clubicon1/club").GetComponent<Button>(),
+                body.Find("overview/clubicon2/club").GetComponent<Button>() };
             Require(TextValue("date") == "22/01/2017" && TextValue("kickoff") == "AM 8:00" &&
                 TextValue("format") == "BO1" && TextValue("score") == "0 : 0" &&
                 TextValue("competition") == "\u53CB\u8C0A\u8D5B" && TextValue("round") == "" &&
                 TextValue("player.rank") == "" && TextValue("opponent.rank") == "" &&
                 TextValue("mediaContent").Contains(league.PlayerClub.Name, StringComparison.Ordinal) &&
                 TextValue("mediaContent").Contains(league.Teams.Single(team => team.Id == first.Team2Id).Name, StringComparison.Ordinal) &&
-                map.rectTransform.rect.width > 290 && history.content.childCount == 0 &&
-                panel.GetComponentsInChildren<Button>().Where(button => button.IsInteractable())
-                    .ToHashSet().SetEquals(new[] { Bound<Button>(panel, "close"), Bound<Button>(panel, "overviewTab"),
-                        Bound<Button>(panel, "tacticsTab"), Bound<Button>(panel, "bpTab"), Bound<Button>(panel, "adjust") }),
-                "The first BO1 must render both scheduled clubs, the original map and media, and no fabricated history or Start action.");
+                map.rectTransform.rect.width > 290 && history.content.childCount == 0,
+                "The first BO1 must render both scheduled clubs, the original map and media, and no fabricated history.");
+            var actions = panel.GetComponentsInChildren<Button>().Where(button => button.IsInteractable()).ToHashSet();
+            var starters = Rows(left).Concat(Rows(right)).Select(row => row.GetComponent<Button>()).ToArray();
+            Require(starters.Length == 10 && starters.All(button => button != null && button.isActiveAndEnabled) &&
+                actions.SetEquals(overviewActions.Concat(starters)),
+                "Allow only navigation, adjustments, the two club links and all ten starters before kickoff. Found " +
+                string.Join(", ", actions.Select(button => button.name)));
             foreach (Transform child in panel.GetComponentsInChildren<Transform>(true))
                 Require(GameObjectUtility.GetMonoBehavioursWithMissingScriptCount(child.gameObject) == 0,
                     $"Missing original pregame adapter on {child.name}.");
@@ -2862,8 +2870,15 @@ namespace ESportsClub.Editor
                 $"The player value must render on one line in the original summary space: '{value.text}'.");
 
             var status = Bound<LegacyOpeningPlayerStatus>(detail, "status");
-            var segments = Bound<RectTransform>(status, "segment").parent.Cast<RectTransform>().ToArray();
+            var cell = Bound<RectTransform>(status, "segment");
+            var barChildren = cell.parent.Cast<RectTransform>().ToArray();
+            var hoverRange = barChildren.Single(t => t.name == "Endurance Range");
+            var segments = barChildren.Where(t => t != hoverRange).ToArray();
             int endurance = member.Draft.Growth.Endurance;
+            Require(!hoverRange.gameObject.activeSelf ||
+                (Mathf.Approximately(hoverRange.sizeDelta.x, cell.sizeDelta.x + (endurance - 1) * 15) &&
+                 hoverRange.GetSiblingIndex() == barChildren.Length - 1),
+                "The single endurance hover area must span the visible cells without counting as an extra cell.");
             Require(segments.Count(segment => segment.gameObject.activeSelf) == endurance &&
                 segments.Take(endurance).Select((segment, index) =>
                     Mathf.Approximately(segment.anchoredPosition.x - segments[0].anchoredPosition.x, index * 15) &&

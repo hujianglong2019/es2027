@@ -109,6 +109,10 @@ namespace ESportsClub.Editor
                 Invoke(payroll, "ProcessDay", end);
                 Invoke(home, "Show", league, end);
                 Invoke(home, "OpenEmail");
+                // Signings add other letters. The inbox opens the latest one, not necessarily the payroll.
+                var wageMail = home.GetComponentsInChildren<LegacyOpeningMailGroup>(true)
+                    .Single(group => group.name == "Monthly Payroll Mail");
+                Invoke(wageMail, "Open");
                 var payrollItems = home.GetComponentsInChildren<RectTransform>().Single(item => item.name == "Original Content_Finance 100").Find("Items");
                 string[] Wages() => payrollItems.Cast<Transform>().Where(row => row.gameObject.activeSelf && row.name != "Payroll Total")
                     .Select(row => row.Find("value").GetComponent<Text>()).Select(label =>

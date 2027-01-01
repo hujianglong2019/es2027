@@ -4860,7 +4860,12 @@ namespace ESportsClub.Editor
             Check(!ButtonByName(home, "Confirm Contract Transaction").IsInteractable() &&
                 Control<Text>(home, "Renewal Agreement").text.Contains(english ? "New contract" : "新合同"),
                 "Reopening the agreement cannot sign again.");
-            Click(home, "Dismiss Contract Market");
+            Check(ButtonByName(home, "Manage Signed Contract").IsInteractable() &&
+                  !ButtonByName(home, "Dismiss Contract Market").IsInteractable(),
+                "The read-only contract must cover the market until dismissed.");
+            Click(home, "Dismiss Player Contract");
+            Check(renew.isActiveAndEnabled && renew.IsInteractable() && league.Balance == expectedBalance,
+                "Closing the new contract returns to the endorser without charging a second time.");
             ((Button)Read(roster, "back")).onClick.Invoke();
             Check(ButtonByName(home, $"Endorser {reserve.Id}").transform.Find("Bg/select").gameObject.activeInHierarchy &&
                 ButtonByName(home, "Assign Product 1101").transform.Find("Active/select").gameObject.activeInHierarchy,
