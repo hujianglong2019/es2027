@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -190,7 +191,27 @@ namespace ESportsClub.Club
                     RefreshFeed();
                     PausedViewChanged?.Invoke();
                 });
-                playback.BattleRequested += battle => OpenBattle(overlay, league, battle);
+                bool restoringOrder = playback.PendingBattle.tick != 0;
+                playback.BattleRequested += battle =>
+                {
+                    if (restoringOrder || !Application.isPlaying)
+                    {
+                        restoringOrder = false;
+                        OpenBattle(overlay, league, battle);
+                        return;
+                    }
+                    clock.StartCoroutine(ShowEncounter(battle));
+                };
+
+                IEnumerator ShowEncounter(LegacyMobaNativeRuntime.Battle battle)
+                {
+                    // UITeamDetailsDynamicManager.ShowBattleCO hides the controls while the
+                    // attacker's lane front is visible. The runner is already waiting for an order.
+                    controls.SetActive(false);
+                    yield return map.ShowBattleEffect(battle.LaneFront);
+                    controls.SetActive(true);
+                    OpenBattle(overlay, league, battle);
+                }
             }
             setPlaybackControls = enabled =>
             {
@@ -899,6 +920,33 @@ namespace ESportsClub.Club
                 encounterMarker.sprite = sprite;
                 encounterMarker.gameObject.SetActive(true);
                 Place(encounterMarker.rectTransform, tile.Value, 1.8f);
+            }
+
+            internal IEnumerator ShowBattleEffect(Vector2Int tile)
+            {
+                var sprites = Resources.LoadAll<Sprite>("UI/common2");
+                var circle = Array.Find(sprites, sprite => sprite.name == "Te-xiao_1");
+                var effect = Rect("BattleEffect", chart, 0, 1, 0, 1);
+                Place(effect, tile, 1f);
+                effect.localScale = Vector3.one * 1.5f;
+                var first = MakeMarker("Quan (1)", effect);
+                var second = MakeMarker("Quan (2)", effect);
+                first.sprite = second.sprite = circle;
+                MakeMarker("GanTanHao", effect).sprite = Array.Find(sprites, sprite => sprite.name == "Gantanhao");
+
+                // Warning.anim uses 60 fps, with expanding rings at frames 0–30, 26–50 and 46–60.
+                static float Ring(float frame, int start, int end) =>
+                    Mathf.Clamp01(frame - start + 1) * Mathf.Lerp(1, 4, (frame - start) / (end - start));
+                for (float elapsed = 0; elapsed < 1f; elapsed += Time.unscaledDeltaTime)
+                {
+                    float frame = elapsed * 60;
+                    first.rectTransform.localScale = Vector3.one * (frame < 45
+                        ? Ring(frame, 0, 30) * Mathf.Clamp01(31 - frame) : Ring(frame, 46, 60));
+                    second.rectTransform.localScale = Vector3.one * Ring(frame, 26, 50);
+                    yield return null;
+                }
+                effect.gameObject.SetActive(false);
+                UnityEngine.Object.Destroy(effect.gameObject);
             }
 
             internal void Show(LegacyMobaLiveFrame frame)

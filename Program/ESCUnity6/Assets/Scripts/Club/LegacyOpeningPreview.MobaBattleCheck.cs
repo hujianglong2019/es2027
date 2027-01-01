@@ -34,9 +34,34 @@ namespace ESportsClub.Club
                 press("Btn_PlaySpeed");
             press("Btn_Play");
             float until = Time.realtimeSinceStartup + 90;
+            var spectator = home.GetComponentsInChildren<Transform>().Single(t => t.name == "MOBA Spectator");
+            var battlefield = spectator.Find("Map Area/Battlefield");
+            var controls = spectator.Find("UIMobaGameController");
+            while (!battlefield.Find("BattleEffect") && button("Fight") == null && home.IsMobaMatchRunning &&
+                Time.realtimeSinceStartup < until)
+                yield return null;
+            var effect = (RectTransform)battlefield.Find("BattleEffect");
+            require(effect && !controls.gameObject.activeSelf && !spectator.Find("Battle Orders") &&
+                effect.Find("GanTanHao").GetComponent<Image>().sprite.name == "Gantanhao" &&
+                effect.Find("Quan (1)").GetComponent<Image>().sprite.name == "Te-xiao_1" &&
+                effect.Find("Quan (2)").GetComponent<Image>().sprite.name == "Te-xiao_1",
+                "Mark the lane front before asking for a battle order.");
+            var gameClock = spectator.Find("GameScoreBoard/stat/Time").GetComponent<Text>();
+            string frozen = gameClock.text;
+            var pending = home.CaptureCompletedDraft().pendingBattle;
+            double started = Time.unscaledTimeAsDouble;
+            float firstFrame = Time.unscaledDeltaTime;
+            while (effect && Time.unscaledTimeAsDouble < started + .2) yield return null;
+            require(effect && effect.Find("Quan (1)").localScale.x > 1 && pending.tick > 0 &&
+                pending.index < 0 && gameClock.text == frozen, "Show the expanding ring while the match clock is stopped.");
+            foreach (var step in capture("Approach")) yield return step;
             while (button("Fight") == null && home.IsMobaMatchRunning && Time.realtimeSinceStartup < until)
                 yield return null;
-            require(button("Fight") != null, "Manual mode must open the battle orders.");
+            require(button("Fight") != null && (!effect || !effect.gameObject.activeSelf) &&
+                controls.gameObject.activeSelf && gameClock.text == frozen &&
+                Time.unscaledTimeAsDouble - started + firstFrame >= .99 &&
+                pending.Equals(home.CaptureCompletedDraft().pendingBattle),
+                "Open the same unissued order after one second, independent of the X4 match speed.");
             // Wait for the newly activated order canvas to take part in raycasts.
             yield return null;
             foreach (var step in capture("Prompt")) yield return step;

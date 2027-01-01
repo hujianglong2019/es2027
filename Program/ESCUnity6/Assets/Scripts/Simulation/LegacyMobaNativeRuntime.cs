@@ -67,6 +67,7 @@ namespace ESportsClub.Simulation
         internal sealed class Battle
         {
             internal Decision Identity;
+            internal Vector2Int LaneFront;
             internal IReadOnlyList<LegacyMobaBattleOption> Options;
             internal LegacyMobaHeroActor[][] Teams;
             internal readonly LegacyMobaOriginalBattleRules.EntryEffects[] Effects = new LegacyMobaOriginalBattleRules.EntryEffects[10];
@@ -364,6 +365,7 @@ namespace ESportsClub.Simulation
                         slots = participants.SelectMany(team => team).Aggregate(0,
                             (mask, hero) => mask | (1 << (hero.Side * 5 + (int)hero.Role)))
                     },
+                    LaneFront = battlefield.GetLaneFront(encounter.AttackingSide, encounter.Lane),
                     Options = options, Teams = participants, RetreatRounds = escapeRounds,
                     Escape = GetEscapeOdds(attackers, defenders)
                 };
