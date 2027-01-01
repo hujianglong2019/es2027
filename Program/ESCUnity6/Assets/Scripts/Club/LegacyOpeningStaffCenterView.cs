@@ -44,6 +44,7 @@ namespace ESportsClub.Club
         private LegacyManagerTutorialOverlay tutorial;
         private LegacyOpeningStaffEditView editor;
         internal Action<bool> OfferVisibilityChanged { get; set; }
+        internal Action OnDismissed { get; set; }
         internal bool EmbeddedProfile { get; set; }
 
         internal bool IsOpen => root.gameObject.activeInHierarchy;
@@ -108,6 +109,7 @@ namespace ESportsClub.Club
 
         internal void Close()
         {
+            OnDismissed = null;
             CancelTutorial();
             CloseTaskOverlays();
             OfferVisibilityChanged?.Invoke(false);
@@ -169,7 +171,12 @@ namespace ESportsClub.Club
         private GameObject CreateCenter()
         {
             var panel = LoadPane("staff_center", "Original Staff Center");
-            Bind(panel.transform, "UICenter/Btn_Close", "Close Staff Center", Close);
+            Bind(panel.transform, "UICenter/Btn_Close", "Close Staff Center", () =>
+            {
+                var resume = OnDismissed;
+                Close();
+                resume?.Invoke();
+            });
             Bind(panel.transform, "List/Secretary/Bg/EditBtn", "Edit Current Staff", () => EditCurrentStaff());
             recruit = Bind(panel.transform, "List/Observer/RecruitBtn", "Open City Observer Recruitment",
                 () => OpenRecruitment(Role.Observer));
@@ -180,6 +187,12 @@ namespace ESportsClub.Club
             recruitCoach = Bind(coach, "RecruitBtn", "Open Coach Recruitment", () => OpenRecruitment(Role.Coach));
             recruitCoach.GetComponentInChildren<Text>(true).text = "招聘教练";
             coach.Find("Coach2/Lock/Text").GetComponent<Text>().text = "获得一个城市级杯赛冠军";
+            // UIStaffCenter uses the same recruitment action for each vacancy and its role button.
+            for (int i = 0; i < 2; i++)
+                Bind(coach, $"Coach{i + 1}/Empty/Add", $"Staff Coach Vacancy {i}", () => OpenRecruitment(Role.Coach));
+            for (int i = 0; i < 5; i++)
+                Bind(panel.transform, $"List/Observer/O{i + 1}/Empty/Add", $"Staff Observer Vacancy {i}",
+                    () => OpenRecruitment(Role.Observer));
             void Heading(string path, string text)
             {
                 var label = panel.transform.Find(path).GetComponent<Text>();
@@ -292,7 +305,10 @@ namespace ESportsClub.Club
                 var slot = panel.Find(prefix + (index + 1));
                 bool unlocked = league.IsStaffSlotUnlocked(role, index, day);
                 bool occupied = unlocked && indexInRoster < staff.Length;
-                slot.Find("Empty").gameObject.SetActive(unlocked && !occupied);
+                var vacancy = slot.Find("Empty");
+                vacancy.gameObject.SetActive(unlocked && !occupied);
+                if (unlocked && !occupied)
+                    vacancy.GetComponentInChildren<Button>(true).interactable = league.StaffRecruitment.ActiveFor(role) == null;
                 slot.Find(lockPath).gameObject.SetActive(!unlocked);
                 var head = slot.Find(headPath);
                 head.gameObject.SetActive(occupied);

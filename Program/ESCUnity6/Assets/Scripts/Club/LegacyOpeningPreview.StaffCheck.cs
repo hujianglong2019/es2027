@@ -36,6 +36,91 @@ namespace ESportsClub.Club
                         field.cachedTextGenerator.characterCountVisible >= debit.Length,
                     $"The quoted fee and total must both render in full: {debit}");
         }
+
+        private IEnumerable InspectStaffVacancy(string phase, Role role, bool recruiting, Action<string> press,
+            Func<string, Button> button, Func<string, string> snapshot, Action<bool, string> require)
+        {
+            var model = league.StaffRecruitment;
+            var day = home.CurrentDate;
+            long funds = league.Balance;
+            var search = model.ActiveFor(role);
+            require(!league.StaffOn(role, day).Any() && recruiting == (search != null),
+                $"The team needs an actual vacant {role} slot and the expected recruitment status.");
+            bool coach = role == Role.Coach;
+            float position = 0;
+            if (coach)
+            {
+                ClickStandalone(home.transform.Find("Team/Button").GetComponent<Button>());
+                yield return null;
+                var plus = button("Team Coach Vacancy 0");
+                require(plus != null && plus.IsInteractable() && plus.transform.parent.name == "Empty" &&
+                    button("Team Coach Vacancy 1") == null && button("Team Coach 0") == null,
+                    "Only the unlocked, vacant team slot should expose the original plus button.");
+                var list = button("Team Member 0").GetComponentInParent<ScrollRect>();
+                list.verticalNormalizedPosition = .4f;
+                yield return null;
+                position = list.verticalNormalizedPosition;
+                foreach (var step in WaitForScreen(snapshot(phase + "TeamVacancy"))) yield return step;
+                ClickStandalone(plus);
+            }
+            else
+                ClickStandalone(home.GetComponentsInChildren<LegacyOpeningHomeNav>()
+                    .Single(nav => nav.name == "staff").GetComponentInChildren<Button>());
+            yield return null;
+            var center = button("Close Staff Center");
+            require(center != null && button("Close Team Home") == null && button("Close Staff Contract Profile") == null,
+                "The staff center should open without a contract profile.");
+            var vacancy = button($"Staff {role} Vacancy 0");
+            require(vacancy != null && vacancy.IsInteractable() == !recruiting &&
+                button($"Staff {role} Vacancy 1") == null, "Only a free, unlocked slot may start a new search.");
+            foreach (var step in WaitForScreen(snapshot(phase + "StaffVacancy"))) yield return step;
+            if (recruiting)
+            {
+                var time = center.transform.parent.parent.Find("List/Coach/Recruiting/Time").GetComponent<Text>();
+                int days = (model.EndsOn(search) - day).Days;
+                require(time.isActiveAndEnabled && time.cachedTextGenerator.characterCountVisible >= time.text.Length &&
+                    time.text == LegacyTitleGameSettings.Localize($"剩余 {days} 天",
+                    days == 1 ? "1 day left" : $"{days} days left") && button("Open Coach Recruitment") == null,
+                    "An active search must show its original remaining time and prevent duplicate posting.");
+            }
+            else
+            {
+                string entry = coach ? "Coach" : "City Observer";
+                var caption = button($"Open {entry} Recruitment").GetComponentInChildren<Text>();
+                require(caption.text == (coach ? LegacyTitleGameSettings.Localize("招聘教练", "Recruit Coach") :
+                    LegacyTitleGameSettings.Localize("招聘分析师", "Recruit Analyst")) &&
+                    caption.cachedTextGenerator.characterCountVisible >= caption.text.Length,
+                    "The vacancy and the original recruitment button must refer to the same role.");
+                ClickStandalone(vacancy);
+                yield return null;
+                press($"Select City {role} Recruitment");
+                yield return null;
+                press($"Post {entry} Recruitment");
+                yield return null;
+                Canvas.ForceUpdateCanvases();
+                CheckVisibleCharge(button("Confirm Staff Recruitment Expense"),
+                    model.Methods.Single(item => item.Role == role && item.Icon == "icon_city").Cost, require);
+                press("Cancel Staff Recruitment Expense");
+                yield return null;
+                press("Cancel Staff Recruitment");
+                yield return null;
+            }
+            press("Close Staff Center");
+            yield return null;
+            require(button("Close Staff Center") == null && home.CurrentDate == day &&
+                model.ActiveFor(role) == search && league.Balance == funds, "Viewing a vacancy cannot post or pay twice.");
+            if (coach)
+            {
+                var restored = button("Team Member 0").GetComponentInParent<ScrollRect>();
+                require(button("Team Coach Vacancy 0") != null && Mathf.Abs(restored.verticalNormalizedPosition - position) < .01f,
+                    "Closing staff must restore the team and scroll position.");
+                press("Close Team Home");
+                yield return null;
+            }
+            else
+                require(button("Close Team Home") == null, "The staff navigation entry must return directly to the club.");
+        }
+
         private IEnumerable InspectStaffCandidates(string phase, Role role, DateTime day, Action<string> press,
             Func<string, Button> button, Func<string, string> snapshot, Action<bool, string> require)
         {
@@ -71,6 +156,8 @@ namespace ESportsClub.Club
             require(advance.GetComponentInChildren<Text>().text == pending, "Show the pending reply on the calendar button.");
             press("Close Mailbox");
             yield return null;
+            foreach (var step in InspectStaffVacancy(phase, role, false, press, button, snapshot, require))
+                yield return step;
             ClickStandalone(advance);
             foreach (var step in Capture("Required")) yield return step;
             require(home.CurrentDate == day && button("Finish Staff Recruitment") != null,
@@ -554,6 +641,8 @@ namespace ESportsClub.Club
             yield return null;
             press("Close Staff Center");
             yield return null;
+            foreach (var step in InspectStaffVacancy(phase, Role.Coach, true, press, button, snapshot, require))
+                yield return step;
         }
     }
 }

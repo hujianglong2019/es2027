@@ -110,6 +110,12 @@ namespace ESportsClub.Club
         internal RectTransform MemberViewport =>
             (RectTransform)page.Find("TeamMembers/Scroll View/Viewport");
 
+        internal float MemberScrollPosition
+        {
+            get => MemberViewport.parent.GetComponent<ScrollRect>().verticalNormalizedPosition;
+            set => MemberViewport.parent.GetComponent<ScrollRect>().verticalNormalizedPosition = value;
+        }
+
         internal void PositionForProfile(bool open)
         {
             if (open) CloseMemberSide();
@@ -151,12 +157,11 @@ namespace ESportsClub.Club
         internal void RefreshAfterProfile()
         {
             PositionForProfile(false);
-            var list = page.Find("TeamMembers/Scroll View").GetComponent<ScrollRect>();
-            float previous = list.verticalNormalizedPosition;
+            float previous = MemberScrollPosition;
             teams[index] = league.GetMatchTeam(TeamId);
             ShowPage();
             Canvas.ForceUpdateCanvases();
-            page.Find("TeamMembers/Scroll View").GetComponent<ScrollRect>().verticalNormalizedPosition = previous;
+            MemberScrollPosition = previous;
         }
 
         internal void Close()
@@ -370,7 +375,12 @@ namespace ESportsClub.Club
                 slot.Find("Lock").gameObject.SetActive(!unlocked);
                 if (!unlocked)
                     Copy(slot, "Lock/Text").text = Localize("获得一个城市级杯赛冠军", "Win a city cup");
-                slot.Find("Empty").gameObject.SetActive(unlocked && !filled);
+                var empty = slot.Find("Empty");
+                empty.gameObject.SetActive(unlocked && !filled);
+                // Both original UITeam plus buttons push the staff center, even during a search.
+                if (unlocked && !filled)
+                    Wire(empty.Find("Add"), "Team Coach Vacancy " + i,
+                        () => root.GetComponentInParent<LegacyOpeningHomeView>().OpenTeamStaffCenter());
                 slot.Find("Recruiting").gameObject.SetActive(false);
                 var face = slot.Find("Coach");
                 face.gameObject.SetActive(filled);

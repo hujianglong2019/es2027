@@ -44,6 +44,24 @@ namespace ESportsClub.Club
                 }
             };
 
+        internal void OpenTeamStaffCenter()
+        {
+            if (teamHome?.IsOpen != true || teamHome.TeamId != league.PlayerTeam.Id || staffCenter?.IsOpen == true)
+                return;
+            float position = teamHome.MemberScrollPosition;
+            OpenStaffCenter();
+            if (staffCenter?.IsOpen == true)
+                staffCenter.OnDismissed = () =>
+                {
+                    OpenTeamHome();
+                    if (teamHome.IsOpen)
+                    {
+                        Canvas.ForceUpdateCanvases();
+                        teamHome.MemberScrollPosition = position;
+                    }
+                };
+        }
+
         private void OpenStaffCenter()
         {
             if (advancing != null || DraftOpen || staffCenter?.IsOpen == true)
