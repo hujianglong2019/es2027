@@ -18,7 +18,10 @@ namespace ESportsClub.Club
         internal sealed class Development
         {
             public float physical, mental, morale;
-            public int physicalInjury, mentalInjury, course;
+            public int physicalInjury, mentalInjury, course, courseDays, courseCoach;
+            public long courseStarted;
+            public float courseEffect;
+            public float[] courseBefore;
             public int potentialLevel, potentialState, potentialCount;
             public long potentialStarted;
             public bool potentialHasProgress;
@@ -80,6 +83,27 @@ namespace ESportsClub.Club
             }
         }
 
+        private static void ReadCourse(Development state, Row plan)
+        {
+            if (plan?.Value("_trainingPlan") is not { } item)
+                return;
+            if (item is not Row course)
+                throw Invalid("player training plan");
+            state.course = course.Integer("id");
+            // Finishing or stopping clears the id, but leaves the last course's other fields behind.
+            if (state.course == 0)
+                return;
+            state.courseStarted = Date(course, "startTime").Date.Ticks;
+            state.courseDays = course.Integer("days");
+            state.courseCoach = course.Integer("coach");
+            state.courseEffect = course.Has("effect") ? course.Real("effect") : 0f;
+            var before = Ratings(plan, "_trainPlanData");
+            if (state.course < 0 || state.courseDays <= 0 || state.courseCoach < 0 ||
+                state.courseEffect is < 0f or > 2f || before.Length is not (5 or 12) || before.Any(v => v < 0f))
+                throw Invalid("active player training");
+            state.courseBefore = before.Take(5).ToArray();
+        }
+
         private void ReadDevelopment(Row game, IReadOnlyDictionary<int, Row> members)
         {
             var plans = Entries(game.Child("_trainingManager", "EMTrainingManager"), "_trainingPlanData", 1024)
@@ -106,9 +130,9 @@ namespace ESportsClub.Club
                     treated = member.Value("beTreated") is true, morale = member.Real("_moraleBase"),
                     week = Benchmark("_latestWeekData"), month = Benchmark("_latestMonthData"),
                     year = Benchmark("_latestYearData"),
-                    course = plan?.Value("_trainingPlan") is Row course ? course.Integer("id") : 0,
                     understanding = ReadUnderstanding(member, player.skills)
                 };
+                ReadCourse(player.development, plan);
                 if (member.Has("_upgradeData") && member.Value("_upgradeData") is Row challenge)
                     ReadPotential(player, challenge);
             }

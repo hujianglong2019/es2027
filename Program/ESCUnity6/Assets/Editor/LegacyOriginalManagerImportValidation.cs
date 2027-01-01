@@ -53,7 +53,10 @@ namespace ESportsClub.Editor
                         Debug.Log("Cross-season table, roster and reload passed.");
                     }
                     else
+                    {
+                        VerifyOriginalTrainingImport(source, day);
                         VerifyActivePotentialImport(source, day);
+                    }
                     converted++;
                 }
                 finally
@@ -160,6 +163,101 @@ namespace ESportsClub.Editor
                 (long)ReadRegionalCup(payment, "SponsorCash") == 275000 && (long)ReadRegionalCup(payment, "Cash") == 335000 &&
                 !(bool)InvokeRegionalCup(rewards, "TryClaimOn", payment, day),
                 "The prize letter must retain both amounts and reject a second claim.");
+        }
+
+        private static void VerifyOriginalTrainingImport(object source, DateTime day)
+        {
+            // The February copies have no active plan. Supply only the two decoded training rows in memory.
+            const BindingFlags factory = BindingFlags.Static | BindingFlags.NonPublic;
+            var create = typeof(LegacyOpeningLeague).GetMethod("FromOriginal", factory);
+            LegacyOpeningLeague Open() => (LegacyOpeningLeague)create.Invoke(null, new[] { source });
+            var baseline = Open();
+            var training = ReadRegionalCup(baseline, "Training");
+            var plan = RegionalCupItems(InvokeRegionalCup(training, "PlansOn", day))
+                .Cast<LegacyOpeningCoachOptions.TrainingPlan>().First(p => p.Days > 1);
+            int slot = ((int[])ReadRegionalCup(source, "lineup"))[0];
+            var player = RegionalCupItems(ReadRegionalCup(source, "squad")).ElementAt(slot);
+            var state = ReadRegionalCup(player, "development");
+            var before = ((float[])ReadRegionalCup(player, "abilities")).ToArray();
+            before[0] *= .75f;
+            var started = day.AddDays(-1);
+            var finish = started.AddDays(plan.Days);
+            int coach = baseline.Coach is { } job && job.StartDate <= started ? job.Staff.Id : 0;
+            var decode = source.GetType().GetMethod("ReadCourse", factory);
+            var rowType = decode.GetParameters()[1].ParameterType;
+            const BindingFlags instance = BindingFlags.Instance | BindingFlags.NonPublic;
+            var reader = Activator.CreateInstance(rowType.DeclaringType, instance, null, new object[] { null, false }, null);
+            object Row(string type, string[] keys, object[] items) => Activator.CreateInstance(rowType, instance, null,
+                new[] { reader, type, keys, items }, null);
+            void SetPlan(int id, DateTime date, int days, int teacher, float scale, float[] initial)
+            {
+                var course = Row("TrainingData+_trainingPlanItem", new[] { "id", "startTime", "days", "coach", "effect" },
+                    new object[] { id, date.Ticks, days, teacher, scale });
+                var record = Row("TrainingData", new[] { "_trainingPlan", "_trainPlanData" },
+                    new object[] { course, initial.Cast<object>().ToArray() });
+                decode.Invoke(null, new[] { state, record });
+            }
+            void Refuse(DateTime date, int days, int teacher, float scale, float[] initial)
+            {
+                try
+                {
+                    SetPlan(plan.Id, date, days, teacher, scale, initial);
+                    Open();
+                    throw new InvalidOperationException("An invalid original course was accepted.");
+                }
+                catch (TargetInvocationException ex) when (ex.InnerException is InvalidDataException) { }
+            }
+            int member = ((LegacyOpeningLeague.LeagueTeam)ReadRegionalCup(baseline, "PlayerTeam")).Members[0].Id;
+            void Verify(LegacyOpeningLeague league, int teacher, float multiplier)
+            {
+                var trainee = ((LegacyOpeningLeague.LeagueTeam)ReadRegionalCup(league, "PlayerTeam")).Members[0];
+                var active = InvokeRegionalCup(ReadRegionalCup(league, "Training"), "GetActive", member);
+                Require(trainee.Id == member && trainee.Experience == (float)ReadRegionalCup(player, "experience") &&
+                    trainee.Draft.Endurance == (int)ReadRegionalCup(player, "endurance") &&
+                    trainee.Draft.Abilities.SequenceEqual(((float[])ReadRegionalCup(player, "abilities")).Take(5)) &&
+                    (int)ReadRegionalCup(active, "PlanId") == plan.Id && (int)ReadRegionalCup(active, "CoachId") == teacher &&
+                    (DateTime)ReadRegionalCup(active, "Started") == started && (DateTime)ReadRegionalCup(active, "EndsOn") == finish &&
+                    (float)ReadRegionalCup(active, "EventMultiplier") == multiplier &&
+                    RegionalCupItems(ReadRegionalCup(active, "Before")).Cast<float>().SequenceEqual(before.Take(5)),
+                    "Course must resume for the original player, without repeat charges or retrospective training.");
+            }
+            try
+            {
+                Refuse(day.AddDays(1), plan.Days, 0, 1f, before);
+                Refuse(day.AddDays(-plan.Days), plan.Days, 0, 1f, before);
+                Refuse(started, plan.Days + 1, 0, 1f, before);
+                Refuse(started, plan.Days, int.MaxValue, 1f, before);
+                Refuse(started, plan.Days, 0, 1f, before.Take(4).ToArray());
+                Refuse(started, plan.Days, 0, float.NaN, before);
+                SetPlan(plan.Id, started, plan.Days, 0, 0f, before);
+                var stopped = Open();
+                Verify(stopped, 0, 1f);
+                Require((bool)InvokeRegionalCup(ReadRegionalCup(stopped, "Training"), "TryStop", member, day) &&
+                    InvokeRegionalCup(ReadRegionalCup(Reload(stopped, day).League, "Training"), "GetActive", member) == null,
+                    "Stopping a converted plan must survive reloading its slot.");
+                SetPlan(plan.Id, started, plan.Days, coach, 1.5f, before);
+                var converted = Open();
+                Verify(converted, coach, 1.5f);
+                var loaded = Reload(converted, day).League;
+                Verify(loaded, coach, 1.5f);
+                var live = ReadRegionalCup(loaded, "Training");
+                InvokeRegionalCup(live, "AdvanceThrough", finish.AddDays(-1));
+                Require(InvokeRegionalCup(live, "GetActive", member) != null, "The plan ended too early.");
+                InvokeRegionalCup(live, "AdvanceThrough", finish);
+                InvokeRegionalCup(live, "AdvanceThrough", finish);
+                var report = RegionalCupItems(InvokeRegionalCup(live, "RecentResults", member, finish)).Single();
+                var result = RegionalCupItems(ReadRegionalCup(report, "Completions")).Single();
+                Require(InvokeRegionalCup(live, "GetActive", member) == null &&
+                    (DateTime)ReadRegionalCup(report, "Day") == finish && (int)ReadRegionalCup(result, "PlanId") == plan.Id &&
+                    (DateTime)ReadRegionalCup(result, "Started") == started &&
+                    RegionalCupItems(ReadRegionalCup(result, "Before")).Cast<float>().SequenceEqual(before.Take(5)),
+                    "Finish exactly once and compare with the pre-import course baseline.");
+                Debug.Log($"Original active plan verified for {loaded.GameType}, days {plan.Days}, guided {coach != 0}.");
+            }
+            finally
+            {
+                SetPlan(0, started, plan.Days, coach, 1.5f, before);
+            }
         }
 
         private static void VerifyActivePotentialImport(object source, DateTime day)

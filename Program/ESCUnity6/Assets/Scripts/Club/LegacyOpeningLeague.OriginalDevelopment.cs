@@ -16,6 +16,7 @@ namespace ESportsClub.Club
             var health = new Conditions.PlayerState[players.Length];
             var morale = new Relations.PlayerEntry[players.Length];
             var training = Training.Capture(day);
+            var courses = new System.Collections.Generic.List<TrainingState.CourseEntry>();
             training.throughTicks = day.Ticks;
             int sinceFriday = ((int)day.DayOfWeek - (int)DayOfWeek.Friday + 7) % 7;
             TrainingState.Benchmark Benchmark(DateTime date, float[] values) =>
@@ -25,9 +26,24 @@ namespace ESportsClub.Club
             {
                 int id = firstPlayerMemberId + index;
                 var state = players[index].development;
-                if (state == null || state.treated || state.course != 0 ||
+                if (state == null || state.treated ||
                     state.mentalInjury != 0 && state.physicalInjury != 0)
-                    throw new InvalidDataException("Unsupported original training or treatment in progress.");
+                    throw new InvalidDataException("Unsupported original injury or treatment in progress.");
+                if (state.course != 0)
+                {
+                    // StartPlayerTrainingPlan already charged the source player. Resume with the original
+                    // baseline and start date, without spending again or replaying past training days.
+                    if (state.courseStarted < OpeningDate.Ticks || state.courseStarted > day.Ticks ||
+                        Training.FindPlanOn(state.course, new DateTime(state.courseStarted), beforeDismissal: true)
+                            ?.Days != state.courseDays)
+                        throw new InvalidDataException("Unsupported original training dates or duration.");
+                    courses.Add(new TrainingState.CourseEntry
+                    {
+                        id = id, planId = state.course, startedTicks = state.courseStarted,
+                        coachId = state.courseCoach, withCoach = state.courseCoach != 0,
+                        before = state.courseBefore, eventMultiplier = state.courseEffect
+                    });
+                }
                 health[index] = new Conditions.PlayerState(id)
                 {
                     mental = state.mental, physical = state.physical,
@@ -71,6 +87,7 @@ namespace ESportsClub.Club
                     Benchmark(day.AddDays(1 - day.DayOfYear), state.year)
                 };
             }
+            training.courses = courses.ToArray();
             Training.Restore(training, day);
             Injuries.Restore(new Conditions.Saved { openDayTicks = day.Ticks, players = health }, day);
             TeamRelations.Restore(new Relations.Saved { throughTicks = day.Ticks, nextId = 1, players = morale }, day);
