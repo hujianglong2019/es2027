@@ -108,16 +108,10 @@ namespace ESportsClub.Club
             finishRect.SetParent(root, false);
             finishRect.anchorMin = finishRect.anchorMax = new Vector2(1, 0);
             finishRect.anchoredPosition = new Vector2(-688, 27);
-            matchCard = LegacyOpeningCareerMenu.Instantiate("PlayerCareer/FreeTime/next_match", root,
-                "Open Career Next Match", font).transform;
+            matchCard = CreateMatchCard(root, font, "Open Career Next Match");
             matchCard.GetComponent<Button>().onClick.AddListener(OpenNextOpponent);
-            FitLabels(matchCard);
             LegacyPlayerCareerPanelEntrance.Attach(matchCard.gameObject, nextMatch: true);
-            up = LegacyOpeningCareerMenu.Instantiate("PlayerCareer/FreeTime/map_exit", root,
-                "Back to Free Time Map", font).GetComponent<Button>();
-            var back = (RectTransform)up.transform;
-            back.anchorMin = back.anchorMax = new Vector2(1, 0);
-            back.anchoredPosition = new Vector2(-130, 54);
+            up = CreateMapExit(root, font, "Back to Free Time Map");
             up.onClick.AddListener(() =>
             {
                 if (NavigateMap())
@@ -155,14 +149,30 @@ namespace ESportsClub.Club
             finish.GetComponentInChildren<Text>(true).text = career.IsNoonFreeTime
                 ? Localize("结束自由时间", "End free time") : Localize("休息", "Rest");
             exit.GetComponentInChildren<Text>(true).text = Localize("返回日程", "Schedule");
-            RefreshNextMatch();
+            RefreshNextMatch(matchCard, career);
             destination ??= LegacyPlayerCareer.FreeTime.locations.Single(site => site.id == 2);
             OpenGroup(destination.parent, destination);
         }
 
-        private void RefreshNextMatch()
+        internal static Transform CreateMatchCard(Transform parent, Font font, string name)
         {
-            bool visible = career.TryNextFreeTimeMatch(out var date, out var opponent);
+            var card = LegacyOpeningCareerMenu.Instantiate("PlayerCareer/FreeTime/next_match", parent, name, font).transform;
+            FitLabels(card);
+            return card;
+        }
+
+        internal static Button CreateMapExit(Transform parent, Font font, string name)
+        {
+            var exit = LegacyOpeningCareerMenu.Instantiate("PlayerCareer/FreeTime/map_exit", parent, name, font).GetComponent<Button>();
+            var back = (RectTransform)exit.transform;
+            back.anchorMin = back.anchorMax = new Vector2(1, 0);
+            back.anchoredPosition = new Vector2(-130, 54);
+            return exit;
+        }
+
+        internal static void RefreshNextMatch(Transform matchCard, LegacyPlayerCareer career)
+        {
+            bool visible = career.TryNextScheduledMatch(out var date, out var opponent);
             matchCard.gameObject.SetActive(visible);
             if (!visible)
                 return;

@@ -16,6 +16,8 @@ namespace ESportsClub.Club
     internal sealed class LegacyPlayerCareerResearchLesson
     {
         private readonly RectTransform root, room, clock, coach, options, introduction, steps;
+        private readonly Transform matchCard;
+        private readonly Text mapExitCaption;
         private readonly Button[] choices;
         private readonly Button advance;
         private readonly Text counter;
@@ -48,10 +50,18 @@ namespace ESportsClub.Club
             var contacts = Load("FreeTime/scene_npcs", "Lesson Contacts", room);
             coach = (RectTransform)contacts.Find("Item");
             coach.gameObject.SetActive(true);
+            LegacyPlayerCareerHeroCatalogView.Fit(coach.Find("Text").GetComponent<Text>());
             coach.anchoredPosition = new Vector2(10, 0);
             coach.Find("Image").GetComponent<Image>().sprite = Resources.Load<Sprite>("PlayerCareer/FreeTime/visit_16");
             coach.Find("Icon_relation_levelup").gameObject.SetActive(false);
             coach.Find("Icon_talk").gameObject.SetActive(true);
+
+            matchCard = LegacyPlayerCareerFreeTimeView.CreateMatchCard(room, font, "Lesson Next Match");
+            matchCard.GetComponent<Button>().enabled = false;
+            var mapExit = LegacyPlayerCareerFreeTimeView.CreateMapExit(room, font, "Lesson Map Exit");
+            mapExit.enabled = false;
+            mapExitCaption = mapExit.GetComponentInChildren<Text>(true);
+            LegacyPlayerCareerHeroCatalogView.Fit(mapExitCaption);
 
             var dialogue = Load("Room/dialogue", "Lesson Coach Menu", room);
             dialogue.Find("SubtitlesGroup").gameObject.SetActive(false);
@@ -114,6 +124,8 @@ namespace ESportsClub.Club
             root.gameObject.SetActive(true);
             root.SetAsLastSibling();
             room.gameObject.SetActive(line < 4);
+            counter.rectTransform.anchorMin = new Vector2(line < 4 ? .62f : .90f, .932f);
+            counter.rectTransform.anchorMax = new Vector2(line < 4 ? .705f : .985f, .98f);
             command = null;
             if (line < 4)
                 ShowCoach(line);
@@ -128,6 +140,10 @@ namespace ESportsClub.Club
 
         private void ShowCoach(int line)
         {
+            LegacyPlayerCareerFreeTimeView.RefreshNextMatch(matchCard, state);
+            var locations = LegacyPlayerCareer.FreeTime.locations;
+            int parent = locations.Single(place => place.id == 2).parent;
+            mapExitCaption.text = locations.Single(place => place.id == parent).DisplayName;
             var date = state.Date;
             void Set(string path, string value) => clock.Find(path).GetComponent<Text>().text = value;
             Set("date", date.ToString("MM/dd", CultureInfo.InvariantCulture));

@@ -93,7 +93,17 @@ namespace ESportsClub.Club
         // UICareerMain searches strictly after today. The qualifier precedes the coach's fixture list.
         internal bool TryNextFreeTimeMatch(out DateTime date, out PracticeDefinition opponent)
         {
-            if (!CanVisitFreeTime || CareerDayOffset >= FinalDay)
+            if (CanVisitFreeTime)
+                return TryNextScheduledMatch(out date, out opponent);
+            date = default;
+            opponent = null;
+            return false;
+        }
+
+        // The training tutorial shows the fixture but does not grant free-time actions.
+        internal bool TryNextScheduledMatch(out DateTime date, out PracticeDefinition opponent)
+        {
+            if (CareerDayOffset >= FinalDay)
             {
                 date = default;
                 opponent = null;

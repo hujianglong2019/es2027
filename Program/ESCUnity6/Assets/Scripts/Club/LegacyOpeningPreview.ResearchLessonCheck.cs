@@ -58,8 +58,22 @@ namespace ESportsClub.Club
                 {
                     var clock = GameObject.Find("Lesson Clock").transform;
                     var level = clock.Find("SNS/Level").GetComponent<Text>();
+                    var coach = GameObject.Find("Lesson Contacts").transform.Find("Item/Text").GetComponent<Text>();
+                    var mapExit = GameObject.Find("Lesson Map Exit").GetComponent<Button>();
+                    var next = GameObject.Find("Lesson Next Match").transform;
+                    bool Drawn(Text text) => text.cachedTextGenerator.vertexCount > 0 &&
+                        text.cachedTextGenerator.characterCountVisible > 0;
                     require(clock.Find("icon").GetComponent<Image>().sprite?.name == "icon_training" &&
-                        level.cachedTextGenerator.characterCountVisible > 0, "Missing lesson clock or social level.");
+                        Drawn(level) && Drawn(coach) && coach.text == LegacyTitleGameSettings.Localize("教练", "Coach"),
+                        "Missing lesson clock, social level or coach name.");
+                    var destination = mapExit.GetComponentInChildren<Text>();
+                    require(!mapExit.enabled && !next.GetComponent<Button>().enabled && Drawn(destination) &&
+                        destination.text == LegacyTitleGameSettings.Localize("战队基地", "Team base") &&
+                        next.Find("Date/Days").GetComponent<Text>().text == "6" &&
+                        next.Find("Date/Date").GetComponent<Text>().text ==
+                            LegacyTitleGameSettings.Localize("4月15日", "Apr 15") &&
+                        Drawn(next.Find("Team/Name").GetComponent<Text>()) && count.anchorMax.x < .72f,
+                        "Missing or interactive fixture or return label behind the lesson.");
                 }
                 var speech = Label("Player Career Research Line");
                 bool selecting = line is 4 or 8 or 13 or 16;
