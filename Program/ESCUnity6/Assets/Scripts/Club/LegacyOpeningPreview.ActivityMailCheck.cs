@@ -137,6 +137,9 @@ namespace ESportsClub.Club
                         Mathf.Abs(scroll.verticalNormalizedPosition - offset) < .005f,
                         "Inspect the organizer and the last participant without changing the team result.");
                     foreach (var step in Capture(stage + (index == 0 ? "First" : "Last"))) yield return step;
+                    if (index != 0 && type == Email.TeamBuildResult_Morale)
+                        foreach (var step in InspectMailMemberLeague("Close Letter Sidebar", press, button, Capture, require,
+                                     stage + "League")) yield return step;
                 }
                 float back = scroll.verticalNormalizedPosition;
                 press("Close Letter Sidebar");

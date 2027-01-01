@@ -66,6 +66,7 @@ namespace ESportsClub.Club
             profile.SetClubAndLeague(league.PlayerClub, league.GetDomesticLeagueName(league.GetEnrolledLeagueId(day)),
                 league.IdentityEditConfig.Colors);
             profile.Show(player, league, LegacyOpeningCoachView.TrainingPositionName, day);
+            profile.BindProfileLeague(league, player, day, inputs, inputs.transform.parent, profileName.font);
             profile.ShowOverview();
         }
 

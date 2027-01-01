@@ -13,6 +13,32 @@ namespace ESportsClub.Club
 {
     public sealed partial class LegacyOpeningPreview
     {
+        private IEnumerable InspectMailMemberLeague(string profileClose, Action<string> press, Func<string, Button> button,
+            Func<string, IEnumerable> capture, Action<bool, string> require, string stage)
+        {
+            var link = button("Open Team Member League");
+            var close = button(profileClose);
+            int division = league.GetEnrolledLeagueId(home.CurrentDate);
+            string caption = league.GetDomesticLeagueName(division);
+            require(link != null && link.IsInteractable() &&
+                link.GetComponent<TMPro.TMP_Text>().text == caption, "Use the current division on a profile opened from mail.");
+            var profileScroll = link.GetComponentInParent<ScrollRect>();
+            float before = profileScroll.verticalNormalizedPosition;
+            ClickStandalone(link);
+            yield return null;
+            var back = button("Close Team Member League");
+            require(back != null && back.IsInteractable() && !link.IsInteractable() && !close.IsInteractable() &&
+                home.GetComponentsInChildren<Text>().Single(text => text.name == "Player League Title").text ==
+                    league.LeagueOptions.Single(option => option.Id == division).Abbreviation,
+                "The letter profile must open only its active league and stay blocked behind it.");
+            press("Competition Schedule");
+            foreach (var step in capture(stage)) yield return step;
+            ClickStandalone(back);
+            yield return null;
+            require(close.IsInteractable() && link.IsInteractable() && button("Close Team Member League") == null &&
+                Mathf.Abs(profileScroll.verticalNormalizedPosition - before) < .01f, "Return to the same member before closing the letter.");
+        }
+
         private static IEnumerable PrepareFinalTable(LegacyOpeningLeague source, int rank, Action<bool, string> require)
         {
             // As in the season calendar check, control only our regular-season results.
@@ -442,6 +468,9 @@ namespace ESportsClub.Club
                         BindingFlags.NonPublic | BindingFlags.Instance).GetValue(profile) == winner.memberId,
                         "Resolve the winner by recorded member ID, including namesakes.");
                     if (i == 0) foreach (var step in capture("DigestPlayer")) yield return step;
+                    if (i == 0 || i == 5)
+                        foreach (var step in InspectMailMemberLeague(close, press, button, capture, require,
+                                     i == 0 ? "DigestPlayerLeague" : "DigestBestLeague")) yield return step;
                     press(close);
                     yield return null;
                     require(Returned(y) && open.IsInteractable() && button(close) == null,

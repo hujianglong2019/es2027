@@ -77,9 +77,73 @@ namespace ESportsClub.Club
         internal void BindEmotion(Action<int> handler) => openEmotion = handler;
         internal void ShowOverview() => ShowAbility(false);
 
+        internal void BindProfileLeague(LegacyOpeningLeague league, LegacyOpeningLeague.LeagueMember member,
+            DateTime viewDate, CanvasGroup inputs, Transform host, Font font)
+        {
+            // A read-only award winner is still a registered player. Edit permissions do not
+            // determine the competition, and the player's original club can have changed.
+            if (member == null || member.TeamId <= 0)
+            {
+                BindTeamLeague(null, null);
+                return;
+            }
+            int memberId = member.Id;
+            int division = league.GetEnrolledLeagueId(viewDate);
+            bool own = league.AllPlayerMembers.Any(item => item.Id == memberId);
+            if (!own && !league.RegisteredRivals(division, viewDate).Any(team =>
+                    team.Id == member.TeamId && team.Members.Any(item => item.Id == memberId)))
+            {
+                BindTeamLeague(null, null);
+                return;
+            }
+            var fixtures = league.GetActiveRegularFixtures(viewDate);
+            if (fixtures.Count == 0 || fixtures[0].SeasonId % 1000 != division)
+            {
+                BindTeamLeague(null, null);
+                return;
+            }
+            int season = fixtures[0].SeasonId;
+            int teamId = own ? league.PlayerTeam.Id : member.TeamId;
+            BindTeamLeague(league.GetDomesticLeagueName(division), () =>
+            {
+                if (!inputs.interactable || displayedMemberId != memberId || !gameObject.activeInHierarchy) return;
+                var table = league.GetStandings(viewDate);
+                if (table.SeasonId != season || !table.Rows.Any(row => row.TeamId == teamId)) return;
+                ShowProfileLeague(league, table, viewDate, inputs, host, font);
+            });
+        }
+
+        private void ShowProfileLeague(LegacyOpeningLeague league, LegacyOpeningStandings table,
+            DateTime viewDate, CanvasGroup inputs, Transform host, Font font)
+        {
+            int season = table.SeasonId;
+            var shade = LegacyOpeningScheduleView.Rect("Player League Details", host, Vector2.zero, Vector2.one);
+            shade.gameObject.AddComponent<Image>().color = new Color(0, 0, 0, .68f);
+            shade.gameObject.AddComponent<CanvasGroup>().ignoreParentGroups = true;
+            var center = Vector2.one * .5f;
+            var frame = LegacyOpeningScheduleView.Rect("Player Competition", shade, center, center);
+            frame.sizeDelta = new Vector2(1095, 875);
+            var size = shade.rect.size;
+            LegacyOpeningSocialPanel.PlacePanel(frame, Vector2.zero, size, Mathf.Min(1, size.x / 1120, size.y / 900));
+            LegacyOpeningSocialPanel.Shell(frame, font, league.GetDomesticLeagueName(season % 1000),
+                "Player League Title", "Close Team Member League", () =>
+                {
+                    shade.gameObject.SetActive(false);
+                    Destroy(shade.gameObject);
+                    inputs.interactable = inputs.blocksRaycasts = true;
+                });
+            var title = LegacyOpeningSocialPanel.Copy(frame, "UICenter/Title/Player League Title");
+            var details = new LegacyOpeningStandingsView(frame, font, table.Rows.Count, title, null, null);
+            var regular = league.GetActiveRegularFixtures(viewDate);
+            var result = league.GetRegularSeasonResult(table);
+            bool complete = !result.HasValue && viewDate.Date > regular[^1].Date.Date && table.SettledMatches == regular.Count;
+            details.Show(league, table, null, "", result, null, complete);
+            inputs.interactable = inputs.blocksRaycasts = false;
+        }
+
         // The manager's UITeamMember links the competition name. Team setup uses the same
         // layout but intentionally leaves the label outside the raycast targets.
-        internal void BindTeamLeague(string caption, Action open)
+        private void BindTeamLeague(string caption, Action open)
         {
             var link = leagueName.GetComponent<Button>();
             leagueName.raycastTarget = open != null;
