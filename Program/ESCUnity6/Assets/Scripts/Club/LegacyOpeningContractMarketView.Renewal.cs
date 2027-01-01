@@ -17,6 +17,110 @@ namespace ESportsClub.Club
         private GameObject renewalExpense, renewalCancelled;
         private Action<bool> renewalDecision;
 
+        // The squad manager combines UITransfers rows with UIContractPlayer's original signed terms.
+        private readonly Transform contractForm = Resources.Load<GameObject>("UI/Club/player_contract").transform;
+        private readonly Transform squadRow = Resources.Load<GameObject>("UI/Club/free_market_results").transform.Find("Item");
+        private RectTransform agreementFace;
+
+        private static void FitMarketRow(RectTransform rect, float x, float y, float right, float top)
+        {
+            rect.anchorMin = new Vector2(x, y);
+            rect.anchorMax = new Vector2(right, top);
+            rect.offsetMin = rect.offsetMax = Vector2.zero;
+        }
+
+        private Button ContractAction(string name, Transform parent, string caption, Action action, float x, float y,
+            float right, float top, bool primary = false)
+        {
+            var rect = (RectTransform)UnityEngine.Object.Instantiate(contractForm.Find(primary ? "BtnOffer" : "BtnCancel"),
+                parent, false);
+            rect.name = name;
+            rect.gameObject.SetActive(true);
+            FitMarketRow(rect, x, y, right, top);
+            var title = ContractText(rect, "Text", caption);
+            title.font = font;
+            title.resizeTextMaxSize = 19;
+            title.resizeTextForBestFit = true;
+            FitMarketRow(title.rectTransform, .02f, 0, .98f, 1);
+            var actionButton = rect.GetComponent<Button>();
+            actionButton.onClick.AddListener(action.Invoke);
+            return actionButton;
+        }
+
+        private RectTransform ContractFace(Transform parent, bool interactive)
+        {
+            var rect = (RectTransform)UnityEngine.Object.Instantiate(contractForm.Find("Player/head"), parent, false);
+            rect.name = interactive ? "Review Signed Contract" : "Contract Row Portrait";
+            rect.pivot = new Vector2(.5f, .5f);
+            rect.anchorMin = rect.anchorMax = new Vector2(0, .5f);
+            rect.anchoredPosition = new Vector2(interactive ? -48 : 19, interactive ? 10 : 0);
+            rect.localScale = Vector3.one * (interactive ? 1 : .35f);
+            rect.gameObject.SetActive(true);
+            rect.Find("name").gameObject.SetActive(interactive);
+            var button = rect.GetComponent<Button>();
+            button.enabled = interactive;
+            if (interactive)
+            {
+                button.interactable = true;
+                button.onClick.AddListener(ReviewSquadAgreement);
+                var label = ContractText(rect, "name");
+                label.font = font;
+                label.rectTransform.sizeDelta = new Vector2(90, 28);
+                label.resizeTextMaxSize = 16;
+                label.resizeTextForBestFit = true;
+            }
+            return rect;
+        }
+
+        private Button SquadCandidate(Member player, string summary, float bottom, float top, bool concern)
+        {
+            var row = (RectTransform)UnityEngine.Object.Instantiate(squadRow, entries, false);
+            row.name = "Contract Candidate";
+            row.gameObject.SetActive(true);
+            FitMarketRow(row, 0, bottom, .745f, top);
+            foreach (Transform child in row)
+                child.gameObject.SetActive(child.name == "nickName");
+            var label = row.Find("nickName").GetComponent<Text>();
+            label.transform.SetAsFirstSibling();
+            label.font = font;
+            label.alignment = TextAnchor.MiddleLeft;
+            label.supportRichText = label.raycastTarget = false;
+            label.resizeTextMinSize = 12;
+            label.resizeTextMaxSize = 17;
+            label.resizeTextForBestFit = true;
+            label.text = player.Draft.PlayerIdentity.Nickname + summary;
+            FitMarketRow(label.rectTransform, .13f, 0, .99f, 1);
+            if (!concern)
+                LegacyOpeningContractPortrait.Show(ContractFace(row, false), player.Draft.PlayerIdentity);
+            var button = row.GetComponent<Button>();
+            button.onClick.AddListener(() => OpenCandidate(player, null));
+            return button;
+        }
+
+        private void RefreshAgreementFace()
+        {
+            bool show = renewing && member != null && !lineupOnly;
+            details.rectTransform.anchorMin = new Vector2(show ? .53f : .44f, .70f);
+            if (show)
+            {
+                agreementFace ??= ContractFace(details.transform, true);
+                LegacyOpeningContractPortrait.Show(agreementFace, member.Draft.PlayerIdentity);
+                ContractText(agreementFace, "name", Localize("查合同", "Contract"));
+            }
+            if (agreementFace != null)
+                agreementFace.gameObject.SetActive(show);
+        }
+
+        private void ReviewSquadAgreement()
+        {
+            if (!renewing || lineupOnly || member == null || renewalSheet != null || renewalDecision != null ||
+                !agreementFace.gameObject.activeInHierarchy || !offerControls.interactable)
+                return;
+            var current = league.ContractAt(member, date);
+            var agreement = viewingCurrent ? current : league.ContractMarket.PendingContract(member, date) ?? current;
+            CreateRenewalSheet(false, agreement);
+        }
+
         internal void OpenRenewalContract() => BeginRenewal(outsideMarket);
 
         private void BeginRenewal(bool direct)
@@ -73,10 +177,14 @@ namespace ESportsClub.Club
             offerControls.interactable = offerControls.blocksRaycasts = false;
             if (signed is { } agreement)
             {
-                string title = viewingCurrent ? Localize("现合同", "Current contract") : Localize("新合同", "New contract");
-                string notice = viewingCurrent ? league.ContractMarket.RenewalBlock(member, date) :
-                    Localize($"新月薪从 {FormatDate(agreement.PayrollStartAfter(current))} 起结算。",
-                        $"New salary applies from {FormatDate(agreement.PayrollStartAfter(current))}.");
+                bool next = !viewingCurrent && league.ContractMarket.PendingContract(member, date).HasValue;
+                string title = next ? Localize("新合同", "New contract") : Localize("现合同", "Current contract");
+                string notice = next
+                    ? Localize($"新月薪从 {FormatDate(agreement.PayrollStartAfter(current))} 起结算。",
+                        $"New salary applies from {FormatDate(agreement.PayrollStartAfter(current))}.")
+                    : league.ContractMarket.RenewalBlock(member, date);
+                if (string.IsNullOrEmpty(notice))
+                    notice = Localize("可返回合同管理协商续约。", "Return to contract management to negotiate a renewal.");
                 renewalSheet.ShowAgreement(title, notice);
                 renewalSchedule.text = title + "\n" + FormatDate(agreement.StartDate) + " – " +
                     FormatDate(agreement.EndDate) + "\n" + notice;

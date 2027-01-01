@@ -788,8 +788,20 @@ namespace ESportsClub.Club
             {
                 press("Manage Signed Contract");
                 foreach (var step in Capture("ArrivalManagement")) yield return step;
-                require(button("Manage Signed Contract") == null && button("Close Contract Market").IsInteractable(),
-                    "Return to the selected contract and its management actions.");
+                require(button("Manage Signed Contract") == null && button("Close Contract Market").IsInteractable() &&
+                        button("Review Signed Contract").IsInteractable() &&
+                        home.GetComponentsInChildren<Button>().Any(b => b.name == "Contract Candidate" &&
+                            b.transform.Find("Contract Row Portrait") != null && b.transform.Find("nickName") != null),
+                    "Return to the same contract with original roster rows and a selected player portrait.");
+                press("Review Signed Contract");
+                foreach (var step in Capture("ArrivalReview")) yield return step;
+                require(button("Manage Signed Contract").IsInteractable() &&
+                        !button("Close Contract Market").IsInteractable() && button("Send Player Terms") == null,
+                    "Open a read-only agreement from the selected portrait.");
+                press("Cancel Player Contract");
+                yield return null;
+                require(button("Close Contract Market").IsInteractable(),
+                    "Closing a second review restores the squad management window.");
                 press("Close Contract Market");
             }
             else

@@ -168,13 +168,13 @@ namespace ESportsClub.Club
             startPurchase = Button("Choose Purchased Slot", body, "", ChoosePurchasedSlot, 0.44f, 0.415f, 0.975f, 0.50f);
             costs = Label("Contract Costs", body, "", 17, 0.44f, 0.265f, 0.975f, 0.39f);
             feedback = Label("Contract Status", body, "", 17, 0.44f, 0.055f, 0.975f, 0.18f);
-            offer = Button("Submit Renewal Offer", body, "续约谈判", () => BeginRenewal(false), 0.44f, 0.18f, 0.68f, 0.255f);
+            offer = ContractAction("Submit Renewal Offer", body, "续约谈判", () => BeginRenewal(false), 0.44f, 0.18f, 0.68f, 0.255f, primary: true);
             reviewPurchase = Button("Review Transfer Terms", body, "", OpenTransferReview, .44f, .18f, .68f, .255f);
             confirm = Button("Confirm Contract Transaction", body, "确认", Confirm, 0.705f, 0.18f, 0.975f, 0.255f);
 
-            sale = Button("Manage Player Listing", body, "挂牌出售", OpenListing,
+            sale = ContractAction("Manage Player Listing", body, "挂牌出售", OpenListing,
                 0.44f, 0.39f, 0.68f, 0.44f);
-            reviewSales = Button("Review Outgoing Sales", body, "", () => ReviewSales(member == null ? null : league.ActiveListing(member.Id)),
+            reviewSales = ContractAction("Review Outgoing Sales", body, "", () => ReviewSales(member == null ? null : league.ActiveListing(member.Id)),
                 0.025f, 0.008f, 0.29f, 0.056f);
             var terminationTemplate = Resources.Load<GameObject>("UI/Club/team_init").transform
                 .Find("Detail/Member/Scroll View/Viewport/Content/contract/contractSelf/btnTerminate");
@@ -190,13 +190,13 @@ namespace ESportsClub.Club
             terminationLabel.resizeTextMinSize = 12;
             terminationLabel.resizeTextForBestFit = true;
             offerControls = panel.gameObject.AddComponent<CanvasGroup>();
-            budgetButton = Button("Renewal Budget", body, "", () =>
+            budgetButton = ContractAction("Renewal Budget", body, "", () =>
                 budget.Show(root, offerControls, font, choice, index => Alter(index + 1, -1),
                     member != null && league.ContractMarket.PatienceRemaining(member, date) == 0, ConcernBlocksOffer), .36f, .90f, .52f, .96f);
-            nextDue = Button("Next Expiring Contract", body, "", SelectNextDue, 0.705f, 0.90f, 0.85f, 0.96f);
-            toggleContract = Button("Toggle Current Contract", body, "", ToggleContract, 0.53f, 0.90f, 0.695f, 0.96f);
-            adjustLineup = Button("Adjust Renewed Lineup", body, "", ShowSwaps, 0.705f, 0.39f, 0.975f, 0.44f);
-            findTeammate = Button("Find Renewal Teammate", body, "", FindTeammate, 0.705f, 0.39f, 0.975f, 0.44f);
+            nextDue = ContractAction("Next Expiring Contract", body, "", SelectNextDue, 0.705f, 0.90f, 0.85f, 0.96f);
+            toggleContract = ContractAction("Toggle Current Contract", body, "", ToggleContract, 0.53f, 0.90f, 0.695f, 0.96f);
+            adjustLineup = ContractAction("Adjust Renewed Lineup", body, "", ShowSwaps, 0.705f, 0.39f, 0.975f, 0.44f);
+            findTeammate = ContractAction("Find Renewal Teammate", body, "", FindTeammate, 0.705f, 0.39f, 0.975f, 0.44f);
             var talk = Resources.Load<GameObject>("UI/Club/salary_emotion").transform.Find("Items/EmotionItem/Content/Button");
             Button ConcernButton(string name, float left, float right, Action open)
             {
@@ -1627,8 +1627,10 @@ namespace ESportsClub.Club
                     source += " · " + squadDetail;
                 if (squadRequester != null)
                     source += KnownRating(row.Listing) ? Localize(" · 达标", " · Meets target") : Localize(" · 星级待核", " · Unconfirmed");
-                var button = Button("Contract Candidate", entries, row.Player.Draft.PlayerIdentity.Nickname + source,
-                    () => OpenCandidate(row.Player, row.Listing), 0, bottom, .745f, top);
+                bool concern = renewing && due.Contains(row.Player) && league.TeamRelations.HasDiscontent(row.Player.Id);
+                var button = renewing ? SquadCandidate(row.Player, source, bottom, top, concern) :
+                    Button("Contract Candidate", entries, row.Player.Draft.PlayerIdentity.Nickname + source,
+                        () => OpenCandidate(row.Player, row.Listing), 0, bottom, .745f, top);
                 var follow = Button(renewing ? "Follow Squad Player" : "Follow Listed Player", entries, "", () =>
                 {
                     if (renewing) ToggleSquadFollow(row.Player);
@@ -1636,7 +1638,7 @@ namespace ESportsClub.Club
                 }, .755f, bottom, 1, top);
                 LegacyOpeningHomeView.StyleMarketFollow(follow, market.IsFollowed(row.Player.Id));
                 button.image.color = ListingRowColor(rowIndex, renewing ? member == row.Player : listing == row.Listing);
-                if (renewing && due.Contains(row.Player) && league.TeamRelations.HasDiscontent(row.Player.Id))
+                if (concern)
                 {
                     var state = league.GetPlayerCardEmotion(row.Player.Id);
                     var icon = Rect("Renewal Concern Icon", button.transform, .015f, .15f, .10f, .85f)
@@ -1657,6 +1659,7 @@ namespace ESportsClub.Club
             swaps.gameObject.SetActive(false);
             Clear(swaps);
             details.gameObject.SetActive(true);
+            RefreshAgreementFace();
             signedTerms.gameObject.SetActive(false);
             adjustLineup.gameObject.SetActive(false);
             findTeammate.gameObject.SetActive(false);
