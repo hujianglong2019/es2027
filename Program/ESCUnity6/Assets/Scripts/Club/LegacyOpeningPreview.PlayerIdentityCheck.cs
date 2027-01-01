@@ -485,11 +485,15 @@ namespace ESportsClub.Club
             require(sheet.ProfileMemberId == roster[alternate].Id &&
                 sheet.transform.Find("Team Member Profile/Title/Text").GetComponent<Text>().text == Player(alternate).Nickname,
                 "Switch the open profile by clicking the active roster.");
+            foreach (var step in InspectMemberLeague(sheet, roster[alternate].Id, false, press, button, Capture, require))
+                yield return step;
             ClickStandalone(button("Team Member " + slot));
             yield return null;
             require(sheet.ProfileMemberId == trainee.Id &&
                 sheet.transform.Find("Team Member Profile/Title/Text").GetComponent<Text>().text == "Star99",
                 "Return to the edited player without closing the sidebar.");
+            foreach (var step in InspectMemberLeague(sheet, trainee.Id, true, press, button, Capture, require))
+                yield return step;
             press("Close Team Member");
             foreach (var step in Capture("LineupBack")) yield return step;
             var after = recoverySave.Load().Restore().League;
@@ -637,6 +641,64 @@ namespace ESportsClub.Club
                 recoverySave.Load().Restore().League.Balance == funds,
                 "Switch clubs and dismiss the rival without changing funds.");
             CheckEditedTransfer(source, require);
+        }
+
+        private IEnumerable InspectMemberLeague(LegacyTeamInitView sheet, int memberId, bool inspectPages,
+            Action<string> press, Func<string, Button> button, Func<string, IEnumerable> capture, Action<bool, string> require)
+        {
+            var day = home.CurrentDate;
+            var schedule = league.GetActiveRegularFixtures(day);
+            int division = league.GetEnrolledLeagueId(day);
+            var link = button("Open Team Member League");
+            var name = link.GetComponent<TMP_Text>();
+            var profile = link.GetComponentInParent<ScrollRect>();
+            var team = button("Team Member 0").GetComponentInParent<ScrollRect>();
+            var close = button("Close Team Member");
+            long balance = league.Balance;
+            ScrollTo(name.rectTransform);
+            yield return null;
+            float sideY = profile.verticalNormalizedPosition, listY = team.verticalNormalizedPosition;
+            require(sheet.ProfileMemberId == memberId && link.IsInteractable() && name.raycastTarget &&
+                name.text == league.GetDomesticLeagueName(division) && !name.isTextTruncated && !name.canvasRenderer.cull,
+                "Link the selected player's current league name.");
+            ClickStandalone(link);
+            foreach (var step in capture(inspectPages ? "MemberLeague" : "MemberLeagueSwitch")) yield return step;
+            var shade = sheet.transform.Find("Player League Details");
+            var frame = shade.Find("Player Competition");
+            var page = frame.Find("League Standings");
+            var first = schedule[0].Date;
+            string split = $"{first.Year}, S{(first.Month <= 6 ? 1 : 2)}";
+            var viewport = team.viewport;
+            var hits = new System.Collections.Generic.List<RaycastResult>();
+            EventSystem.current.RaycastAll(new PointerEventData(EventSystem.current)
+            {
+                position = RectTransformUtility.WorldToScreenPoint(viewport.GetComponentInParent<Canvas>().worldCamera,
+                    viewport.TransformPoint(viewport.rect.center))
+            }, hits);
+            require(!link.IsInteractable() && !close.IsInteractable() && hits.Count > 0 &&
+                hits[0].gameObject.transform.IsChildOf(shade) && schedule[0].SeasonId % 1000 == division &&
+                frame.Find("UICenter/Title/Player League Title").GetComponent<Text>().text ==
+                    league.LeagueOptions.Single(option => option.Id == division).Abbreviation &&
+                page.Find("Home/Name/cpDate").GetComponent<Text>().text.StartsWith(split) &&
+                button("Round Pregame") == null && button("Round Report") == null,
+                "Open the active split once and keep the underlying profile and roster blocked.");
+            if (inspectPages)
+            {
+                foreach (string tab in new[] { "Schedule", "Stat", "About", "Home" })
+                {
+                    press("Competition " + tab);
+                    yield return null;
+                    require(page.Find(tab).gameObject.activeInHierarchy, "Open the member's league " + tab + " page.");
+                }
+            }
+            press("Close Team Member League");
+            yield return null;
+            require(link.IsInteractable() && close.IsInteractable() && button("Close Team Member League") == null &&
+                sheet.ProfileMemberId == memberId && Mathf.Abs(sideY - profile.verticalNormalizedPosition) < .01f &&
+                Mathf.Abs(listY - team.verticalNormalizedPosition) < .01f && league.Balance == balance && home.CurrentDate == day,
+                "Restore the same team and player positions without advancing or settling anything.");
+            if (inspectPages)
+                foreach (var step in capture("MemberLeagueReturn")) yield return step;
         }
 
         private static void CheckEditedTransfer(LegacyOpeningLeague source, Action<bool, string> require)

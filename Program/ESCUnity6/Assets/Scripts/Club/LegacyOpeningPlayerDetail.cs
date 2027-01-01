@@ -77,6 +77,40 @@ namespace ESportsClub.Club
         internal void BindEmotion(Action<int> handler) => openEmotion = handler;
         internal void ShowOverview() => ShowAbility(false);
 
+        // The manager's UITeamMember links the competition name. Team setup uses the same
+        // layout but intentionally leaves the label outside the raycast targets.
+        internal void BindTeamLeague(string caption, Action open)
+        {
+            var link = leagueName.GetComponent<Button>();
+            leagueName.raycastTarget = open != null;
+            if (link != null)
+            {
+                link.onClick.RemoveAllListeners();
+                link.enabled = open != null;
+            }
+            if (open == null) return;
+            leagueName.text = caption;
+            leagueName.fontSizeMax = 16;
+            leagueName.fontSizeMin = 11;
+            leagueName.enableAutoSizing = true;
+            if (link == null)
+            {
+                link = leagueName.gameObject.AddComponent<Button>();
+                link.name = "Open Team Member League";
+                link.targetGraphic = leagueName;
+                var colors = link.colors;
+                colors.highlightedColor = new Color32(136, 224, 255, 255);
+                link.colors = colors;
+            }
+            link.onClick.AddListener(() =>
+            {
+                if (!link.isActiveAndEnabled || !link.IsInteractable()) return;
+                scroll.StopMovement();
+                LegacyTitleSettingsView.PlayClick();
+                open();
+            });
+        }
+
         private void ShowAbility(bool show)
         {
             contractHint?.Hide();

@@ -230,6 +230,7 @@ namespace ESportsClub.Club
             {
                 editablePlayer = own && rosterEditor != null ? member.Id : null;
                 playerDetail.SetEditVisible(editablePlayer.HasValue);
+                RefreshTeamLeague();
             }
             heroPoolOwner = league.GameType == LegacyOpeningConfig.Game.MOBA && own ? member : null;
             moreHeroes.interactable = heroPoolOwner != null;
@@ -275,6 +276,59 @@ namespace ESportsClub.Club
         {
             teamList = viewport;
             transform.Find("Bg").GetComponent<Image>().color = Color.clear;
+            RefreshTeamLeague();
+        }
+
+        private void RefreshTeamLeague()
+        {
+            if (teamList == null || !ProfileOnly) return;
+            if (editablePlayer is not int memberId)
+            {
+                playerDetail.BindTeamLeague(null, null);
+                return;
+            }
+            var fixtures = league.GetActiveRegularFixtures(viewDate);
+            int division = league.GetEnrolledLeagueId(viewDate);
+            if (fixtures.Count == 0 || fixtures[0].SeasonId % 1000 != division)
+            {
+                playerDetail.BindTeamLeague(null, null);
+                return;
+            }
+            int season = fixtures[0].SeasonId;
+            playerDetail.BindTeamLeague(league.GetDomesticLeagueName(division), () => OpenTeamLeague(memberId, season));
+        }
+
+        private void OpenTeamLeague(int memberId, int season)
+        {
+            if (!input.interactable || editablePlayer != memberId || !teamList.gameObject.activeInHierarchy ||
+                !league.AllPlayerMembers.Any(member => member.Id == memberId)) return;
+            var table = league.GetStandings(viewDate);
+            if (table.SeasonId != season || league.GetEnrolledLeagueId(viewDate) != season % 1000) return;
+
+            // Keep this profile and its scroll position. While the modal is visible the team
+            // list must no longer be reachable through the profile's raycast filter.
+            var shade = LegacyOpeningScheduleView.Rect("Player League Details", transform, Vector2.zero, Vector2.one);
+            shade.gameObject.AddComponent<Image>().color = new Color(0, 0, 0, .68f);
+            shade.gameObject.AddComponent<CanvasGroup>().ignoreParentGroups = true;
+            var center = Vector2.one * .5f;
+            var frame = LegacyOpeningScheduleView.Rect("Player Competition", shade, center, center);
+            frame.sizeDelta = new Vector2(1095, 875);
+            var size = shade.rect.size;
+            LegacyOpeningSocialPanel.PlacePanel(frame, Vector2.zero, size, Mathf.Min(1, size.x / 1120, size.y / 900));
+            LegacyOpeningSocialPanel.Shell(frame, profileHeading.font, league.GetDomesticLeagueName(season % 1000),
+                "Player League Title", "Close Team Member League", () =>
+                {
+                    shade.gameObject.SetActive(false);
+                    Destroy(shade.gameObject);
+                    SetInputEnabled(true);
+                });
+            var title = LegacyOpeningSocialPanel.Copy(frame, "UICenter/Title/Player League Title");
+            var details = new LegacyOpeningStandingsView(frame, profileHeading.font, table.Rows.Count, title, null, null);
+            var regular = league.GetActiveRegularFixtures(viewDate);
+            var result = league.GetRegularSeasonResult(table);
+            bool complete = !result.HasValue && viewDate.Date > regular[^1].Date.Date && table.SettledMatches == regular.Count;
+            details.Show(league, table, null, "", result, null, complete);
+            SetInputEnabled(false);
         }
 
         // Keep the underlying roster usable, but leave all other home controls behind the sheet.
