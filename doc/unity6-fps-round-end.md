@@ -1,5 +1,11 @@
 # FPS 判胜瞬间的暂停和恢复
 
+## 1 月 1 日　实战和录像中的连续走位
+
+`f51d77a8`。CSGame.cs:307、CSPlayer.cs:220 → CSPlayerMoveAndRender.cs:89–104，CSGameManager.cs:59、570。按每步 0.25 秒和当前倍速移动非交火的存活选手，姓名、点选位置、跟看圈及 C4 进度一起移动。跨多步只衔接最后两步，暂停、换边和主动跳转保持当前状态。模拟胜负及存档不变。
+
+Review-01-1420，`e2f1f21dbc3e24bf`。FpsPeriods 简英 720p、1080p，实点暂停和二倍速，核 0、25%、50%、75% 的位移以及跟看位置。FpsMatch 英文 720p、FpsOpening 简中 1080p 均按真实交火状态核对画面，不把过渡帧偏移算作交火。6 段通过，563 次指针、223 图。见 FpsPeriodsMidStep、FpsPeriodsReplayMidStep16 和[清单](unity6-fps-animated-movement.sha256)。
+
 ## 1 月 1 日　暂停后跨页查旧事件
 
 `1ad88d25`。原 CSUIGameLogger.Update 在暂停后允许查看较早事件。滚轮到边界或拖动后松手可跨页，继续观战后回到最新记录。Review-01-1254 的 FpsPeriods 从 29 页上滚到 28，回到 29，再拖动到 28。EarlierPlays 保留 28/29、跟看选手与战局。简英 720p 和 1080p 共 4 段，304 次指针、104 图。输入 `30c24cf21c125d56`。[清单](unity6-fps-previous-plays.sha256)。

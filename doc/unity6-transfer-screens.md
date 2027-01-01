@@ -1,5 +1,11 @@
 # 转会中心与自由市场还原
 
+## 1 月 1 日　续约签字前核费和取消后的等待
+
+`762b81a7`。UIContractPlayerNew.cs:714–775、UIFinanceExpense.OnCancel、EMTeamMemberContract.cs:182、238、274 和 EMDataFunction.cs:731。签字进入原费用页，确认时重核选手、日期、条款、金额和资格。关闭谈判页不罚，取消付款不扣款、不耗耐心，15 天后可以再次谈判。沿用合同记录，末尾追加 CancelRenewal = 4，原编号不换。
+
+Ledger RenewalContracts 通过。Review-01-1424，`4307af1b647667b2`。PlayerRenew、FpsRenew、MobaRelationRenew 和 FpsRelationRenew 简英 720p、1080p，16 段、532 次指针、224 图。检查 Payment、Signed、Cancelled、Paused、Return 与重读，确认只扣一次，保留当季阵容。[清单](unity6-renewal-payment.sha256)。此版付款时已离开合同表，取消后退回简化列表，原版应保留当前合同和资料，另行修复。
+
 ## 1 月 1 日　两项目交易及重读补测
 
 [五轮长测及三份输入](unity6-market-long.sha256)相对 `Program/ESCUnity6/Builds/Session-20261226`。编辑器 `ProbeQA 44f24468c5cedd7e`、`Ledger 29126c6c2dfe0623` 各通过 TransferScreens 和 ListedTransferFilters。包含市场界面、球探派单、挂牌筛选、购买和读档。比较页返回合同修复后的 `Visual 301a7ceb54049656` 另通过 ListedTransferFilters。前两组早于比较页改动，比较和签约的桌面证据见下节。

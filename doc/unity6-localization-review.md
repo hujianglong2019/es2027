@@ -2673,3 +2673,19 @@ Championship Journey 在 720p 只见首词。按标题宽度扩展原底图，�
 ## L202　实拍语言与运行参数保持一致（2027 年 1 月 1 日）
 
 专项改为逐张校验实际语言，避免沿用上一个测试目录的偏好。设置应用和重读仍专测偏好持久化，先英后中。已保留受上一段语言影响的首次失败记录，见 [设置复核](unity6-title-settings.md)。
+
+## L203　英文直播推荐等级不再截断（2027 年 1 月 1 日）
+
+英文选项收短，保留活动类型、对应能力、等级和推荐含义。推荐等级不够仍可尝试。实测[三轮各六项](unity6-career-interview-final.md)单行、文字可见和边距。
+
+## L204　选手注册和经理模式（2027 年 1 月 1 日）
+
+Player Register 改为 Player Registration，增加与同屏其他未开放服务一致的提示。Career Mode 改为 Manager Mode，故事解锁条件及原档预览同步。见[标题设置](unity6-title-settings.md)。
+
+## L205　状态页对手及工资加成的归属（2027 年 1 月 1 日）
+
+“城市冠军”来自对方头衔，保留头衔及原值，在前方明确对手。Salary bonus 与 Fans 同栏右对齐，金额另起一列，给紫色底板的斜边留空。[实测](unity6-career-exploration.md)。
+
+## L206　战棋开局强弱（2027 年 1 月 1 日）
+
+原英文字段使用拼音 Xiaoyou 或把大优写成 Big game。按真实部署档位区分 Slight、普通、Major 三档优劣，均势用 Evenly matched。保留中文及原色。[团战开场](unity6-chess-feedback.md)。

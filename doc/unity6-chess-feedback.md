@@ -1,5 +1,11 @@
 # 生涯战棋表现与参战资料
 
+## 1 月 1 日　团战入场显示优劣
+
+`5916777b`。比对 EMMobaWarChessManager.cs:333–390、EMMobaWarChessUI.cs:131–150、CfgChampionDistribution.cs:65–71 和 MobaWarChess.prefab 的 Advantage。开场采用真实部署的七档强弱，按原阈值和人数修正。只在完整团战显示，停留两秒再淡出两秒。沿用原图集 bg_jianbian2、字号 40、636.8 × 74.05 和位置 350.71。战斗模拟及快速结算不加等待。
+
+Review-01-1422 的 ChessFX 四种简英和尺寸组合均通过，ChessOpeningDisadvantage、ChessTechniqueHint 可对照大劣与均势，含关闭和随后不挡操作的检查。输入 `e76a7bc00a753e0c`，与标题、状态共用[校验清单](unity6-status-and-opening.sha256)。
+
 ## 1 月 1 日　移动受限、卡片遮挡与攻击前技巧
 
 - `80cc7c6d`。原 EMMobaWarChessUI.cs:263–272、296–299 在人物被限制移动时点亮 Lock/bg_Red 和 icon_lock3。陈然关系 5 的危情断路（30006）及罗涵关系 1 的集中的断路（30009）各限一回合。悬停查时长，仍可攻击和切换天赋。下一回合 17 格移动、撤销恢复，已走完不误报锁定。

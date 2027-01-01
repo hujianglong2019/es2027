@@ -1,5 +1,11 @@
 # 标题设置的语言预览、取消和读回
 
+## 1 月 1 日　选手注册与经理模式
+
+`b72642a5`。原 UILogin.ShowRegsiter 通过 Steam 或 WeGame 的内置浏览器访问网络服务。离线包保留原按钮和位置，复用同菜单未开放入口的提示行，不请求外部地址。英文统一 Player Registration 和 Manager Mode，故事解锁说明及原版存档预览跟随。
+
+Ledger TitleCards 输入 `4307af1b647667b2` 通过。Review-01-1422 `e76a7bc00a753e0c` 的 SettingsApply／SettingsReload 先英后中实测四段，检查未开放说明、按钮禁用、单行完整、进入模式和返回。与生涯状态和战棋开场共计 12 段、608 次指针、378 图。[清单](unity6-status-and-opening.sha256)。
+
 ## 1 月 1 日　按实拍语言记录联测
 
 `f5ceff57`。原验证只对列举过的场景设置语言，新增场景可能保留先前设置。除专测预览及持久化的 SettingsApply、SettingsReload 外，所有隔离专项在启动时按要求指定语言，截屏时核对。设置回读使用同一独立目录，英文 720p 应用、英文 1080p 重读、中文 1080p 应用、中文 720p 重读。普通版的玩家偏好不变。见 [1359 联测及首次失败](unity6-league-competition.md)。

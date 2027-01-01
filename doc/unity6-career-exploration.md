@@ -1,5 +1,11 @@
 # 第一章外出与选手状态
 
+## 1 月 1 日　对手头衔及工资加成
+
+`04526c2e`。原 UICareerNavStatus.cs:68 读取对手的 _title。原图中的「城市冠军」是头衔，保留原始值，增加归属提示。工资加成和粉丝数按 SNS 紫底斜角向内对齐，ESC 与日程复用同一处。原问题见 [hd40 实图索引](unity6-jan01-desktop-1357.sha256)。
+
+Review-01-1422，`e76a7bc00a753e0c`。CareerRoster 简英 720p、1080p 四段，查对手名与头衔、角标安全区、粉丝与实际工资加成、返回我的选手。见 CareerRosterStatus 和[清单](unity6-status-and-opening.sha256)。
+
 ## 1 月 1 日　晨练的英雄提示
 
 `9acb31c4`。原 UICareerChampionScroll:163 和 HeroSelectSlot:30 都经过 ChampionItem:101–102 走 ChampionHint:15。英雄池与已选格接回同一份 `hero_hint`。选中前后名称、射程、移动、定位与能力一致。提示不拦指针，移开、打开详情或撤下英雄会收起，不写存档。
