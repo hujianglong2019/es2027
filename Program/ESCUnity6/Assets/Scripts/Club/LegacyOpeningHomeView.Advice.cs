@@ -26,6 +26,7 @@ namespace ESportsClub.Club
 
         private void LateUpdate()
         {
+            RefreshPreparationCover();
             UpdatePageHistory();
             // UIGameAdvise is rebuilt on return to the unobstructed club, not every frame.
             if (league == null || league.Stage != LegacyOpeningLeague.OpeningStage.Confirmed || HasOpenPanel)

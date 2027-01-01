@@ -137,7 +137,6 @@ namespace ESportsClub.Club
         }
 
         internal bool IsOpen => root.activeSelf;
-        internal Action OnDismissed { get; set; }
         internal void Close()
         {
             closeEntrant?.Invoke();
@@ -147,9 +146,6 @@ namespace ESportsClub.Club
             world = null;
             invitation = null;
             toggleChoice = null;
-            var resume = OnDismissed;
-            OnDismissed = null;
-            resume?.Invoke();
         }
 
         internal void ShowInvitation(LegacyOpeningLeague state, DateTime day, LegacyOpeningCupRegistration.Mail mail,

@@ -76,13 +76,28 @@ namespace ESportsClub.Club
             press("Open Business Payments");
             yield return null;
             press("Business Report 0");
+            void CheckCovered()
+            {
+                var group = pregame.GetComponent<CanvasGroup>();
+                require(!record.IsInteractable() && group != null && group.alpha == 0 &&
+                    !group.interactable && !group.blocksRaycasts, "Cover the match during the entire payment visit.");
+            }
             foreach (var step in capture("Payment")) yield return step;
+            CheckCovered();
             press("Confirm Endorsement Result");
             foreach (var step in capture("Paid")) yield return step;
+            CheckCovered();
+            press("Open Endorsement Ledger");
+            foreach (var step in capture("PaymentLedger")) yield return step;
+            CheckCovered();
+            press("Close Finance");
+            foreach (var step in capture("PaymentReturn")) yield return step;
+            CheckCovered();
+            require(button("Return To Match Sponsors") != null && !report.Pending &&
+                league.Balance == balance + campaigns.Total(report), "Return to the paid letter without a second payout.");
             press("Return To Match Sponsors");
             foreach (var step in capture("SponsorsReturn")) yield return step;
-            require(!record.IsInteractable() && pregame.GetComponent<CanvasGroup>().alpha == 0,
-                "Returning from the receipt must hide the same game behind sponsors again.");
+            CheckCovered();
             press("Close Business");
             foreach (var step in capture("CupReturn")) yield return step;
             require(IsSelected(1) && record.isActiveAndEnabled && record.IsInteractable() && !report.Pending && league.Balance == balance + campaigns.Total(report),

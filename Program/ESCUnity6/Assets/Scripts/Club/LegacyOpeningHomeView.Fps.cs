@@ -73,7 +73,6 @@ namespace ESportsClub.Club
                     return;
                 fpsPlayoffSponsors ??= new LegacyOpeningLeagueSponsorView(transform, funds.font,
                     OnClubMailSettlement, CloseSponsors, CloseSponsors);
-                resumeSponsorPreparation ??= SuspendMatchPreparation();
                 fpsPlayoffSponsors.ShowForPlayoff(league, currentDate);
                 OnClubMailSettlement();
             }
@@ -81,7 +80,6 @@ namespace ESportsClub.Club
             void CloseSponsors()
             {
                 fpsPlayoffSponsors.Close();
-                ResumeSponsorPreparation();
                 refreshPlayoffSponsors?.Invoke();
             }
         }
@@ -94,8 +92,6 @@ namespace ESportsClub.Club
             else
                 details.ShowEdition(league, currentDate,
                     league.GetOpeningCupEdition(fixture.CompetitionId, fixture.SeasonId / 1000000));
-            if (details.IsOpen)
-                details.OnDismissed ??= SuspendMatchPreparation();
         }
 
         private void OpenFpsMapDraft(LegacyOpeningLeague.PlayerFixture fixture)
@@ -397,8 +393,6 @@ namespace ESportsClub.Club
         {
             fpsCup = null;
             refreshPlayoffSponsors = null;
-            if (fpsPlayoffSponsors?.IsOpen == true)
-                ResumeSponsorPreparation();
             fpsPlayoffSponsors?.Close();
             if (fpsPregame == null)
                 return;

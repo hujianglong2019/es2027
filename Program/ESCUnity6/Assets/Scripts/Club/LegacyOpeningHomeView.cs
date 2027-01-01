@@ -50,7 +50,8 @@ namespace ESportsClub.Club
         private LegacyOpeningBusinessView business;
         private LegacyOpeningCupSponsors.Reminder businessSourceMail;
         private LegacyOpeningLeague.PlayerFixture businessFixture;
-        private Action resumeSponsorPreparation;
+        private GameObject coveredPreparation;
+        private Action restorePreparation;
         private enum SponsorPage { Default, Cup, League }
         private SponsorPage sponsorPage;
         private LegacyOpeningPublicityView publicityView;
@@ -1237,20 +1238,30 @@ namespace ESportsClub.Club
                 OpenBusiness(null);
         }
 
-        // Translucent cup and business windows share the pregame title bar.
-        // Keep the live match available for checkpoints while the front window owns input.
-        private Action SuspendMatchPreparation()
+        // A match can remain open behind the draw, a sponsor receipt and its ledger.
+        // Resolve the final front window after input so a handoff never reveals the lineup.
+        private void RefreshPreparationCover()
         {
-            var page = fpsPregame != null ? fpsPregame : pregame?.gameObject;
-            if (page == null || !page.activeInHierarchy)
-                return null;
+            var page = fpsPregame != null ? fpsPregame : pregame != null ? pregame.gameObject : null;
+            if (page != null && (!page.activeInHierarchy ||
+                !(businessFixture != null || fpsPlayoffSponsors?.IsOpen == true || cupView?.IsOpen == true ||
+                  mailbox != null && mailbox.isActiveAndEnabled || finance?.IsOpen == true)))
+                page = null;
+            if (ReferenceEquals(page, coveredPreparation))
+                return;
+
+            restorePreparation?.Invoke();
+            restorePreparation = null;
+            coveredPreparation = page;
+            if (page == null)
+                return;
             if (!page.TryGetComponent<CanvasGroup>(out var group))
                 group = page.AddComponent<CanvasGroup>();
             float alpha = group.alpha;
             bool interactable = group.interactable, blocksRaycasts = group.blocksRaycasts;
             group.alpha = 0;
             group.interactable = group.blocksRaycasts = false;
-            return () =>
+            restorePreparation = () =>
             {
                 if (group == null)
                     return;
@@ -1260,16 +1271,8 @@ namespace ESportsClub.Club
             };
         }
 
-        private void ResumeSponsorPreparation()
-        {
-            resumeSponsorPreparation?.Invoke();
-            resumeSponsorPreparation = null;
-        }
-
         private void RefreshSponsorTab(Text caption, string activeTab)
         {
-            if (businessFixture != null)
-                resumeSponsorPreparation ??= SuspendMatchPreparation();
             caption.text = sponsorPage switch
             {
                 SponsorPage.Cup when businessFixture != null || businessSourceMail != null =>
@@ -1336,8 +1339,6 @@ namespace ESportsClub.Club
                 business.BindBusinessTabs(funds.font, OpenPublicity, OpenEndorsements);
             }
             businessFixture = fixture;
-            if (fixture != null)
-                resumeSponsorPreparation ??= SuspendMatchPreparation();
             sponsorPage = SponsorPage.Cup;
             businessNav.SetSelected(fixture == null);
             if (returning && fixture != null)
@@ -1748,7 +1749,6 @@ namespace ESportsClub.Club
 
         private void CloseBusiness()
         {
-            ResumeSponsorPreparation();
             returnToCampaign = null;
             resumeLeagueDetails = false;
             businessFixture = null;
