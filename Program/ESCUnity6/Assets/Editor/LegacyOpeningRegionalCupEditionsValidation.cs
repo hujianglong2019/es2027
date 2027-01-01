@@ -193,17 +193,15 @@ namespace ESportsClub.Editor
 
             var july = new DateTime(2019, 7, 1);
             (league, _) = Reload(league, july);
-            var previousPool = RegionalCupItems(InvokeRegionalCup(league, "GetRegisteredCupTeams", "CN2", july.AddDays(-1)))
-                .Cast<LegacyOpeningLeague.LeagueTeam>().Select(team => team.Id).ToArray();
-            var summerPool = RegionalCupItems(InvokeRegionalCup(league, "GetRegisteredCupTeams", "CN2", july))
-                .Cast<LegacyOpeningLeague.LeagueTeam>().Select(team => team.Id).ToArray();
+            var previousPool = RegionalInvitationPool(league, "CN2", july.AddDays(-1));
+            var summerPool = RegionalInvitationPool(league, "CN2", july);
             Require(previousPool.Length == 12 && summerPool.Length == 12 && previousPool.Except(summerPool).Any(),
                 "The July invitation pool must use the actual 2019 exchange rather than the previous split's roster.");
 
             RegisterRegionalCup(league, july, 22);
             var rose = RegionalCupFirstMatch(league, 2019, 22);
             Require(rose.Date == new DateTime(2019, 7, 21, 11, 0, 0) && rose.BestOf == 1 &&
-                summerPool.Contains(RegionalCupEntrants(league, 2019, 22)[0]),
+                summerPool.Contains(RegionalCupInvitations(league, 2019, 22)[0]),
                 "The Rose opener must use the July 21 BO1 and start its draw from the newly enrolled CN2 pool.");
             PlayRegionalDays(league, july, new DateTime(2019, 7, 23));
             ClaimRegionalAward(league, 22, new DateTime(2019, 7, 24), 30000, 10);
@@ -309,15 +307,13 @@ namespace ESportsClub.Editor
             PlayRegionalDays(league, new DateTime(2019, 11, 14), new DateTime(2019, 12, 22));
             var january = new DateTime(2020, 1, 1);
             (league, _) = Reload(league, january);
-            var previous = RegionalCupItems(InvokeRegionalCup(league, "GetRegisteredCupTeams", "CN2", january.AddDays(-1)))
-                .Cast<LegacyOpeningLeague.LeagueTeam>().Select(team => team.Id).ToArray();
-            var current = RegionalCupItems(InvokeRegionalCup(league, "GetRegisteredCupTeams", "CN2", january))
-                .Cast<LegacyOpeningLeague.LeagueTeam>().Select(team => team.Id).ToArray();
+            var previous = RegionalInvitationPool(league, "CN2", january.AddDays(-1));
+            var current = RegionalInvitationPool(league, "CN2", january);
             Require(current.Length == 12 && previous.Length == 12 && current.Except(previous).Any(),
                 "2020 cup invitations must use the actual new CN2 participants after both November exchanges.");
 
             RegisterRegionalCups(league, new DateTime(2020, 2, 1), 6, 501);
-            Require(current.Contains(RegionalCupEntrants(league, 2020, 6)[0]),
+            Require(current.Contains(RegionalCupInvitations(league, 2020, 6)[0]),
                 "The Crescent invitation must start from the actual 2020 CN2 pool.");
             league = PlayTwoRoundRegionalCup(league, 6, new DateTime(2020, 2, 13), nativeFinal: false);
             ClaimRegionalAward(league, 6, new DateTime(2020, 2, 14), 14000, 5);
@@ -448,7 +444,7 @@ namespace ESportsClub.Editor
             (league, _) = Reload(league, january);
             RegisterRegionalCups(league, january, 1, 2, 3, 4);
             var world = league.GetWorldMobaTeams().ToDictionary(team => team.Id);
-            int[] FixedClubIds(int id) => RegionalCupEntrants(league, 2018, id).Select(team => world[team].ClubId).ToArray();
+            int[] FixedClubIds(int id) => RegionalCupInvitations(league, 2018, id).Select(team => world[team].ClubId).ToArray();
             Require(FixedClubIds(1).SequenceEqual(new[] { 2043, 2049, 2040 }) &&
                 FixedClubIds(2).SequenceEqual(new[] { 3043, 4043, 4041 }) &&
                 FixedClubIds(3).SequenceEqual(new[] { 1040, 2044, 3046, 1020, 2024, 3026, 1026 }),
@@ -528,9 +524,8 @@ namespace ESportsClub.Editor
             var league = CreateLeague();
             league.Settings.SetEmailAutoConfirmed(Email.CupSecretaryEnd, false);
             RegisterRegionalCups(league, new DateTime(2017, 2, 1), 7);
-            var korean = RegionalCupItems(InvokeRegionalCup(league, "GetRegisteredCupTeams", "KR", new DateTime(2017, 2, 1)))
-                .Cast<LegacyOpeningLeague.LeagueTeam>().Select(team => team.Id).ToArray();
-            Require(korean.Length == 48 && korean.Contains(RegionalCupEntrants(league, 2017, 7)[12]),
+            var korean = RegionalInvitationPool(league, "KR", new DateTime(2017, 2, 1));
+            Require(korean.Length == 48 && korean.Contains(RegionalCupInvitations(league, 2017, 7)[12]),
                 "London group D must draw its original unranked Korean slot across all four MOBA grades.");
             var london = new DateTime(2017, 2, 23);
             league = PlaySmallGroupPlayoff(league, 7, london, groupCount: 4, opponentGroup: 2, playoffRounds: 3);
@@ -593,11 +588,9 @@ namespace ESportsClub.Editor
             var league = ValidateSummerRoundRobinCups2021();
             PlayRegionalDays(league, new DateTime(2021, 10, 1), new DateTime(2021, 12, 22));
             var january = new DateTime(2022, 1, 1);
-            var previous = RegionalCupItems(InvokeRegionalCup(league, "GetRegisteredCupTeams", "CN2", january.AddDays(-1)))
-                .Cast<LegacyOpeningLeague.LeagueTeam>().Select(team => team.Id).ToArray();
+            var previous = RegionalInvitationPool(league, "CN2", january.AddDays(-1));
             (league, _) = Reload(league, january);
-            var current = RegionalCupItems(InvokeRegionalCup(league, "GetRegisteredCupTeams", "CN2", january))
-                .Cast<LegacyOpeningLeague.LeagueTeam>().Select(team => team.Id).ToArray();
+            var current = RegionalInvitationPool(league, "CN2", january);
             Require(current.Length == 12 && previous.Length == 12 && current.Except(previous).Any(),
                 "2022 regional draws must see the actual new Chinese slots after the November exchanges.");
 
@@ -713,11 +706,9 @@ namespace ESportsClub.Editor
         private static LegacyOpeningLeague ValidateSummerRoundRobinCupCircuit(LegacyOpeningLeague league, int year)
         {
             var july = new DateTime(year, 7, 1);
-            var previous = RegionalCupItems(InvokeRegionalCup(league, "GetRegisteredCupTeams", "CN2", july.AddDays(-1)))
-                .Cast<LegacyOpeningLeague.LeagueTeam>().Select(team => team.Id).ToArray();
+            var previous = RegionalInvitationPool(league, "CN2", july.AddDays(-1));
             (league, _) = Reload(league, july);
-            var latest = RegionalCupItems(InvokeRegionalCup(league, "GetRegisteredCupTeams", "CN2", july))
-                .Cast<LegacyOpeningLeague.LeagueTeam>().Select(team => team.Id).ToArray();
+            var latest = RegionalInvitationPool(league, "CN2", july);
             Require(previous.Length == 12 && latest.Length == 12 && latest.Except(previous).Any(),
                 "The Food Cup must draw from the new summer roster after the actual promotion exchanges.");
             var schedule = new (int Id, int Other, int Month, int Day, string[] Divisions)[]
@@ -930,12 +921,20 @@ namespace ESportsClub.Editor
             return league;
         }
 
+        private static int[] RegionalInvitationPool(LegacyOpeningLeague league, string division, DateTime day) =>
+            RegionalCupItems(InvokeRegionalCup(league, "GetRegisteredCupTeams", division, day, false))
+                .Cast<LegacyOpeningLeague.LeagueTeam>().Select(team => team.Id).ToArray();
+
+        private static int[] RegionalCupInvitations(LegacyOpeningLeague league, int year, int id) =>
+            LegacyOpeningCupRegistrationValidation.ValidateInvitationOrder(league,
+                InvokeRegionalCup(league, "GetOpeningCupEdition", id, year));
+
         private static void VerifyRegionalInvitationPool(LegacyOpeningLeague league, DateTime day, int id, params string[] divisions)
         {
-            var entrants = RegionalCupEntrants(league, day.Year, id);
+            var entrants = RegionalCupInvitations(league, day.Year, id);
             Require(entrants.Length == divisions.Length && entrants.Distinct().Count() == divisions.Length &&
-                entrants.Zip(divisions, (team, division) => RegionalCupItems(InvokeRegionalCup(league, "GetRegisteredCupTeams", division, day))
-                    .Cast<LegacyOpeningLeague.LeagueTeam>().Any(club => club.Id == team)).All(eligible => eligible),
+                entrants.Zip(divisions, (team, division) => RegionalInvitationPool(league, division, day)
+                    .Contains(team)).All(eligible => eligible),
                 $"Cup {id} must draw distinct original AI clubs from each current invited division.");
         }
 

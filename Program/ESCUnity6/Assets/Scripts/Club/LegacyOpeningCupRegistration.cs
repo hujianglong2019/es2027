@@ -84,8 +84,10 @@ namespace ESportsClub.Club
 
         internal void ProcessDay(DateTime day)
         {
-            if (day.Day != 1 || day.Date < league.OpeningDate || mailed.ContainsKey(day.Date) ||
-                !league.Settings.IsEmailEnabled(Email.CupRegister))
+            if (day.Day != 1 || day.Date < league.OpeningDate || mailed.ContainsKey(day.Date))
+                return;
+            Cup.PrepareMonth(league, day.Date);
+            if (!league.Settings.IsEmailEnabled(Email.CupRegister))
                 return;
             var options = OptionsFor(day);
             if (options.Length > 0)

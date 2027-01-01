@@ -247,6 +247,7 @@ namespace ESportsClub.Club
             private DateTime? registration;
             private int[] originalEntrants;
             private bool datedForeignInvitations, spectator;
+            private (List<LeagueTeam> Teams, int PlayerSlot) monthlyDraw;
 
             internal LegacyOpeningCupDefinition Definition => definition;
             internal int Id => definition.Id;
@@ -365,48 +366,129 @@ namespace ESportsClub.Club
                     throw new InvalidDataException("Could not fill the open intercontinental slot.");
             }
 
+            // EMGame builds every invitation before EMClub.RandomToJoinCup, in reverse CfgCup order.
+            // Keep this roll independent of the established per-edition draws and match simulation.
+            internal static void PrepareMonth(LegacyOpeningLeague league, DateTime day)
+            {
+                if (day.Day != 1 || day.Date < league.OpeningDate)
+                    return;
+                var cups = league.GetOpeningCups(day.Year).Where(cup => cup.RegistrationOpen == day.Date)
+                    .OrderByDescending(cup => cup.Id).ToArray();
+                // June and December have only WORLD editions, with their own qualifying draws.
+                if (cups.Length == 0 || cups[0].monthlyDraw.Teams != null)
+                    return;
+                int leagueId = league.GetEnrolledLeagueId(day);
+                int level = league.LeagueOptions.Single(row => row.Id == leagueId).Level;
+                var domestic = league.GetCupDomesticTeams(level, day).ToArray();
+                if (!domestic.Any(team => team.Id == league.PlayerTeam.Id))
+                    return;
+                var draws = cups.Select(cup => cup.DrawInitialInvitations()).ToArray();
+                var random = new LegacyMobaRandom((league.gameSeed ^ (day.Year * 12 + day.Month)) & int.MaxValue);
+                foreach (var team in domestic)
+                {
+                    if (team.Id == league.PlayerTeam.Id || draws.Any(draw => draw.Teams.Any(t => t.ClubId == team.ClubId)) ||
+                        (float)random.NextDouble() > .1f)
+                        continue;
+                    int index = random.Next() % cups.Length;
+                    var teams = draws[index].Teams;
+                    // EMCup.ReplaceTeam removes the first team and appends to group zero, before player entry.
+                    int count = cups[index].HasGroups ? cups[index].definition.GroupStage.Groups[0].Invitations
+                        .Sum(invite => invite.Count) : teams.Count;
+                    if (count == 0)
+                        continue;
+                    teams.RemoveAt(0);
+                    teams.Insert(count - 1, team);
+                }
+                for (int i = 0; i < cups.Length; i++)
+                    cups[i].monthlyDraw = draws[i];
+            }
+
+            internal (List<LeagueTeam> Teams, int PlayerSlot) DrawInitialInvitations() =>
+                DrawInvitations(RegistrationOpen, league.GameType == LegacyOpeningConfig.Game.FPS);
+
             private bool Register(DateTime day, int[] entrantIds, bool useDatedForeignInvitations,
-                bool aiOnly = false)
+                bool aiOnly = false, bool restoring = false)
             {
                 if (aiOnly ? HasDraw || day.Date != FirstDay.AddDays(-1) || !definition.SpectatorReplacement.HasValue
                            : !CanRegister(day) || spectator && day.Date != registration)
                     return false;
-                var invitations = aiOnly ? definition.Invitations.Append(definition.SpectatorReplacement.Value) :
-                    definition.Invitations;
-                int aiSlots = invitations.Sum(invitation => invitation.Count);
+                int aiSlots = DrawSize - (aiOnly ? 0 : 1);
                 if (entrantIds != null && entrantIds.Length != aiSlots)
                     return false;
+                if (spectator)
+                {
+                    // Late entry takes only the last group's standby slot, including on an older saved draw.
+                    var locked = originalEntrants.Take(aiSlots).Select(id => guests[id]).ToList();
+                    InstallDraw(day, locked, definition.PlayerSlot, false, datedForeignInvitations);
+                    return true;
+                }
+                if (restoring)
+                {
+                    // Preserve old pool-valid draws verbatim, including pre-entrants seeded checkpoints.
+                    var legacy = DrawInvitations(day, useDatedForeignInvitations, entrantIds, aiOnly);
+                    if (legacy.Teams != null)
+                    {
+                        InstallDraw(day, legacy.Teams, legacy.PlayerSlot, aiOnly, useDatedForeignInvitations);
+                        return true;
+                    }
+                    if (useDatedForeignInvitations != (league.GameType == LegacyOpeningConfig.Game.FPS))
+                        return false;
+                }
+                PrepareMonth(league, RegistrationOpen);
+                var draw = DrawInvitations(day, useDatedForeignInvitations, aiOnly: aiOnly, useMonthly: true);
+                if (entrantIds != null && !draw.Teams.Select(team => team.Id).SequenceEqual(entrantIds))
+                    throw new InvalidDataException("The saved cup entrants do not match the monthly draw.");
+                InstallDraw(day, draw.Teams, draw.PlayerSlot, aiOnly, useDatedForeignInvitations);
+                return true;
+            }
+
+            private (List<LeagueTeam> Teams, int PlayerSlot) DrawInvitations(DateTime day, bool useDatedForeignInvitations,
+                int[] entrantIds = null, bool aiOnly = false, bool useMonthly = false)
+            {
                 int editionSeed = unchecked((Year - league.OpeningDate.Year) * 397);
                 var random = new LegacyMobaRandom((league.gameSeed ^ Id ^ editionSeed) & int.MaxValue);
                 var invitees = new List<LeagueTeam>();
                 int playerSlot = definition.PlayerSlot;
-                if (definition.FixedReplacements != null)
+                if (useMonthly && monthlyDraw.Teams != null)
                 {
-                    playerSlot = DrawFixedClubs(invitees, aiSlots);
+                    invitees.AddRange(monthlyDraw.Teams);
+                    playerSlot = monthlyDraw.PlayerSlot;
+                    // The standby draw continues the same random sequence after the original invitations.
+                    if (aiOnly)
+                        for (int i = 0; i < invitees.Count; i++)
+                            random.Next();
+                }
+                else if (definition.FixedReplacements != null)
+                {
+                    playerSlot = DrawFixedClubs(invitees, DrawSize - 1);
                     if (entrantIds != null && !invitees.Select(team => team.Id).SequenceEqual(entrantIds))
-                        throw new InvalidDataException("The saved cup entrants do not match its fixed club draw.");
+                        return default;
                 }
                 else
+                    foreach (var invitation in definition.Invitations)
+                        if (!Invite(invitation))
+                            return default;
+                if (aiOnly && !Invite(definition.SpectatorReplacement.Value))
+                    return default;
+                return (invitees, playerSlot);
+
+                bool Invite(LegacyOpeningCupDefinition.Invitation invitation)
                 {
-                    foreach (var invitation in invitations)
+                    var pool = league.GetRegisteredCupTeams(invitation.Division, day, useDatedForeignInvitations)
+                        .Where(team => team.Id != league.PlayerTeam.Id && invitees.All(invited => invited.Id != team.Id)).ToList();
+                    if (pool.Count < invitation.Count)
+                        throw new InvalidDataException($"Cup {Id} in {Year} has too few eligible opponents from {invitation.Division}.");
+                    for (int draw = 0; draw < invitation.Count; draw++)
                     {
-                        var pool = league.GetRegisteredCupTeams(invitation.Division, day, useDatedForeignInvitations)
-                            .Where(team => team.Id != league.PlayerTeam.Id && invitees.All(invited => invited.Id != team.Id)).ToList();
-                        if (pool.Count < invitation.Count)
-                            throw new InvalidDataException($"Cup {Id} in {Year} has too few eligible opponents from {invitation.Division}.");
-                        for (int draw = 0; draw < invitation.Count; draw++)
-                        {
-                            int picked = entrantIds == null ? random.Next() % pool.Count :
-                                pool.FindIndex(team => team.Id == entrantIds[invitees.Count]);
-                            if (picked < 0)
-                                throw new InvalidDataException("The saved cup entrant is outside its invitation pool.");
-                            invitees.Add(pool[picked]);
-                            pool.RemoveAt(picked);
-                        }
+                        int picked = entrantIds == null ? random.Next() % pool.Count :
+                            pool.FindIndex(team => team.Id == entrantIds[invitees.Count]);
+                        if (picked < 0)
+                            return false;
+                        invitees.Add(pool[picked]);
+                        pool.RemoveAt(picked);
                     }
+                    return true;
                 }
-                InstallDraw(day, invitees, playerSlot, aiOnly, useDatedForeignInvitations);
-                return true;
             }
 
             private void InstallDraw(DateTime day, List<LeagueTeam> invitees, int playerSlot,
@@ -603,7 +685,7 @@ namespace ESportsClub.Club
                         throw new InvalidDataException("Saved cup participants differ from the original draw.");
                 }
                 else if (!Register(entered, saved.entrants is { Length: > 0 } ? saved.entrants : null,
-                    saved.datedForeignInvitations, saved.spectator))
+                    saved.datedForeignInvitations, saved.spectator, restoring: true))
                     throw new InvalidDataException("Invalid opening cup registration.");
                 foreach (var record in saved.opponents ?? Array.Empty<LegacyOpeningAiMatchResult.Saved>())
                     if (record.seasonId != SeasonId || record.fixtureTicks < entered.Ticks ||

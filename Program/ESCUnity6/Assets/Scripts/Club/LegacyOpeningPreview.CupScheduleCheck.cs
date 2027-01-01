@@ -356,6 +356,11 @@ namespace ESportsClub.Club
             var day = cup.RegistrationOpen;
             league.Settings.SetEmailEnabled(LegacyOpeningSettings.EmailType.CupRegister, true);
             league.CupRegistration.ProcessDay(day);
+            var invitations = league.GetOpeningCups(day.Year).Where(item => item.RegistrationOpen == day)
+                .ToDictionary(item => item.Id, item => item.DrawInitialInvitations().Teams.Select(team => team.Id).ToArray());
+            // Seed 1729 selects the third uninvited club for the first city cup in both games.
+            int substitute = league.GetCupDomesticTeams(2, day).Where(team => team.Id != league.PlayerTeam.Id &&
+                !invitations.Values.Any(ids => ids.Contains(team.Id))).ElementAt(2).Id;
             home.Show(league, day);
             yield return null;
             var invitation = button("Toggle Cup Registration " + cup.Id);
@@ -390,8 +395,10 @@ namespace ESportsClub.Club
             press("Accept Cup Registration");
             foreach (var step in capture("EntryDrawn")) yield return step;
             require(mail.IsConfirmed && cup.Entered && button("Confirm Cup Registration") == null &&
+                cup.Draw.Select(row => row.Team.Id).SequenceEqual(invitations[cup.Id].Skip(1)
+                    .Append(substitute).Append(league.PlayerTeam.Id)) &&
                 league.GetScheduledPlayerFixtures(cup.FirstDay).Any(match => match.CompetitionId == cup.Id),
-                "Only the confirmed registration can add this cup to the calendar.");
+                "Confirm the monthly first-group replacement and append the player in the open slot.");
         }
 
         private IEnumerator InspectCupSchedule(string phase, Action<string> press, Func<string, Button> button,

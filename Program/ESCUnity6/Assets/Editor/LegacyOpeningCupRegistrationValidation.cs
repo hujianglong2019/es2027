@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using ESportsClub.Club;
@@ -242,9 +243,92 @@ namespace ESportsClub.Editor
                 Object.DestroyImmediate(home.gameObject);
             }
             ValidateCupNews(canvas, config);
+            ValidateMonthlyInvitations(config);
+            ValidateMonthlyInvitations(LegacyOpeningConfig.Load("CHN", LegacyOpeningConfig.Game.FPS, 2, LegacyOpeningConfig.Finance.Normal));
             ValidateIntercontinentalNews(LegacyOpeningConfig.Game.MOBA);
             ValidateIntercontinentalNews(LegacyOpeningConfig.Game.FPS);
             Debug.Log("Original first-of-month cup registration, mandatory mailbox, calendar return and v1 persistence validated.");
+        }
+
+        private static int[] InitialInvitations(object cup) =>
+            (((List<LegacyOpeningLeague.LeagueTeam> Teams, int PlayerSlot))Invoke(cup, "DrawInitialInvitations"))
+                .Teams.Select(team => team.Id).ToArray();
+
+        private static int PlayerTeamId(LegacyOpeningLeague league) =>
+            ((LegacyOpeningLeague.LeagueTeam)Read(league, "PlayerTeam")).Id;
+
+        private static int[] EntrantsOn(object cup, DateTime day)
+        {
+            var saved = Invoke(cup, "Capture", day);
+            return (int[])saved.GetType().GetField("entrants", Members).GetValue(saved);
+        }
+
+        internal static int[] ValidateInvitationOrder(LegacyOpeningLeague league, object cup)
+        {
+            var day = (DateTime)Read(cup, "RegistrationOpen");
+            int[] initial = InitialInvitations(cup), actual = EntrantsOn(cup, (DateTime)Read(cup, "FirstDay"));
+            int first = (int)Read(cup, "GroupCount") > 1 ? GroupTeams(cup, 0).Length : initial.Length;
+            var active = ((IEnumerable)Invoke(league, "GetCupDomesticTeams",
+                league.LeagueOptions.Single(row => row.Id == league.GetEnrolledLeagueId(day)).Level, day))
+                .Cast<LegacyOpeningLeague.LeagueTeam>().Where(team => team.Id != PlayerTeamId(league))
+                .Select(team => team.Id).ToArray();
+            Check(actual.Length == initial.Length && actual.Distinct().Count() == initial.Length &&
+                actual.Skip(first).SequenceEqual(initial.Skip(first)) &&
+                Enumerable.Range(0, first + 1).Any(count =>
+                    actual.Take(first - count).SequenceEqual(initial.Skip(count).Take(first - count)) &&
+                    actual.Skip(first - count).Take(count).All(active.Contains)),
+                "Only the first group can shift, with new slots filled by clubs in the current domestic league.");
+            return initial;
+        }
+
+        private static void ValidateMonthlyInvitations(LegacyOpeningConfig config)
+        {
+            var league = CreateClub(config);
+            var day = FebruaryMail;
+            int id = league.GameType == LegacyOpeningConfig.Game.FPS ? 1005 : 5;
+            var cups = ((IEnumerable)Invoke(league, "GetOpeningCups", day.Year)).Cast<object>()
+                .Where(cup => (DateTime)Read(cup, "RegistrationOpen") == day).ToArray();
+            var initial = cups.ToDictionary(cup => (int)Read(cup, "Id"), InitialInvitations);
+            var available = ((IEnumerable)Invoke(league, "GetCupDomesticTeams", 2, day))
+                .Cast<LegacyOpeningLeague.LeagueTeam>().Where(team => team.Id != PlayerTeamId(league) &&
+                    !initial.Values.Any(ids => ids.Contains(team.Id))).Select(team => team.Id).ToArray();
+            int[] expected = initial[id].Skip(1).Append(available[2]).ToArray();
+            object Letter(object registration) => ((IEnumerable)Invoke(registration, "Visible", day)).Cast<object>().Single();
+            var registration = Read(league, "CupRegistration");
+            Invoke(registration, "ProcessDay", day);
+            Invoke(registration, "ProcessDay", day);
+            Check(cups.All(cup => !(bool)Read(cup, "HasDraw")) && initial.Count == 4 &&
+                initial.Keys.All(key => (bool)Invoke(registration, "Toggle", Letter(registration), key, day)),
+                "Monthly invitations must not register the player or issue a second letter.");
+            league = Restore(league, day);
+            registration = Read(league, "CupRegistration");
+            var mail = Letter(registration);
+            Check((string)Invoke(registration, "Confirm", mail, day) == "" &&
+                (string)Invoke(registration, "Confirm", mail, day) != "" &&
+                EntrantsOn(Invoke(league, "GetOpeningCup", id), day).SequenceEqual(expected),
+                "Seed 1729 must move the third eligible club into the last invitation exactly once after a pending reload.");
+            var resumed = Restore(league, day);
+            Invoke(Read(resumed, "CupRegistration"), "ProcessDay", day);
+            Check(!HasPending(resumed), "A second monthly tick cannot reopen the letter.");
+            Invoke(Read(resumed, "CupRegistration"), "ProcessDay", day.AddMonths(1));
+            var locked = initial.Keys.ToDictionary(key => key, key => EntrantsOn(Invoke(resumed, "GetOpeningCup", key), day));
+            Check(locked.Values.SelectMany(ids => ids).Count(team => team == available[2]) == 1 &&
+                locked.All(pair => pair.Value.SequenceEqual(pair.Key == id ? expected : initial[pair.Key])),
+                "An uninvited club replaces one team across four cups, with no reshuffle on the next month.");
+            LegacyOpeningLeague WithEntrants(int[] ids) => Restore(league, day, editCheckpoint: checkpoint =>
+            {
+                var records = (IEnumerable)checkpoint.GetType().GetField("openingCups", Members).GetValue(checkpoint);
+                var record = records.Cast<object>().Single(row => (int)row.GetType().GetField("cupId", Members).GetValue(row) == id);
+                record.GetType().GetField("entrants", Members).SetValue(record, ids);
+            });
+            var older = WithEntrants(initial[id]);
+            Invoke(Read(older, "CupRegistration"), "ProcessDay", day);
+            Check(EntrantsOn(Invoke(older, "GetOpeningCup", id), day).SequenceEqual(initial[id]),
+                "A previously signed invitation list stays locked even when the monthly roll would change it.");
+            bool rejected = false;
+            try { WithEntrants(expected.Prepend(available[0]).Take(expected.Length).ToArray()); }
+            catch (TargetInvocationException ex) when (ex.GetBaseException() is System.IO.InvalidDataException) { rejected = true; }
+            Check(rejected, "An arbitrary club outside the invitation pool must not pass as a valid monthly replacement.");
         }
 
         private static void ValidateCupNews(Canvas canvas, LegacyOpeningConfig config)
@@ -382,8 +466,8 @@ namespace ESportsClub.Editor
             var cup = Invoke(league, "GetOpeningCup", id);
             var before = ((DateTime)Read(cup, "FirstDay")).AddDays(-1);
             var after = ((DateTime)Read(cup, "LastDay")).AddDays(1);
-            int[] Entrants(object edition) => Enumerable.Range(0, (int)Read(edition, "GroupCount"))
-                .SelectMany(group => GroupTeams(edition, group)).Select(team => team.Id).OrderBy(team => team).ToArray();
+            int[] Entrants(object edition) => ((IEnumerable)Read(edition, "Draw"))
+                .Cast<(LegacyOpeningLeague.LeagueTeam Team, int Group)>().Select(row => row.Team.Id).ToArray();
             object[] News(LegacyOpeningLeague state, DateTime date) =>
                 ((IEnumerable)Invoke(state, "VisibleCupNotices", date)).Cast<object>().ToArray();
 
@@ -398,7 +482,8 @@ namespace ESportsClub.Editor
             var alternate = Restore(league, before);
             object late = Invoke(alternate, "GetOpeningCup", id);
             Check((bool)Invoke(late, "Register", before) && (bool)Read(late, "Entered") &&
-                Entrants(late).Except(teams).Count() == 1 && News(alternate, before).Length == 2,
+                Entrants(late).SequenceEqual(teams.Take(15).Append(PlayerTeamId(alternate))) &&
+                !(bool)Invoke(late, "Register", before) && News(alternate, before).Length == 2,
                 "The last-day entry must replace exactly one club and send only the missing reminder.");
             var letter = News(league, before)[0];
             Check((bool)Invoke(league, "ReadCupNotice", letter, before, true) &&
@@ -1587,7 +1672,7 @@ namespace ESportsClub.Editor
             var newAfrica = Pool("AF2", true);
             var oldAfrica = Pool("AF2", false);
             var departed = oldNorthAmerica.Except(newNorthAmerica).ToArray();
-            var entrants = Entrants(Invoke(cup, "Capture", day));
+            var entrants = ValidateInvitationOrder(league, cup);
             Check(departed.Length > 0 && newNorthAmerica.Except(oldNorthAmerica).Any() && newAfrica.Except(oldAfrica).Any() &&
                 newNorthAmerica.Contains(entrants[0]) && entrants.Skip(1).All(newAfrica.Contains),
                 "The July city cup draws from the new North American and African league registrations.");
