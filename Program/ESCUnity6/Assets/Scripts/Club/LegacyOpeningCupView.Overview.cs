@@ -23,7 +23,7 @@ namespace ESportsClub.Club
         // UIClubIcon's ai_club link always resolves today's roster, even in a past draw or league table.
         internal static System.Action OpenClubLink(Button source, Transform panel, string layerName,
             LegacyOpeningLeague league, System.DateTime fallback, int teamId, System.Action changed, System.Action closed,
-            Font fallbackFont = null, Transform host = null, CanvasGroup keepOpen = null)
+            Font fallbackFont = null, Transform host = null, CanvasGroup keepOpen = null, int? memberId = null)
         {
             var home = panel.GetComponentInParent<LegacyOpeningHomeView>();
             var day = home != null && home.CurrentDate >= league.OpeningDate ? home.CurrentDate : fallback;
@@ -56,7 +56,8 @@ namespace ESportsClub.Club
             }
             team = new LegacyOpeningTeamHomeView(layer, source.GetComponent<Text>()?.font ?? fallbackFont, null, null, null, null,
                 Back, changed ?? (() => home?.SavePlayerIdentity()));
-            if (!team.ShowCupEntrant(league, day, teamId))
+            if (!team.ShowCupEntrant(league, day, teamId) ||
+                (memberId.HasValue && !team.InspectEntrantMember(memberId.Value)))
             {
                 layer.gameObject.SetActive(false);
                 Object.Destroy(layer.gameObject);

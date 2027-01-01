@@ -1,7 +1,6 @@
 using System;
 using System.Globalization;
 using System.Linq;
-using System.Linq;
 using UnityEngine;
 using UnityEngine.UI;
 using Player = ESportsClub.Club.LegacyOpeningLeague.SeasonPlayer;
@@ -21,6 +20,11 @@ namespace ESportsClub.Club
         private int metric;
         private Transform personal;
         private Text incomplete;
+        private string coverageNote;
+        private static readonly Color32[] Podium =
+        {
+            new(232, 90, 74, 255), new(240, 206, 101, 255), new(166, 240, 101, 255)
+        };
         private static string MetricName(int column) => column switch
         {
             0 => Localize("评分", "Rating"),
@@ -76,6 +80,10 @@ namespace ESportsClub.Club
             {
                 var row = Panel.Clone(details.transform.Find("StatItem"), details.content, "League Leader " + (j + 1));
                 Panel.Place(row, 0, 42 * j, 313, 42);
+                int place = j;
+                var button = Panel.Wire(row, row.name, () => InspectLeader(place));
+                foreach (var graphic in row.GetComponentsInChildren<Graphic>(true))
+                    graphic.raycastTarget = graphic == button.targetGraphic;
                 leaders[j] = row;
             }
             incomplete = LegacyOpeningScheduleView.Label("League Statistics Coverage", personal, font, "", 17,
@@ -96,6 +104,7 @@ namespace ESportsClub.Club
                     $"{missing} games have no player data. Only recorded performances count.") : "";
             if (archive && ranked[0].Length == 0)
                 incomplete.text = Localize("本赛季没有个人统计记录。", "No individual statistics were recorded for this season.");
+            coverageNote = incomplete.text;
             Panel.Copy(personal, "title").text = Localize("个人数据", "Player statistics");
             for (int column = 0; column < metrics.Length; column++)
             {
@@ -111,6 +120,7 @@ namespace ESportsClub.Club
         private void ShowStatistics(int column)
         {
             metric = column;
+            incomplete.text = coverageNote;
             for (int i = 0; i < metrics.Length; i++)
                 metrics[i].SetIsOnWithoutNotify(i == metric);
             Panel.Copy(personal, "stat/title").text = MetricName(column);
@@ -119,6 +129,26 @@ namespace ESportsClub.Club
             var scroll = personal.Find("stat/bg/Scroll View");
             Panel.SetHeight(scroll.GetComponent<ScrollRect>().content, 42 * Mathf.Min(leaders.Length, ranked[column].Length));
             Panel.ResetScroll(scroll);
+        }
+
+        private void InspectLeader(int place)
+        {
+            if (closeClub != null || place >= ranked[metric].Length) return;
+            var source = leaders[place].GetComponent<Button>();
+            if (!source.isActiveAndEnabled || !source.IsInteractable()) return;
+
+            // The table keeps the recorded team. Open today's roster by player ID, never the old slot.
+            var home = root.GetComponentInParent<LegacyOpeningHomeView>();
+            var day = home != null ? home.CurrentDate : throughDate;
+            int id = ranked[metric][place].MemberId;
+            int? team = league.AllPlayerMembers.Any(member => member.Id == id)
+                ? league.PlayerTeam.Id : league.FindScoutingRival(id, day)?.TeamId;
+            incomplete.text = coverageNote;
+            if (team.HasValue)
+                closeClub = LegacyOpeningCupView.OpenClubLink(source, root.parent, "League Leader Team", league,
+                    day, team.Value, null, () => closeClub = null, fallbackFont: font, memberId: id);
+            if (closeClub == null)
+                incomplete.text = Localize("该选手暂无现役战队资料。", "No active team record for this player.");
         }
 
         private void BindLine(Transform row, int index, int column, bool highlight)
@@ -144,10 +174,14 @@ namespace ESportsClub.Club
                 2 => player.Assists.ToString(CultureInfo.InvariantCulture),
                 _ => player.Deaths.ToString(CultureInfo.InvariantCulture)
             };
+            value.color = index < Podium.Length ? Podium[index] : Color.white;
             if (highlight)
                 return;
-            var colors = new[] { new Color32(248, 101, 71, 255), new Color32(248, 194, 64, 255), new Color32(158, 230, 73, 255) };
-            value.color = index < 3 ? colors[index] : Color.white;
+            // UICompetitionStatItem only binds its striped background in Home/StatItem.
+            // On the full list the same club cue identifies the clickable row.
+            bool own = league.AllPlayerMembers.Any(member => member.Id == player.MemberId);
+            row.GetComponent<Image>().color = own ? new Color32(28, 92, 119, 128) :
+                row == leaders[index] ? Color.clear : new Color32(79, 85, 113, (byte)(index % 2 == 0 ? 46 : 77));
             Panel.Copy(row, "rank").text = RankName(index + 1);
             var team = league.GetMatchTeam(player.TeamId);
             LegacyClubBadgeView.BindOriginal(row.Find("clubicon")).ShowFigure(team.BadgeFigure, league.IdentityEditConfig.Colors);

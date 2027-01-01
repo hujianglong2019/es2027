@@ -507,6 +507,47 @@ namespace ESportsClub.Club
             require(season.Pending && season.Data.read, "Reading the podium must not collect the prize.");
         }
 
+        private IEnumerable InspectLeagueLeader(Transform table, LegacyOpeningLeague.SeasonPlayer[] ranking,
+            Toggle metric, bool completed, Action<string> press, Func<string, Button> button,
+            Func<string, IEnumerable> capture, Action<bool, string> require)
+        {
+            var scroll = table.Find("Stat/personalStat/stat/bg/Scroll View").GetComponent<ScrollRect>();
+            var listed = ranking.Take(15).ToArray();
+            bool Ours(int id) => league.AllPlayerMembers.Any(member => member.Id == id);
+            int place = Array.FindLastIndex(listed, entry => entry.Member != null && Ours(entry.MemberId) == completed);
+            if (place < 0) place = Array.FindLastIndex(listed, entry => entry.Member != null);
+            require(place >= 0, "The seeded assist table needs an active player.");
+            var leader = listed[place];
+            bool own = Ours(leader.MemberId);
+            var row = (RectTransform)scroll.content.Find("League Leader " + (place + 1));
+            var ownTint = new Color32(28, 92, 119, 128);
+            for (int i = 0; i < Math.Min(listed.Length, 5); i++)
+            {
+                var top = table.Find("Home/StatsAssist/Stats/Viewport/Content/Top " + (i + 1));
+                var tint = Ours(listed[i].MemberId) ? ownTint : new Color32(79, 85, 113, (byte)(i % 2 == 0 ? 46 : 77));
+                require(top.GetComponent<Image>().color == (Color)tint, "Use the original league summary row colour.");
+            }
+            ScrollTo(row);
+            foreach (var step in capture("AssistRow")) yield return step;
+            float y = scroll.verticalNormalizedPosition;
+            long funds = league.Balance;
+            require(row.GetComponent<Image>().color == (own ? (Color)ownTint : Color.clear),
+                "Keep the full list's player marker in sync with the selected category.");
+            ClickStandalone(row.GetComponent<Button>());
+            foreach (var step in capture(own ? "OwnLeader" : "RivalLeader")) yield return step;
+            string close = own ? "Close Cup Member" : "Close Rival Member";
+            var title = own ? button(close).transform.parent.Find("Title/Text").GetComponent<Text>() :
+                home.GetComponentsInChildren<Text>().Single(t => t.name == "Listed Name");
+            require(!table.gameObject.activeInHierarchy && title.text == leader.Member.Draft.PlayerIdentity.Nickname &&
+                button("Review Rival Offer") == null, "Open the exact ranked player with the team's usual visibility.");
+            press(close);
+            yield return null;
+            press("Close Team Home");
+            foreach (var step in capture("AssistReturn")) yield return step;
+            require(row.gameObject.activeInHierarchy && metric.isOn && Mathf.Abs(scroll.verticalNormalizedPosition - y) < .01f &&
+                league.Balance == funds, "Restore the ranking and its scroll offset without spending money.");
+        }
+
         private IEnumerator InspectLeagueTable(string phase, Action<string> press, Func<string, Button> button,
             Func<string, string> snapshot, Action<bool, string> require)
         {
@@ -698,6 +739,9 @@ namespace ESportsClub.Club
                 require(target.isOn && Field("Stat/personalStat/stat/bg/Scroll View/Viewport/Content/League Leader 1/value").text ==
                     total.ToString(), "Refresh the actual fifteen-player ranking after switching metric " + i);
                 foreach (var step in Capture("Metric" + i)) yield return step;
+                if (i == 2)
+                    foreach (var step in InspectLeagueLeader(page, ranking[i], target, last, press, button, Capture, require))
+                        yield return step;
             }
             press("Competition About");
             foreach (var step in Capture("Rules")) yield return step;

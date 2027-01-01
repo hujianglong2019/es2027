@@ -377,6 +377,18 @@ namespace ESportsClub.Club
             });
         }
 
+        internal bool InspectEntrantMember(int memberId)
+        {
+            if (!fromCup || !IsOpen) return false;
+            var players = Own ? league.AllPlayerMembers.ToArray() : Club.Members.ToArray();
+            int slot = Array.FindIndex(players, player => player.Id == memberId);
+            if (slot < 0) return false;
+            if (Own) ShowCupMember(players[slot], slot);
+            else ShowRival(players[slot], null, clubChanged);
+            if (slot >= 7) MemberScrollPosition = 0;
+            return true;
+        }
+
         private void ShowCupMember(Member member, int slot)
         {
             CloseMemberSide();
