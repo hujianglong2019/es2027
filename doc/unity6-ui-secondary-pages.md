@@ -1,5 +1,12 @@
 # 从玩家截图复核二级页面
 
+## 1 月 1 日　对比页和团建人选
+
+- UI109、110　原版 UITraining 中的 UITeamTacticsDevelop、UIHeroSkillResearch、UITeamTacticsDevelopFps、UIMapKnowledgeResearchFps 与 UIFpsMapSkillResearch 提供卡片和申请页。原版没有同布局的并排对比窗口。保留迁移版增加的比较入口，使用原版选手脸、技能类别、英雄或定位、五星效果条、地图、教练及成果卡。已学技巧悬停和总览使用同一技能预览，只在已选英雄适用时按该英雄算效果。FPS 分开当前研发消耗与已完成成果，切换目标不领取、不遗忘。主申请和领取的规则未变。
+- [22 段验证](unity6-research-comparison-cards.sha256)　2109 Visual 98fb324be14de6e4 跑 FpsDiscard、FpsResult 简英双档。2110 初稿可运行，但橙色勾盖住页签。改为底边细线并检查高度和文字，2114 Ledger f9a5461a560307e9 再跑 MobaDiscard、MobaSkills、MobaResult 简英双档及两条 FPS 交叉流程，合计 907 次指针、553 图。核对 Plan、HeroPlan、AtCapacity、CompareSkill、Compare、History、Warning 和 Discarded。
+- [2123 Visual 双项目复测](unity6-research-comparison-plans.sha256) 376b3f9e2a75fbd6 的 FpsDiscard、FpsResult、MobaDiscard、MobaResult 与 MobaSkills 简英 720p、1080p 共 20 段、864 次指针、520 图。SkillPlan 按下一技巧预览材料、教练及容量，切回地图仍能领取待办，已领取库存不变。MOBA 最后一行与翻页键留出间隔，空页不响应上一页、下一页。
+- UI111　原 UITeamBuilding 两排 Bg 同绑 ShowUITeamMember 和 Select。手动点组织者、参加者后打开同一个人的资料，返回保留人选，资料变更后按 ID 对齐，初次打开及从关系图回草稿不弹出。[2115 Staff](unity6-building-member-profile.sha256) 7b303943f6271d6b 的 MobaTeam、FpsTeam 简英双档、MobaRate 英文 720p 和 FpsRate 简中 1080p 共 10 段、849 次指针、414 图。Participants、PartyEdited、PartyReturn 和 FullParty 校验满员十人、编辑、返回、侧栏打开时仍能确认，含保存读回。
+
 ## 1 月 1 日　20:24 之后
 
 [UI97–104](unity6-ui-restoration.md)补齐自由市场在职分析师、禁选与天梯悬停、赛前分析和逐局名单、FPS 经济提示、集训邀请、转会合同、全球赛公告及经理建议。原版实屏中的赛前信右侧曾有独立队名，迁移稿只剩队徽，现已补回。核对页面时请对照每个点击区，保留历史信息、资料与结算的分工。

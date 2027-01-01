@@ -133,6 +133,9 @@
 | UI106 | 经营 | 日历推进 → 主客队 → 队伍资料 → 返回继续 | UINextDay | LegacyOpeningCalendarAdvance | OpenTeam + ViewingTeam | 已验 | [原版及 Win64 简中、英文 720p、1080p](unity6-club-links.md)核对UpcomingAway、UpcomingHome 及暂停。 |
 | UI107 | 经营 | 搜寻或考察 → 分析师卡片 → 本人资料 → 派单 | UIObserverTaskPanel | LegacyOpeningScoutSearchView | OpenSide + Scout Analyst Profile | 已验 | [原版及 Win64 简中、英文 720p、1080p](unity6-club-links.md)核对SearchAnalyst 和派单。 |
 | UI108 | 生涯 | 生涯队员、可侦察对手 → 悬停技巧 → 效果 | UICareerTeamMember | LegacyPlayerCareerCoachRosterView | BindSkillHint + ShowSkillHint | 已验 | [原版及 Win64 简中、英文 720p、1080p](unity6-club-links.md)核对CareerRosterScoutSkill 和 CareerRosterSkillHint。 |
+| UI109 | MOBA | 技巧研发 → 项目比较 → 切英雄预览 → 悬停已学卡 → 返回原成果 | UITraining,UIHeroSkillResearch,UISKillDetail | LegacyOpeningMobaResearchView.Overview | BuildComparison + BindSkillHint | 已验 | [原版控件及 Win64 简中、英文 720p、1080p](unity6-ui-secondary-pages.md)核对 HeroPlan 和 CompareSkill。 |
+| UI110 | FPS | 选手研发 → 比较地图需求与原成果 → 翻阅、放弃或返回领取 | UITeamTacticsDevelopFps,UIMapKnowledgeResearchFps | LegacyOpeningFpsResearchView | ShowHistory + FPS Research Page | 已验 | [切换技巧再查待领地图](unity6-ui-secondary-pages.md)核对保留原库存。 [原版控件及 Win64 简中、英文 720p、1080p](unity6-ui-secondary-pages.md)核对 Compare、History 和 Warning。 |
+| UI111 | 经营 | 团建 → 组织者或参加者卡片 → 选手资料、关系或编辑 → 原草稿 | UITeamBuilding,UITeamMember | LegacyOpeningTeamBuildingView | SelectMember + inspect(roster[slot]) | 已验 | [原版及 Win64 简中、英文 720p、1080p](unity6-ui-secondary-pages.md)核对 PartyEdited、PartyReturn 和 FullParty。 |
 
 ### 23 时专项反馈
 

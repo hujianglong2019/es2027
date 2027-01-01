@@ -2733,3 +2733,7 @@ Player Register 改为 Player Registration，增加与同屏其他未开放服�
 ## L217　经济局和半强起（2027 年 1 月 1 日）
 
 旧 strings.lua 3334 对半强起承诺不影响下一局，CSPlayerEconomic.GetCanUseMoney 仅对经济局预留资金，CSPlayerWeapon 和 LegacyFpsRoundPurchases 对半强起按条件购入手枪、半甲、投掷物。简中改写为“酌情购买手枪、半甲和投掷物。”，英文为“Consider pistols, Kevlar vests and grenades.”。保留经济局的留钱说明，长枪局也不承诺无条件买齐。此处只调提示，未修改执行策略或金额。[实屏](unity6-fps-shop.md)。
+
+## L218　FPS 研发材料和领取对象（2027 年 1 月 1 日）
+
+研发对比允许正在查看的地图与待领成果不同。现按对象区分「现有材料 / Materials on hand」「另有成果待领 / Another result ready」，独立显示历史成果、领取对象和完成日期。地图理解与技巧容量分开，明确材料现有数和所需数、学习占用容量，二次遗忘说明具体目标。原版扣款规则仍按同图同星、M4 理解和探身理解处理。见[实机对比](unity6-ui-secondary-pages.md)。
