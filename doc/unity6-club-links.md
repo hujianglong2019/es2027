@@ -1,5 +1,13 @@
 # 原版队名点击和返回
 
+## 1 月 2 日　本队选手的当季联赛与晋级前的历史战绩
+
+UI155。原 UITeamMember 的 person/competition/Name 在 UITeamMemberItemBaseinfo 中使用当前赛季编号，UITMPTextSelector 进入 UICompetitionDetail。开档 UITeamInit 标签未开射线。保留开档行为，补上经理战队页的选择、查看及返回。`f857e87b`，[07:17 校验](unity6-member-league-panel.sha256)为 MOBA 和 FPS 简英各两种尺寸，共 8 段、616 次指针、388 图。切换后[点本队成员](../Program/ESCUnity6/Builds/Session-20261226/Review-02-0717/Standalone/Screens/MobaIdentityMemberLeagueSwitch-zh-1280x720.png)，再看[英文 FPS 联赛](../Program/ESCUnity6/Builds/Session-20261226/Review-02-0717/Standalone/Screens/FpsIdentityMemberLeague-en-1920x1080.png)。验证四页、遮罩、原名单、选手、滚动、时间和余额。[07:22 普通版](unity6-jan02-preview.md)补验晋级后七月从 mini 进入当季。
+
+UI156。原 UITeamHome、UICalenderDayMatchItem、UICompetitionIcon 按单场赛事生成历史。07:22 的[升甲后战队页](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0722/screens/u05.jpg)把春季乙级也画成了甲级。`9aa2070e` 沿用当时的赛事编号和图标。自己的联赛按实际比赛编号，其他队按赛季编号，友谊赛无赛事图标，杯赛取该届杯标和底板。
+
+[07:32 校验](unity6-team-history-competitions.sha256)，6 段、202 次指针、81 图。TransferHistory 中 7 月 31 日升甲重开，核对当期页头和全部 22 条原春季乙级记录。[简中](../Program/ESCUnity6/Builds/Session-20261226/Review-02-0732/Standalone/Screens/TransferHistoryPromotedTeam-zh-1280x720.png)和[英文](../Program/ESCUnity6/Builds/Session-20261226/Review-02-0732/Standalone/Screens/TransferHistoryPromotedTeam-en-1920x1080.png)均复验。另过转会历史、次年冬窗分支及两项联赛结算。友谊赛和杯赛图标需独立取证。
+
 ## 1 月 2 日　从半决赛收款、查流水再回来
 
 `0adf7ba6`。Review-02-0120 的 Payment、Paid 仍有下层备战透影。原因是离开商务后提前恢复了赛前画布。现在场上阵容保留，展示、按钮和射线随最上层的商务、签表、邮件或财务页一起切换，最后一层关闭时恢复先前状态。复核了杯赛详情、签表以及两类赞助入口。

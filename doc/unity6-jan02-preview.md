@@ -1,5 +1,29 @@
 # 1 月 2 日 Win64 阶段试玩
 
+## 07:22 版
+
+[直接启动](../Program/ESCUnity6/Builds/Preview-20270102-0722/Win64/ESportsClub.exe) · [完整 ZIP](../Program/ESCUnity6/Builds/Preview-20270102-0722/ESportsClub-Preview-20270102-0722-Win64.zip) · [普通桌面 59 项](unity6-jan02-desktop-0722.sha256) · [同输入与解压 408 项](unity6-jan02-preview-0722.sha256)
+
+`f857e87b`，输入 `b65eff28a3b0366e` 共 4,561 项。相对 07:01 核对 9 个变动文件。ZIP 153,020,084 字节，SHA-256 `fd86c5c0998912840fccf564a9873c241ed095f0a7e7a8adc684e44644261ef5`，解压 150 项一致。Review-02-0717 同输入 8 段、616 次指针、388 图，重点为两项目本队选手的联赛入口。校验相对 Builds。普通桌面 4 次启动退出 53 图，独立测试档，三路音量和进程会话为 0，默认 D3D11。历史回归、声音和最终试玩标签分开验收。
+
+- 从[赛季信件](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0722/screens/s05.jpg)的[左边空白处滚动](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0722/screens/s06.jpg)，拖滑块到[最佳阵容和报告](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0722/screens/s07.jpg)，点第四人 [TuGuX](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0722/screens/s08.jpg)后[回到原处](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0722/screens/s10.jpg)。s09 记录对手资料联赛标签未响应，列入下一批。
+- 七月甲级[战队及历史](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0722/screens/u05.jpg)进入中单 mini、[夏季甲级赛程概述](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0722/screens/u07.jpg)、赛程、统计、关于，再[回到 mini](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0722/screens/u11.jpg)。历史赛果错用当前级别，见 [UI156 修复](unity6-club-links.md)。
+- 自由活动午间档测试键盘。Esc 打开状态，右键两次[经过队伍到英雄](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0722/screens/l07.jpg)，左键回队伍，下键选第二人，空格打开 [Watch](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0722/screens/l10.jpg)，左右换人，退出回到[状态](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0722/screens/l14.jpg)。旧样本的四名队友显示 0/0，[主角](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0722/screens/l20.jpg)为 50/50、55/90，另行核对。浏览不改写故事档。
+- 点[流水事项](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0722/screens/m07.jpg)打开[湖秀科技合同](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0722/screens/m08.jpg)后回原笔。手动档、续玩和偏好相同。
+
+## 07:01 版
+
+[直接启动](../Program/ESCUnity6/Builds/Preview-20270102-0701/Win64/ESportsClub.exe) · [完整 ZIP](../Program/ESCUnity6/Builds/Preview-20270102-0701/ESportsClub-Preview-20270102-0701-Win64.zip) · [普通桌面 71 项](unity6-jan02-desktop-0701.sha256) · [同输入与解压 773 项](unity6-jan02-preview-0701.sha256)
+
+`6cc3ddf2`，输入 `4d208add32fae0b2` 共 4,561 项。ZIP 153,019,221 字节，SHA-256 `6e858e2adad0325ef4d6bfc90e6eec49f0028348b07e6addecd54c93dc4117f0`。解压核对 150 项。第一次在经理存档与读档之间插入其他经理场景，读档身份不符，未计通过。另建隔离产品，先连续存读，再跑独立场景。Review-02-0712 同输入全部 35 段、1,923 次指针、726 图通过。该清单相对 Builds。
+
+普通程序以隔离的编辑器样本启动退出 6 次，截取 63 图，默认 D3D11，Master、Music、Sound 和进程会话为 0。手动档、偏好未改动。样本为受控或种子赛季的检查点，不代表从新档连续手打到七月。
+
+- 从[单页流水](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0701/screens/m07.jpg)点金额进入[湖秀科技合同](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0701/screens/m08.jpg)。续玩档也未改。
+- [六月一日 902](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0701/screens/s05.jpg)点晋级队进入[ViVi](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0701/screens/s06.jpg)，从赛季之星点进[valde](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0701/screens/s08.jpg)并返回。滚轮过慢见 s09–s13，07:22 复验。
+- [第 11 名待确认](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0701/screens/p04.jpg)可查看亚军 Kimi，确认后[零奖金](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0701/screens/p07.jpg)，解除待办。另用春季冠军的 2017 年 7 月 3 日样本，从[夏季甲级](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0701/screens/w06.jpg)切回[春季乙级](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0701/screens/w08.jpg)，点日期打开[原信过期的奖金回单](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0701/screens/w09.jpg)。原战绩 22 场全胜、6 月 2 日入账 50,000 美元，查[季军球员](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0701/screens/w11.jpg)后[仍选中该笔](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0701/screens/w14.jpg)。
+- 英文版从[待领取](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0701/screens/e04.jpg)连续点击两次后到[唯一流水](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0701/screens/e07.jpg)，退出[重开邮件](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0701/screens/f05.jpg)金额、已确认状态和日期保留。退出两次的 3 份文件逐字节相同，账簿仅一笔。
+
 ## 06:41 版
 
 [直接启动](../Program/ESCUnity6/Builds/Preview-20270102-0641/Win64/ESportsClub.exe) · [完整 ZIP](../Program/ESCUnity6/Builds/Preview-20270102-0641/ESportsClub-Preview-20270102-0641-Win64.zip) · [普通桌面 50 项校验](unity6-jan02-desktop-0641.sha256) · [同输入与解压 1,329 项校验](unity6-jan02-preview-0641.sha256)
