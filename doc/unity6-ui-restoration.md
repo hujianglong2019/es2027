@@ -159,6 +159,7 @@
 | UI132 | 经营 | 全部流水 → 奖金回单 → 回到账簿切季 → 同季总览 | UIFinance | LegacyOpeningSeasonFinanceView | Finance Journal Season + SelectPeriod + @UI/Club/season_finance#Dropdown + @UI/Club/season_finance#Scroll ViewIncome/Viewport/Item (1)/Cost | 已验 | [原版赛季下拉、科目与金额，Win64 简中、英文 720p、1080p](unity6-monthly-finance.md)。 |
 | UI133 | 经营 | 冠军之路 → 赛事详情 → 未抽签轮次、对阵、返回 | UICup,UICenter | LegacyOpeningCupView | BindUndrawnRound + @UI/Club/cup_record_item#System + @UI/Club/cup_schedule#Elements/Winner/Team/No/Image + @UI/Club/fps_pregame_cup#CupInfo/BtnDetail + @UI/Club/season_finance#Btn_UILast/Image | 已验 | [原版签表与扩展操作，Win64 简中、英文 720p 及 1080p](unity6-cup-schedule.md)。 |
 | UI134 | 经营 | 商业 → 杯赛和联赛吸引力，赛前 → 赞助问号 → 合同 → 返回，签表 → 赛制说明 | UIBusiness,UICup,UIPerGame | LegacyOpeningClubTip、LegacyOpeningBusinessView、LegacyOpeningFpsCupView、LegacyOpeningCupView | RefreshCupHeader + @UI/Club/club_tips#content/title/icon + @UI/Club/club_tips#content/content + @UI/Club/UIBusiness#UITeamSponser/Cup/CupTip + @UI/Club/fps_pregame_cup#SponsorInfo/Tip + @UI/Club/cup_schedule#Tips | 已验 | [原版和 Win64 简中、英文 720p 及 1080p](unity6-sponsor-payments.md)。 |
+| UI135 | 生涯 | 4 月 10 日晨训结束 → 午间赵峰 → 宿舍小睡 → 晚间赵峰 → 天梯目标 | UICareerDialogue | LegacyPlayerCareerQualifierView、LegacyPlayerCareerView | ThirdDayCoach + noon3:4 + @PlayerCareer/Room/dialogue#SubtitlesGroup/NameBG/Name | 已验 | [训练室、赵峰立绘、六句字幕和休息](unity6-career-schedule.md)Win64 简中、英文 720p 与 1080p 实屏。原版测试包午间台词较短。 |
 
 ### 23 时专项反馈
 

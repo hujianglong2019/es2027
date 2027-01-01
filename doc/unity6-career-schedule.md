@@ -1,5 +1,15 @@
 # 生涯自由活动与日程
 
+## 1 月 2 日　4 月 10 日赵峰的两次谈话
+
+`d64d6659`。4 月 9 日友谊赛后经晨训到达第一段。午间让赵峰介绍自由活动并提醒去网吧找卢明。进入宿舍休息，晚间由赵峰说明当月天梯目标。两段都挂在训练室的原版字幕与立绘上。第一下补齐当前句，下一下继续。自由活动、休息扣压力与晚间菜单仍使用原事件。
+
+项目里的 `PlayerCareer/Training/third_noon.json` 有四句，`third_evening.json` 两句，发言人均为 16。ModSceneManager 中训练室的午晚时段缺专用资源，原 EMCareerSceneRender 回落首个时段。隔离原版在 4 月 10 日分别调用两个日程，午间只显示两个自由活动提示，晚间两句。保留项目里的卢明剧情。原版画面用于比对训练室、赵峰、姓名牌、字幕框、继续箭头，不能作为六句逐字一致的证据。语言差异见 [L235](unity6-localization-review.md)。
+
+- 编辑器 `PracticeSettlement` 在 `0e31fc60d01e5ff0` 从正式开局导出 `AprilCoach.json`，SHA-256 为 `85a79e5efdb70f80c770da794c80f9fcb309cb7b88f03e948e5b01ce4e519688`。使用同一剧情代码，指针检查等到压力提示的下一帧再点时间字幕。
+- `Review-02-0316` 输入 `432fb363a8164f52`。AprilCoach 简英各 720p、1080p，实点六句并逐句核对姓名、文本、完整显示和立绘。读回后确认只休息一次、行动值 50、现金和经验不重复增加，2250 目标和三名对手在教练讲完才出现。另跑两段 AprilTraining。
+- [50 项校验表](unity6-career-april-coach.sha256)和[英文环境复查](unity6-career-april-locale.sha256)相对 `Program/ESCUnity6/Builds/Session-20261226`。6 段 Win64 共 194 次指针、12 图，原版 16 图及复查 4 图。测试音量均为 0，未验听感。
+
 ## 1 月 2 日　4 月 12 日、13 日晨训和行动值
 
 `cbdbd5bf`。日历训练沿用原训练室、对白和结算条。选中英雄后报出英雄名，训练时渐暗，结算时显示行动值减少和带符号的实际消耗，确认加点后恢复训练室，到当天中午。依据 EMCareerActionManager 的训练过程与 UICareerTrainResult 的结果提示，扣除发生在进入结果时，后续点击只显示数值。
