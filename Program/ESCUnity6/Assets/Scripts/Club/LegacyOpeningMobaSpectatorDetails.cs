@@ -395,6 +395,10 @@ namespace ESportsClub.Club
                 victimIcon.color = entry.Victim.HasValue ? Color.white : (Color)SideColors[entry.Side];
                 row.gameObject.SetActive(true);
             }
+            // UIEconomicMoba uses a separate, team-coloured readout on either side of the
+            // gold curve. Its green (tied) points and the career chart keep their neutral hint.
+            var blueLead = careerHeroNames == null ? LeadCard(blue, "BlueDetal") : null;
+            var redLead = careerHeroNames == null ? LeadCard(red, "RedDetal") : null;
             foreach (var sample in economy.Points)
             {
                 var position = new Vector2(sample.Minute * minuteWidth, GoldHeight(sample.GoldGap));
@@ -404,7 +408,11 @@ namespace ESportsClub.Club
                 string owner = sample.GoldGap >= 0 ? Localize("蓝方", "Blue") : Localize("红方", "Red");
                 string summary = sample.GoldGap == 0 ? Localize("双方经济持平", "Even gold") :
                     Localize($"{owner}领先 {Math.Abs(sample.GoldGap):N0} 经济", $"{owner} leads by {Math.Abs(sample.GoldGap):N0} gold");
-                AttachHover(marker, tooltip, $"{sample.Minute}:00  {summary}");
+                var lead = sample.GoldGap > 0 ? blueLead : sample.GoldGap < 0 ? redLead : null;
+                if (lead == null)
+                    AttachHover(marker, tooltip, $"{sample.Minute}:00  {summary}");
+                else
+                    AttachHover(marker, lead, $"{sample.Minute}:00\n{summary}", line, lead: true);
             }
             plot.SetCurve(points);
             // PointShowEventDetails and UITeamKillEventDetails.Show share one summary for all
@@ -970,6 +978,39 @@ namespace ESportsClub.Club
             return 0;
         }
 
+        private Text LeadCard(RectTransform track, string name)
+        {
+            var card = At(track, name);
+            // Keep the original arrow and colours but draw outside the scroll mask at the
+            // first and last minute. The label must not steal the marker's pointer or wheel.
+            card.SetParent(overlay, false);
+            card.anchorMin = card.anchorMax = card.pivot = Vector2.one * .5f;
+            foreach (var graphic in card.GetComponentsInChildren<Graphic>(true))
+                graphic.raycastTarget = false;
+            var label = GetText(card, "Text");
+            label.alignment = TextAnchor.MiddleCenter;
+            label.resizeTextForBestFit = true;
+            label.resizeTextMinSize = 16;
+            label.resizeTextMaxSize = 22;
+            return label;
+        }
+
+        private static void PositionLeadCard(RectTransform card, RectTransform marker)
+        {
+            var root = (RectTransform)card.parent;
+            var arrow = At(card, "BG (2)");
+            Vector2 point = (Vector2)root.InverseTransformPoint(marker.position) - root.rect.center;
+            var viewport = marker.GetComponentInParent<ScrollRect>().viewport;
+            float right = root.InverseTransformPoint(viewport.TransformPoint(viewport.rect.max)).x - root.rect.center.x;
+            float margin = card.rect.width * .5f + 4;
+            float x = Mathf.Clamp(point.x, margin - root.rect.width * .5f, right - margin);
+            // The blue arrow points up, the red one down. Open toward the centre of the plot.
+            float y = point.y - Mathf.Sign(arrow.anchoredPosition.y) * (card.rect.height * .5f + 32);
+            card.anchoredPosition = new Vector2(x, y);
+            float edge = (card.rect.width - arrow.rect.width) * .5f - 5;
+            arrow.anchoredPosition = new Vector2(Mathf.Clamp(point.x - x, -edge, edge), arrow.anchoredPosition.y);
+        }
+
         private Text CreateTooltip(RectTransform root)
         {
             var item = new GameObject("Economy Tooltip", typeof(RectTransform), typeof(Image));
@@ -999,17 +1040,20 @@ namespace ESportsClub.Club
         }
 
         private static void AttachHover(RectTransform node, Text tooltip, string content,
-            RectTransform line = null, Action inspect = null, Action showMarker = null, Action openMinute = null)
+            RectTransform line = null, Action inspect = null, Action showMarker = null, Action openMinute = null,
+            bool lead = false)
         {
             var trigger = node.gameObject.AddComponent<EventTrigger>();
             node.GetComponent<Image>().raycastTarget = true;
             var rect = (RectTransform)tooltip.transform.parent;
+            var matchup = rect.Find("Marker Matchup");
             void Hide()
             {
                 rect.gameObject.SetActive(false);
                 if (line != null)
                     line.gameObject.SetActive(false);
-                rect.Find("Marker Matchup").gameObject.SetActive(false);
+                if (matchup != null)
+                    matchup.gameObject.SetActive(false);
             }
             if (inspect != null || openMinute != null)
                 AddTrigger(EventTriggerType.PointerClick, data =>
@@ -1032,15 +1076,23 @@ namespace ESportsClub.Club
                     return;
                 if (line != null)
                 {
-                    line.anchoredPosition = new Vector2(node.anchoredPosition.x, 370f);
+                    // PointShowEconomicDetails centres the five-unit guide under the data point.
+                    line.anchoredPosition = new Vector2(node.anchoredPosition.x - (lead ? 2f : 0f), 370f);
                     line.gameObject.SetActive(true);
                     showMarker?.Invoke();
+                }
+                tooltip.text = content;
+                if (lead)
+                {
+                    PositionLeadCard(rect, node);
+                    rect.SetAsLastSibling();
+                    rect.gameObject.SetActive(true);
+                    return;
                 }
                 var root = (RectTransform)rect.parent;
                 RectTransformUtility.ScreenPointToLocalPointInRectangle(root, pointer.position,
                     pointer.enterEventCamera, out Vector2 point);
                 point -= root.rect.min;
-                tooltip.text = content;
                 float header = line == null ? 0 : 80;
                 tooltip.rectTransform.offsetMax = new Vector2(0, -header);
                 float height = Mathf.Clamp((tooltip.preferredHeight + header) / 0.9f + 12, 80, root.rect.height - 90);

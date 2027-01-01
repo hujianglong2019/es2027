@@ -199,6 +199,54 @@ namespace ESportsClub.Club
             require(!button("Btn_Tactic").interactable && home.IsMobaMatchRunning, "Resume with the five-minute cooldown.");
         }
 
+        private static IEnumerable InspectGoldLeads(Func<string, IEnumerable> capture, Action<bool, string> require)
+        {
+            var chart = (RectTransform)ChartPanel("Spectator Economy");
+            var scroll = chart.Find("Scroll View").GetComponent<ScrollRect>();
+            var line = (RectTransform)scroll.content.Find("Blue/Hline");
+            var corners = new Vector3[4];
+            int tested = 0;
+            foreach (string side in new[] { "Blue", "Red" })
+            {
+                var card = (RectTransform)chart.Find(side + "Detal");
+                var markers = scroll.content.Find(side).GetComponentsInChildren<RectTransform>()
+                    .Where(node => node.name.StartsWith("Gap ", StringComparison.Ordinal) && node.anchoredPosition.y != 0);
+                foreach (var marker in markers)
+                {
+                    var pointer = DraftPointerAt(marker);
+                    if (pointer.pointerCurrentRaycast.gameObject != marker.gameObject)
+                        continue;
+                    ExecuteEvents.Execute(marker.gameObject, pointer, ExecuteEvents.pointerEnterHandler);
+                    foreach (var step in capture("GoldLead" + side)) yield return step;
+                    var label = card.Find("Text").GetComponent<Text>();
+                    string leader = side == "Blue" ? LegacyTitleGameSettings.Localize("蓝方领先", "Blue leads by") :
+                        LegacyTitleGameSettings.Localize("红方领先", "Red leads by");
+                    card.GetWorldCorners(corners);
+                    require(card.gameObject.activeInHierarchy && label.text.StartsWith(marker.name.Substring(4) + ":00\n" + leader) &&
+                        label.cachedTextGenerator.characterCountVisible >= label.text.Length &&
+                        corners.All(p => chart.rect.Contains(chart.InverseTransformPoint(p))) &&
+                        !card.GetComponentsInChildren<Graphic>(true).Any(g => g.raycastTarget) &&
+                        DraftPointerAt(marker).pointerCurrentRaycast.gameObject == marker.gameObject,
+                        $"Hover the {side} lead without clipping the minute, amount or original team card.");
+                    require(line.gameObject.activeInHierarchy && !line.GetComponent<Image>().raycastTarget &&
+                        Mathf.Abs(line.InverseTransformPoint(marker.position).x - line.rect.center.x) < 1f &&
+                        !chart.Find("Economy Tooltip").gameObject.activeSelf,
+                        "Align the minute guide with the gold point without showing an event summary.");
+                    ExecuteEvents.Execute(marker.gameObject, pointer, ExecuteEvents.pointerExitHandler);
+                    require(!card.gameObject.activeSelf && !line.gameObject.activeSelf,
+                        "Leaving the gold point must clear the readout and its guide.");
+                    ExecuteEvents.Execute(marker.gameObject, pointer, ExecuteEvents.pointerEnterHandler);
+                    pointer.scrollDelta = Vector2.down;
+                    ExecuteEvents.Execute(marker.gameObject, pointer, ExecuteEvents.scrollHandler);
+                    require(!card.gameObject.activeSelf && !line.gameObject.activeSelf,
+                        "Scrolling from a gold point must clear both overlays.");
+                    tested++;
+                    break;
+                }
+            }
+            require(tested > 0, "The finished match must expose a gold advantage marker through the chart viewport.");
+        }
+
         private static IEnumerable InspectFinalCharts(IReadOnlyList<LegacyOpeningMobaResult> games, Action<string> press,
             Func<string, Button> button, Func<string, IEnumerable> capture, Action<bool, string> require)
         {
@@ -212,6 +260,7 @@ namespace ESportsClub.Club
             }
             foreach (var step in Open("Btn_Economic")) yield return step;
             foreach (var step in capture("EndGold")) yield return step;
+            foreach (var step in InspectGoldLeads(capture, require)) yield return step;
             ClickStandalone(Tab("Btn_Statistic"));
             foreach (var step in capture("EndStats")) yield return step;
             CheckDamageColumns(false, true, require);
