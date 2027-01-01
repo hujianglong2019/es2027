@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 using static ESportsClub.Club.LegacyOpeningBusinessView;
 using static ESportsClub.Club.LegacyOpeningScheduleView;
@@ -43,9 +44,13 @@ namespace ESportsClub.Club
         private readonly int[] visibleCards = new int[2];
         private int roleFilter;
         private Transform headings;
-        private Text rankText;
+        private RectTransform rankTable;
+        private Image rankHit;
+        private readonly List<RectTransform> rankRows = new();
+        private (LegacyOpeningLeague.LeagueTeam Team, float[] Scores)[] leagueScores;
+        private string[] leaguePositions;
+        private bool rankPinned;
         private int ranking = -1;
-        private string[] rankings;
 
         private void BuildOverview(Font regular, LegacyOpeningMobaDraftBoard board,
             Action<Member, bool, bool> contract, Action<int> emotion, Action backToTraining)
@@ -115,30 +120,100 @@ namespace ESportsClub.Club
                     RenderSkills();
                 });
             }
+            BuildRankings();
+        }
+
+        private void BuildRankings()
+        {
+            rankTable = (RectTransform)overview.Find("SkillInfoDetail");
+            var title = rankTable.Find("Title");
+            var template = rankTable.Find("Item");
+            // Keep the original badge, name and rank columns, with room for the comparison score.
+            rankTable.sizeDelta = new Vector2(364, rankTable.sizeDelta.y);
+            foreach (var line in new[] { title, template })
+            {
+                line.GetComponent<LayoutElement>().preferredWidth = rankTable.sizeDelta.x;
+                var score = Label("Points", line, font, "", line == title ? 18 : 16, Vector2.zero, Vector2.one);
+                Place(score.transform, 231, 4, 72, 34);
+            }
+            Place(title.Find("Text_Team"), 12, 4, 210, 34);
+            Place(template.Find("clubicon"), 9, 6, 30, 30);
+            Place(template.Find("rank"), 305, 4, 55, 34);
+            Place(title.Find("Text_Rank"), 305, 4, 55, 34);
+            Copy(title, "Text_Rank").alignment = TextAnchor.MiddleCenter;
+            template.gameObject.SetActive(false);
+            foreach (var graphic in rankTable.GetComponentsInChildren<Graphic>(true))
+                graphic.raycastTarget = false;
+            rankHit = Wire(rankTable.Find("Bg"), "Close League Comparison", HideRanking).image;
+            HideRanking();
+
             string[] hit = { "Total", "Top", "Jun", "Mid", "Adc", "Sup" };
             for (int i = 0; i < hit.Length; i++)
             {
                 int column = i;
-                Wire(leagueInfo.Find("Hint" + hit[i]), "Compare League Skills " + i, () =>
+                var bar = (RectTransform)leagueInfo.Find("Hint" + hit[i]);
+                Wire(bar, "Compare League Skills " + i, () =>
                 {
-                    ranking = ranking == column ? -1 : column;
-                    ShowRanking();
+                    if (rankPinned && ranking == column)
+                        HideRanking();
+                    else
+                        ShowRanking(bar, column, true);
                 });
+                var trigger = bar.gameObject.AddComponent<EventTrigger>();
+                var enter = new EventTrigger.Entry { eventID = EventTriggerType.PointerEnter };
+                var exit = new EventTrigger.Entry { eventID = EventTriggerType.PointerExit };
+                enter.callback.AddListener(_ => { if (!rankPinned) ShowRanking(bar, column, false); });
+                exit.callback.AddListener(_ => { if (!rankPinned && ranking == column) HideRanking(); });
+                trigger.triggers.Add(enter);
+                trigger.triggers.Add(exit);
             }
-            rankText = Label("Research League Comparison", development, font, "", 19,
-                new Vector2(.145f, .035f), new Vector2(.66f, .68f), TextAnchor.MiddleCenter);
-            var shade = Rect("Close League Comparison", development, new Vector2(.145f, .035f), new Vector2(.66f, .68f));
-            Wire(shade, shade.name, () => { ranking = -1; ShowRanking(); }).image.color = new Color(.08f, .11f, .16f, .99f);
-            rankText.transform.SetAsLastSibling();
-            rankText.raycastTarget = false;
         }
 
-        private void ShowRanking()
+        private void HideRanking()
         {
-            development.Find("Close League Comparison").gameObject.SetActive(ranking >= 0);
-            rankText.gameObject.SetActive(ranking >= 0);
-            if (ranking >= 0)
-                SetValue(rankText, rankings[ranking]);
+            ranking = -1;
+            rankPinned = false;
+            rankTable.gameObject.SetActive(false);
+        }
+
+        private void ShowRanking(RectTransform bar, int column, bool pin)
+        {
+            rankHit.raycastTarget = rankPinned = pin;
+            if (ranking == column)
+                return;
+            ranking = column;
+            CopyText(rankTable, "Title/Text_Team", leaguePositions[column] + Localize(" · 战队", " · Team"));
+            CopyText(rankTable, "Title/Points", Localize("点数", "Points"));
+            CopyText(rankTable, "Title/Text_Rank", Localize("排名", "Rank"));
+            var sorted = leagueScores.OrderByDescending(entry => entry.Scores[column]).ToArray();
+            var template = rankTable.Find("Item");
+            while (rankRows.Count < sorted.Length)
+                rankRows.Add(Clone(template, rankTable, "Skill Rank " + rankRows.Count));
+            int place = 0;
+            for (int i = 0; i < rankRows.Count; i++)
+            {
+                var row = rankRows[i];
+                row.gameObject.SetActive(i < sorted.Length);
+                if (i >= sorted.Length)
+                    continue;
+                var team = sorted[i].Team;
+                float score = sorted[i].Scores[column];
+                // UITeamTacticsDevelopInfoDetail assigns competition ranks (1, 1, 3).
+                if (i == 0 || score != sorted[i - 1].Scores[column])
+                    place = i + 1;
+                row.GetComponent<Image>().color = team.Id == league.PlayerTeam.Id
+                    ? template.GetComponent<Image>().color : new Color32(79, 85, 113, (byte)(i % 2 == 0 ? 77 : 46));
+                LegacyClubBadgeView.BindOriginal(row.Find("clubicon")).ShowNamedBadge(team.Name, team.BadgeFigure,
+                    league.IdentityEditConfig.Colors);
+                CopyText(row, "clubicon/Name", team.Name);
+                CopyText(row, "Points", $"{score:0.##}");
+                CopyText(row, "rank", place.ToString());
+            }
+            rankTable.position = bar.TransformPoint(new Vector2(bar.rect.xMax, bar.rect.yMin));
+            rankTable.gameObject.SetActive(true);
+            LayoutRebuilder.ForceRebuildLayoutImmediate(rankTable);
+            float available = rankTable.localPosition.y - overview.rect.yMin;
+            rankTable.localScale = Vector3.one * Mathf.Min(1, available / rankTable.rect.height);
         }
 
         private void ShowCounters()
@@ -199,8 +274,7 @@ namespace ESportsClub.Club
             for (int i = 0; i < filters.Length; i++)
                 SetValue(Caption(filters[i]), i == 0 ? Localize("所有", "All") : LegacyOpeningCommunicationView.Role(i));
 
-            ranking = -1;
-            ShowRanking();
+            HideRanking();
             RenderLeagueSkills();
             RenderProjects(focus);
             var template = development.Find("Detail/PanelPlayer/Item");
@@ -257,7 +331,7 @@ namespace ESportsClub.Club
         {
             var clubs = league.GetCupDomesticTeams(league.CommunicationDivisionLevel(day), day).ToArray();
             string[] columns = { "Total", "Top", "Jungle", "Mid", "Adc", "Support" };
-            string[] positions = { Localize("综合", "Overall"), Localize("上单", "Top"), Localize("打野", "Jungle"),
+            leaguePositions = new[] { Localize("综合", "Overall"), Localize("上单", "Top"), Localize("打野", "Jungle"),
                 Localize("中单", "Mid"), Localize("射手", "ADC"), Localize("辅助", "Support") };
             CopyText(leagueInfo, "Text", Localize("选手技巧实力水平", "Skill strength by position"));
             CopyText(leagueInfo, "Legend/Player/Text", Localize("选手", "Your team"));
@@ -274,17 +348,14 @@ namespace ESportsClub.Club
                 return values;
             }
             var own = Points(league.PlayerTeam);
-            var totals = clubs.Select(team => (team.Name, Scores: Points(team))).ToArray();
-            rankings = new string[columns.Length];
+            leagueScores = clubs.Select(team => (team, Points(team))).ToArray();
             for (int i = 0; i < columns.Length; i++)
             {
                 var bars = leagueInfo.Find(columns[i]);
-                CopyText(bars, "Text", positions[i]);
+                CopyText(bars, "Text", leaguePositions[i]);
                 Bar("Progress", own[i]);
-                Bar("Average", totals.Length == 0 ? 0 : totals.Average(score => score.Scores[i]));
-                Bar("Best", totals.Length == 0 ? 0 : totals.Max(score => score.Scores[i]));
-                rankings[i] = positions[i] + "\n\n" + string.Join("\n", totals.OrderByDescending(score => score.Scores[i])
-                    .Select((score, place) => $"{place + 1}.    {score.Name}     {score.Scores[i]:0.##}"));
+                Bar("Average", leagueScores.Length == 0 ? 0 : leagueScores.Average(score => score.Scores[i]));
+                Bar("Best", leagueScores.Length == 0 ? 0 : leagueScores.Max(score => score.Scores[i]));
                 void Bar(string path, float value)
                 {
                     var rect = (RectTransform)bars.Find(path);

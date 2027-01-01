@@ -47,6 +47,53 @@ namespace ESportsClub.Club
             require(!detail.gameObject.activeInHierarchy, "Release the previous skill on exit.");
         }
 
+        private IEnumerable InspectResearchRankings(Func<string, Button> button, Func<string, IEnumerable> capture,
+            Action<bool, string> require)
+        {
+            var teams = league.GetCupDomesticTeams(league.CommunicationDivisionLevel(home.CurrentDate), home.CurrentDate).ToArray();
+            require(teams.Any(t => t.Id == league.PlayerTeam.Id), "Compare the player's own division.");
+            for (int column = 0; column <= 5; column++)
+            {
+                var bar = button("Compare League Skills " + column);
+                var pointer = LetterPointer(bar, require);
+                ExecuteEvents.Execute(bar.gameObject, pointer, ExecuteEvents.pointerEnterHandler);
+                yield return null;
+                var close = button("Close League Comparison");
+                var table = close.transform.parent;
+                require(table.name == "SkillInfoDetail" && !table.GetComponentsInChildren<Graphic>().Any(g => g.raycastTarget),
+                    "Hover opens the original comparison without blocking the research overview.");
+                var scores = teams.Select(team =>
+                {
+                    float Cost(int slot) => Mathf.Clamp(team.Members.ElementAtOrDefault(slot)?.Draft.Development.SkillCost ?? 0, 0, 100);
+                    return (team, value: column == 0 ? Enumerable.Range(0, 5).Average(Cost) : Cost(column - 1));
+                }).OrderByDescending(entry => entry.value).ToArray();
+                for (int i = 0; i < scores.Length; i++)
+                {
+                    var row = table.Find("Skill Rank " + i);
+                    var (team, value) = scores[i];
+                    int rank = 1 + scores.Count(other => other.value > value);
+                    var badge = row.Find("clubicon");
+                    require(row.gameObject.activeInHierarchy && badge.GetComponent<Image>().sprite != null &&
+                        badge.Find("Name").GetComponent<Text>().text == team.Name &&
+                        row.Find("Points").GetComponent<Text>().text == $"{value:0.##}" &&
+                        row.Find("rank").GetComponent<Text>().text == rank.ToString() &&
+                        (row.GetComponent<Image>().color.a == 1) == (team.Id == league.PlayerTeam.Id),
+                        $"Verify club, shared rank, score and own-team highlight for column {column}, row {i}.");
+                }
+                if (column == 0)
+                    ClickStandalone(bar);
+                ExecuteEvents.Execute(bar.gameObject, pointer, ExecuteEvents.pointerExitHandler);
+                if (column == 0)
+                {
+                    foreach (var step in capture("SkillRanking")) yield return step;
+                    require(table.gameObject.activeInHierarchy && close.image.raycastTarget,
+                        "Click to keep the comparison open after moving off the bar.");
+                    ClickStandalone(close);
+                }
+                require(!table.gameObject.activeInHierarchy, "Dismiss the pinned or hovered comparison.");
+            }
+        }
+
         private IEnumerable InspectProjectReplacement(int slot, Research.Project project, Action<string> press,
             Func<string, Button> button, Func<string, IEnumerable> capture, Action<bool, string> require)
         {
@@ -241,6 +288,7 @@ namespace ESportsClub.Club
             yield return null;
             press("Open MOBA Skill Research");
             yield return null;
+            foreach (var step in InspectResearchRankings(button, capture, require)) yield return step;
             foreach (var step in InspectProjectReplacement(first, older, press, button, capture, require))
                 yield return step;
             index = league.PlayerTeam.Members[first].Draft.Development.Skills.Count;
