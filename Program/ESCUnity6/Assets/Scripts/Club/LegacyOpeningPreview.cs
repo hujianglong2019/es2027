@@ -137,7 +137,7 @@ namespace ESportsClub.Club
         {
             if (Application.isEditor)
                 return; // Editor validation starts with a fresh opening and tests checkpoints in its own directory.
-            BeginOriginalEntry(Application.persistentDataPath);
+            BeginOriginalEntry(LegacyLocalProfile.SaveDirectory);
         }
 
         private void BeginOriginalEntry(string directory)

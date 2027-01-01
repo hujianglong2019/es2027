@@ -41,7 +41,7 @@ namespace ESportsClub.Club
             Texture2D texture = null;
             try
             {
-                var folder = new DirectoryInfo(Path.Combine(Application.persistentDataPath, "OriginalCopies", category));
+                var folder = new DirectoryInfo(Path.Combine(LegacyLocalProfile.SaveDirectory, "OriginalCopies", category));
                 var file = new FileInfo(Path.Combine(folder.FullName, name));
                 if (!file.Exists || file.Length is < 33 or > 2097152 ||
                     ((file.Attributes | folder.Attributes | folder.Parent.Attributes) & FileAttributes.ReparsePoint) != 0)

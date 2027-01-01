@@ -37,7 +37,7 @@ namespace ESportsClub.Club
 
         private void Start()
         {
-            saveStore = new ClubSaveStore(Application.persistentDataPath);
+            saveStore = new ClubSaveStore(LegacyLocalProfile.SaveDirectory);
             nameInput.characterLimit = ClubProfile.MaxNameLength;
             nameInput.onValueChanged.AddListener(OnNameChanged);
             nameInput.onSubmit.AddListener(_ => { if (createButton.interactable) Submit(); });

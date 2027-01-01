@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Linq;
+using System.IO;
 using System.Reflection;
 using ESportsClub.Club;
 using UnityEditor;
@@ -39,6 +40,48 @@ namespace ESportsClub.Editor
         {
             ValidateOriginalLabels();
             Debug.Log("TITLE SETTINGS CHINESE LABELS VERIFIED all original localized labels.");
+        }
+
+        private static void ValidatePreviewProfiles()
+        {
+            var type = typeof(LegacyTitleSettingsView).Assembly.GetType("ESportsClub.Club.LegacyLocalProfile", true);
+            var open = type.GetMethod("Open", HiddenStatic);
+            const BindingFlags instance = BindingFlags.Instance | BindingFlags.NonPublic;
+            const string option = "-previewProfile";
+            var root = Path.Combine(Path.GetTempPath(), "ES2027-Profiles-" + Guid.NewGuid().ToString("N"));
+            string first = Guid.NewGuid().ToString("N"), second = Guid.NewGuid().ToString("N");
+            object Open(params string[] args) => open.Invoke(null, new object[] { args, root });
+            object Call(object profile, string method, params object[] args) =>
+                type.GetMethod(method, instance).Invoke(profile, args);
+            string Display(object profile) => (string)type.GetProperty("Display", instance).GetValue(profile);
+            int Tutorial(object profile) => (int)Call(profile, "GetInt", "tutorial", -1);
+
+            Require(Open("-screen-width", "1280") == null && !Directory.Exists(root),
+                "Normal launches must not create a preview profile.");
+            foreach (var invalid in new[] { new[] { option }, new[] { option, "../" }, new[] { option, Guid.Empty.ToString("N") },
+                         new[] { option, first, option, second } })
+            {
+                try { Open(invalid); }
+                catch (TargetInvocationException failure) when (failure.InnerException is ArgumentException) { continue; }
+                throw new InvalidOperationException("Invalid profile ID was accepted.");
+            }
+            Require(!Directory.Exists(root), "Invalid profiles must not create files.");
+            var a = Open(option, first);
+            Call(a, "SetTutorial", false);
+            Call(a, "StoreDisplay", "first");
+            var b = Open(option, second);
+            Require(Tutorial(b) == 1 && string.IsNullOrEmpty(Display(b)), "Settings leaked between profiles.");
+            var restored = Open(option, first.ToUpperInvariant());
+            Require(Tutorial(restored) == 0 && Display(restored) == "first", "Profile settings did not survive restart.");
+
+            string profiles = Path.Combine(root, "ES2027", "PreviewProfiles");
+            File.Delete(Path.Combine(profiles, first, "preferences.json"));
+            Directory.Delete(Path.Combine(profiles, first));
+            Directory.Delete(Path.Combine(profiles, second));
+            Directory.Delete(profiles);
+            Directory.Delete(Path.Combine(root, "ES2027"));
+            Directory.Delete(root);
+            Debug.Log("Independent preview profiles verified.");
         }
 
         private static void ValidateOriginalLabels()
@@ -104,6 +147,7 @@ namespace ESportsClub.Editor
         private static IEnumerator Validate()
         {
             ValidateOriginalLabels();
+            ValidatePreviewProfiles();
             Require(Application.productName == TestProduct, "Preferences must use the isolated validation product.");
             DeleteTestPreferences();
             var canvas = new GameObject("Title Settings Test", typeof(RectTransform), typeof(Canvas), typeof(GraphicRaycaster));

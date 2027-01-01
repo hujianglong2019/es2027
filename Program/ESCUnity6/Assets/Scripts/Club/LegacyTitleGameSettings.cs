@@ -13,7 +13,7 @@ namespace ESportsClub.Club
     internal static class LegacyTitleGameSettings
     {
         internal const string LanguageKey = "ESC2027.Language";
-        internal static bool English => PlayerPrefs.GetInt(LanguageKey, 0) == 1;
+        internal static bool English => LegacyLocalProfile.ReadInt(LanguageKey, 0) == 1;
         internal static string Localize(string chinese, string english) => English ? english : chinese;
 
         internal static string FormatContractSeasons(int count) =>
@@ -562,18 +562,23 @@ namespace ESportsClub.Club
         internal static LegacyCurrency Currency => (LegacyCurrency)Read("currency", 0, 3);
         internal static LegacyDateOrder DateOrder => (LegacyDateOrder)Read("timeformat", 0, 2);
         internal static LegacyAutoSaveFrequency AutoSaveFrequency => (LegacyAutoSaveFrequency)Read("autosave", 1, 5);
-        internal static bool TutorialEnabled => PlayerPrefs.GetInt("tutorial", 1) == 1;
+        internal static bool TutorialEnabled => LegacyLocalProfile.ReadInt("tutorial", 1) == 1;
         internal static event Action PresentationChanged;
 
         internal static void Store(LegacyCurrency currency, LegacyDateOrder dateOrder,
             LegacyAutoSaveFrequency frequency, bool tutorialEnabled, bool english)
         {
             bool presentationChanged = Currency != currency || DateOrder != dateOrder || English != english;
-            PlayerPrefs.SetInt(LanguageKey, english ? 1 : 0);
-            PlayerPrefs.SetInt("currency", (int)currency);
-            PlayerPrefs.SetInt("timeformat", (int)dateOrder);
-            PlayerPrefs.SetInt("autosave", (int)frequency);
-            PlayerPrefs.SetInt("tutorial", tutorialEnabled ? 1 : 0);
+            if (LegacyLocalProfile.Selected is { } profile)
+                profile.StoreGame(currency, dateOrder, frequency, tutorialEnabled, english);
+            else
+            {
+                PlayerPrefs.SetInt(LanguageKey, english ? 1 : 0);
+                PlayerPrefs.SetInt("currency", (int)currency);
+                PlayerPrefs.SetInt("timeformat", (int)dateOrder);
+                PlayerPrefs.SetInt("autosave", (int)frequency);
+                PlayerPrefs.SetInt("tutorial", tutorialEnabled ? 1 : 0);
+            }
             if (presentationChanged)
                 PresentationChanged?.Invoke();
         }
@@ -620,7 +625,7 @@ namespace ESportsClub.Club
 
         private static int Read(string key, int fallback, int max)
         {
-            int value = PlayerPrefs.GetInt(key, fallback);
+            int value = LegacyLocalProfile.ReadInt(key, fallback);
             return value >= 0 && value <= max ? value : fallback;
         }
     }

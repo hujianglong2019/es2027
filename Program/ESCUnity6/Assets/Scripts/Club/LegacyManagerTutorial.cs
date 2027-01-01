@@ -31,9 +31,15 @@ namespace ESportsClub.Club
 
         private Saved state = new();
         internal bool Enabled => state.enabled;
-        internal static bool GlobalEnabled => PlayerPrefs.GetInt("tutorial", 1) == 1;
+        internal static bool GlobalEnabled => LegacyTitleGameSettings.TutorialEnabled;
         internal void SetEnabled(bool on) => state.enabled = on;
-        internal static void SetGlobalEnabled(bool on) => PlayerPrefs.SetInt("tutorial", on ? 1 : 0);
+        internal static void SetGlobalEnabled(bool on)
+        {
+            if (LegacyLocalProfile.Selected is { } profile)
+                profile.SetTutorial(on);
+            else
+                PlayerPrefs.SetInt("tutorial", on ? 1 : 0);
+        }
 
         internal bool ShouldShow(Sequence sequence) => state.enabled && (sequence switch
         {

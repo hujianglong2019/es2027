@@ -287,8 +287,13 @@ namespace ESportsClub.Club
             useLaunchDisplay = false;
             draft.Apply();
             LegacyTitleGameSettings.Store(currency, dateOrder, autoSaveFrequency, tutorialEnabled, english);
-            PlayerPrefs.SetString(SettingsKey, JsonUtility.ToJson(draft));
-            PlayerPrefs.Save();
+            if (LegacyLocalProfile.Selected is { } profile)
+                profile.StoreDisplay(JsonUtility.ToJson(draft));
+            else
+            {
+                PlayerPrefs.SetString(SettingsKey, JsonUtility.ToJson(draft));
+                PlayerPrefs.Save();
+            }
             Close();
         }
 
@@ -366,11 +371,12 @@ namespace ESportsClub.Club
         private static Settings ReadSettings(bool useCurrentDisplay = true)
         {
             var settings = new Settings();
-            if (PlayerPrefs.HasKey(SettingsKey))
+            string json = LegacyLocalProfile.Selected is { } profile ? profile.Display : PlayerPrefs.GetString(SettingsKey, "");
+            if (!string.IsNullOrEmpty(json))
             {
                 try
                 {
-                    JsonUtility.FromJsonOverwrite(PlayerPrefs.GetString(SettingsKey), settings);
+                    JsonUtility.FromJsonOverwrite(json, settings);
                 }
                 catch (ArgumentException)
                 {
