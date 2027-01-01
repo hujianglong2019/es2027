@@ -1,5 +1,9 @@
 # ES2027 Unity 6 后续验收交接
 
+## 1 月 1 日　15:22 普通版桌面结果
+
+[六次启动](unity6-jun24-candidate.md)覆盖两种语言和尺寸的旧档与直播、LG 15–9 夺冠、重开、回退和经理双图声画。[证据清单](unity6-jan01-desktop-1522.sha256)相对 Builds。仍见 MOBA 标记重叠、FPS 定位后原坐标误悬停。后续改动需在更新的普通包重测。
+
 ## 1 月 1 日 15:22 普通包
 
 [最新包](unity6-jan01-preview.md) `cdcefc10`，输入 `42ce42618d154567`。150 件一致，27 段同源验证通过。另验[月初 AI 递补](unity6-cup-schedule.md)、[对线消耗](unity6-moba-series.md)与 BP 合法技能。桌面复验只认本版独立档结果，保留旧包和原标签。

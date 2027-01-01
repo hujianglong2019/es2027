@@ -1,5 +1,9 @@
 # 1 月 1 日 Win64 阶段试玩
 
+## 1 月 1 日　15:22 普通版桌面结果
+
+[六次启动](unity6-jun24-candidate.md)覆盖两种语言和尺寸的旧档与直播、LG 15–9 夺冠、重开、回退和经理双图声画。[证据清单](unity6-jan01-desktop-1522.sha256)相对 Builds。仍见 MOBA 标记重叠、FPS 定位后原坐标误悬停。后续改动需在更新的普通包重测。
+
 ## 15:22 联测版
 
 [本机程序](../Program/ESCUnity6/Builds/Preview-20270101-1522/Win64/ESportsClub.exe) · [普通 ZIP](../Program/ESCUnity6/Builds/Preview-20270101-1522/ESportsClub-Preview-20270101-1522-Win64.zip) · [242 条校验记录](unity6-jan01-preview-1522.sha256) · [独立试玩](unity6-preview-profile.md)
