@@ -95,6 +95,7 @@ namespace ESportsClub.Club
         private LegacyOpeningFpsRoundTacticsView tacticsPanel;
         private LegacyOpeningFpsRoundReviewView roundReview;
         private LegacyFpsMatchFrame pendingRoundReview;
+        private float roundEndRemaining;
         private LegacyOpeningFpsRoundBackground roundBackground;
         private readonly Action<LegacyFpsMatchFrame> openRoundReview;
         private readonly List<LegacyFpsMatchFrame> currentFrames = new();
@@ -285,6 +286,9 @@ namespace ESportsClub.Club
             playbackClock = LegacyOpeningFpsPresentation.Label(controller, "txt_timer");
             finish = hud.Find("Btn_Finish").GetComponent<Button>();
             roundMessage = LegacyOpeningFpsPresentation.Label(hud, "Tip/Tips/Panel/Text");
+            var messageOutline = roundMessage.gameObject.AddComponent<Outline>();
+            messageOutline.effectColor = Color.black;
+            messageOutline.effectDistance = new Vector2(1, -1);
             foreach (var graphic in hud.Find("Tip").GetComponentsInChildren<Graphic>(true))
                 graphic.raycastTarget = false;
             var log = hud.Find("GameLogger/Scroll View");
@@ -810,15 +814,23 @@ namespace ESportsClub.Club
                 AdvanceReplaySeek();
                 return;
             }
-            if (mapEffects.HoldingRound)
-                return;
             if (pendingRoundReview != null)
             {
+                // CSGameManager.GameSim waits one second at every live round end.
+                // The speed selector changes tick spacing, not this pause or the review countdown.
+                if (paused)
+                    return;
+                AdvancePlayers(delta);
+                roundEndRemaining -= delta;
+                if (roundEndRemaining > 0)
+                    return;
                 var pending = pendingRoundReview;
                 pendingRoundReview = null;
                 openRoundReview(pending);
                 return;
             }
+            if (mapEffects.HoldingRound)
+                return;
             if (paused && !skipping)
                 return;
             if (skipping)
@@ -860,13 +872,11 @@ namespace ESportsClub.Club
             if (!IsReplay && !skipping && frame.LastRound?.Round == frame.Round)
             {
                 elapsed = 0;
-                if (mapEffects.HoldingRound)
-                {
-                    pendingRoundReview = frame;
-                    play.interactable = speed.interactable = finish.interactable = tacticButton.interactable = false;
-                }
-                else
-                    openRoundReview(frame);
+                // Let the winning shot or C4 animation finish on the battlefield. Play remains
+                // available to freeze the result, inspect a player and resume the same review.
+                pendingRoundReview = frame;
+                roundEndRemaining = 1f;
+                speed.interactable = finish.interactable = tacticButton.interactable = false;
                 return;
             }
             if (!frame.WinnerSide.HasValue)

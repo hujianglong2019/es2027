@@ -749,6 +749,7 @@ namespace ESportsClub.Club
                 yield return null;
                 Click("Player 2-1");
                 bool clockChecked = false, startedOnDefense = viewer.DisplayedRound.FirstOnDefense;
+                var endings = new System.Collections.Generic.HashSet<LegacyFpsRoundReason>();
                 for (int round = 1; round <= 120; round++)
                 {
                     for (int step = 0; step < 48 && !viewer.ReviewingRound; step++)
@@ -765,8 +766,8 @@ namespace ESportsClub.Club
                                 foreach (var item in Capture("Live" + round)) yield return item;
                             }
                         }
-                        if (clockChecked || !frame.BombPlanted || frame.TicksRemaining < 24 ||
-                            frame.LastRound?.Round == round || viewer.ReviewingRound) continue;
+                        if (frame.LastRound?.Round == round) break;
+                        if (clockChecked || !frame.BombPlanted || frame.TicksRemaining < 24) continue;
                         CheckClocks(frame);
                         Click("GameController/Btn_Play");
                         viewer.Advance(2f);
@@ -775,15 +776,37 @@ namespace ESportsClub.Club
                         Click("GameController/Btn_Play");
                         viewer.Advance(1f);
                         var next = viewer.DisplayedRound;
-                        if (next.LastRound?.Round == round) continue;
+                        if (next.LastRound?.Round == round) break;
                         CheckClocks(next);
                         require(frame.RoundTicksRemaining == next.RoundTicksRemaining && next.TicksRemaining < frame.TicksRemaining,
                             "The bomb countdown runs while the regulation clock stays at planting time.");
                         foreach (var item in Capture("Running")) yield return item;
                         clockChecked = true;
                     }
-                    require(viewer.ReviewingRound && viewer.DisplayedRound.Round == round, "Missing review for round " + round);
                     var score = viewer.DisplayedRound;
+                    var message = hud.Find("Tip/Tips/Panel/Text").GetComponent<Text>();
+                    require(score.LastRound?.Round == round && !viewer.ReviewingRound && message.isActiveAndEnabled &&
+                        message.text.StartsWith(LegacyOpeningFpsPresentation.SideName(
+                            (score.LastRound.WinnerSide == 0) == score.LastRound.FirstOnDefense)),
+                        "Show the winner on the battlefield before reviewing round " + round);
+                    viewer.Advance(.5f);
+                    if (endings.Add(score.LastRound.Reason))
+                        foreach (var item in Capture("Win" + score.LastRound.Reason)) yield return item;
+                    if (score.WinnerSide.HasValue)
+                    {
+                        Click("GameController/Btn_Play");
+                        viewer.Advance(6f);
+                        require(!viewer.ReviewingRound && viewer.DisplayedRound == score && settlements == 0,
+                            "Keep the last overtime frame until playback resumes.");
+                        foreach (var item in Capture("FinalPlay")) yield return item;
+                        Click("GameController/Btn_Play");
+                    }
+                    viewer.Advance(.375f);
+                    require(!viewer.ReviewingRound && viewer.DisplayedRound == score && settlements == 0,
+                        "The battlefield must remain visible for a full second.");
+                    viewer.Advance(.125f);
+                    require(viewer.ReviewingRound && viewer.DisplayedRound == score && settlements == 0,
+                        "Open one review after one second, including a C4 explosion, in round " + round);
                     var review = hud.Find("FPS Round Review");
                     if (round is 15 or 30 or 33)
                     {
@@ -1117,11 +1140,31 @@ namespace ESportsClub.Club
             }
             bool Fallen(Transform slot) => !slot.Find("Number").gameObject.activeSelf &&
                 slot.Find("Body").gameObject.activeSelf && !slot.GetComponent<Image>().raycastTarget;
-            bool moved = false, fallen = false;
+            bool moved = false, fallen = false, pausedAtWin = false;
+            var winner = live.Find("Tip/Tips/Panel/Text").GetComponent<Text>();
+            var toggle = live.Find("GameController/Btn_Play").GetComponent<Button>();
             for (int i = 0; i < 3; i++) ClickStandalone(speed);
             deadline = Time.realtimeSinceStartup + 50;
             while (live.Find("FPS Custom Equipment") == null && Time.realtimeSinceStartup < deadline)
             {
+                if (!pausedAtWin && winner.isActiveAndEnabled)
+                {
+                    pausedAtWin = true;
+                    require(toggle.IsInteractable() && !speed.IsInteractable() && !call.IsInteractable() &&
+                        !live.Find("Btn_Finish").GetComponent<Button>().IsInteractable(),
+                        "Only playback can change the transition to the queued shop.");
+                    ClickStandalone(toggle);
+                    var opponent = live.Find("Player 2-1").GetComponent<Button>();
+                    ClickStandalone(opponent);
+                    yield return new WaitForSecondsRealtime(1.1f);
+                    require(winner.isActiveAndEnabled && !winner.raycastTarget && toggle.image.sprite.name == "btn_play" &&
+                        live.Find("Player 2-1/selected").gameObject.activeSelf && hint.text == beforeCancel &&
+                        live.Find("FPS Round Review") == null && live.Find("FPS Custom Equipment") == null,
+                        "Pause the deciding play at X4 and inspect a player without consuming the reservation.");
+                    foreach (var step in Capture("DecidingPlay")) yield return step;
+                    ClickStandalone(opponent);
+                    ClickStandalone(toggle);
+                }
                 if (!moved && slots.Any(InMotion))
                 {
                     moved = true;
@@ -1134,7 +1177,7 @@ namespace ESportsClub.Club
                 }
                 yield return null;
             }
-            require(moved && fallen, "See combat motion and a click-through fallen marker before the next shop.");
+            require(moved && fallen && pausedAtWin, "See combat, a fallen marker and the winning play before the next shop.");
             foreach (var step in Capture("Shop")) yield return step;
             var shop = live.Find("FPS Custom Equipment");
             require(shop != null && shop.gameObject.activeInHierarchy && !speed.IsInteractable() &&
