@@ -2781,3 +2781,7 @@ Player Register 改为 Player Registration，增加与同屏其他未开放服�
 ## L229　冬季转会信的时限（2027 年 1 月 2 日）
 
 删掉“转会期期间”的重复表达。正文用“冬季转会期内”，并单列挂牌日期。过期按钮显示“本期已结束”或 Window closed，即便另一期正在开放也不把玩家带入新窗口。见[冬季通知四组实屏](unity6-transfer-screens.md)。
+
+## L230　MOBA 小地图的位置缩写（2027 年 1 月 2 日）
+
+35 像素圆点只把英文打野、辅助缩作 JGL、SUP。名单仍显示 Jungler 和 Support，简中保持原文。检查双方十处均为单行可见，另在[普通版同一存档](unity6-jan02-preview.md)重启后对照 en04 和 en09。

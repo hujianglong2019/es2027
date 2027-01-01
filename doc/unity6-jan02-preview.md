@@ -1,5 +1,13 @@
 # 1 月 2 日 Win64 阶段试玩
 
+## 01:24 版
+
+[普通程序](../Program/ESCUnity6/Builds/Preview-20270102-0124/Win64/ESportsClub.exe) · [完整 ZIP](../Program/ESCUnity6/Builds/Preview-20270102-0124/ESportsClub-Preview-20270102-0124-Win64.zip) · [177 项包和回归校验](unity6-jan02-preview-0124.sha256) · [20 项桌面校验](unity6-jan02-desktop-0124.sha256)
+
+`1936b46a`，输入 `35d9095d8e2ea781`，4,549 项。ZIP 152,996,445 字节，SHA-256 `42be4bd21b800cc0df22de7185413122ffebe81f56cb9c1832e80364f0573c83`。干净解压 150 项逐一比对。同源隔离回归含建档重开和试玩分支 15 段，另验 MobaCupReports、FpsYouth、MobaSponsorNext，共 18 段 735 次指针操作、150 张图。
+
+普通版复用 01:06 已重启过的隔离档。英文 1080p 桌面，Desktop-02-0124/screens/en04–09 对照同名旧图。双方小地图位置完整，代言、公关和赞助没有透出赛前控件。关闭后均为第 2 局，比分 1 比 0，余额 300,000，两条赛果，手动档及自动续玩字段均相同。en10–16 的另一条路径从杯赛详情进名次奖励和赛程，顶部可见下层页签，按钮仍有简化。测试窗口和进程音量均为 0。待后续包复验其余改动。
+
 ## 01:06 版及桌面复查
 
 [普通程序](../Program/ESCUnity6/Builds/Preview-20270102-0106/Win64/ESportsClub.exe) · [ZIP](../Program/ESCUnity6/Builds/Preview-20270102-0106/ESportsClub-Preview-20270102-0106-Win64.zip) · [333 项构建和回归校验](unity6-jan02-preview-0106.sha256) · [29 项桌面校验](unity6-jan02-desktop-0106.sha256)
