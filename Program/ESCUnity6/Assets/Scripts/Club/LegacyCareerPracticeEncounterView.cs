@@ -5,9 +5,9 @@ using ESportsClub.Simulation;
 using UnityEngine;
 using UnityEngine.UI;
 using Combatants = ESportsClub.Club.LegacyPlayerCareerHeroCatalogView.Combatants;
-using static ESportsClub.Club.LegacyOpeningBusinessView;
 using static ESportsClub.Club.LegacyOpeningScheduleView;
 using static ESportsClub.Club.LegacyTitleGameSettings;
+using Object = UnityEngine.Object;
 
 namespace ESportsClub.Club
 {
@@ -32,7 +32,7 @@ namespace ESportsClub.Club
             var encounter = pending.BoardInput;
             layer = Rect("Career Encounter Layer", parent, Vector2.zero, Vector2.one);
             LegacyOpeningModalBackdrop.ShowChess(layer);
-            root = UnityEngine.Object.Instantiate(Resources.Load<GameObject>("PlayerCareer/Practice/match_encounter"),
+            root = Object.Instantiate(Resources.Load<GameObject>("PlayerCareer/Practice/match_encounter"),
                 layer, false);
             root.name = "Original Player Career Encounter";
             root.transform.SetAsLastSibling();
@@ -59,10 +59,11 @@ namespace ESportsClub.Club
             bool canWithdraw = pending.CanRetreat;
             string enter = encounter.QuickPass ? Localize("快速结算", "Auto-resolve") :
                 encounter.Blue.Any(actor => actor.IsManual) ? Localize("进入战棋", "Enter battle") : Localize("观看战斗", "Watch battle");
-            ShowTeam(root.transform.Find("Blue"), encounter.Blue, 0);
-            ShowTeam(root.transform.Find("Red"), encounter.Red, 1);
             var buttons = root.transform.Find("Buttons");
             var confirm = buttons.Find("BtnConfirm").GetComponent<Button>();
+            Sprite[] atlas = null;
+            ShowTeam(root.transform.Find("Blue"), encounter.Blue, 0);
+            ShowTeam(root.transform.Find("Red"), encounter.Red, 1);
             confirm.gameObject.SetActive(!canWithdraw);
             confirm.GetComponentInChildren<Text>(true).text = encounter.QuickPass ? enter : Localize("确定", "Confirm");
             confirm.onClick.AddListener(start.Invoke);
@@ -86,8 +87,35 @@ namespace ESportsClub.Club
             }
             if (retreat != null)
                 back.onClick.AddListener(retreat.Invoke);
-            AddButton("Compare Career Encounter", buttons, font, Localize("对比参战选手", "Compare participants"),
+            Command("Compare Career Encounter", buttons, Localize("对比参战选手", "Compare participants"),
                 new Vector2(.37f, -.66f), new Vector2(.63f, -.14f), () => Inspect(0, -1));
+            Sprite Art(string name) => (atlas ??= Resources.LoadAll<Sprite>("PlayerCareer/CareerUI"))
+                .Single(sprite => sprite.name == name);
+
+            Button Command(string name, Transform parent, string caption, Vector2 min, Vector2 max, Action action)
+            {
+                // Use the encounter's own button, but never carry over its battle-start action.
+                var button = Object.Instantiate(confirm, parent, false);
+                button.name = name;
+                var rect = (RectTransform)button.transform;
+                rect.anchorMin = min;
+                rect.anchorMax = max;
+                rect.offsetMin = rect.offsetMax = Vector2.zero;
+                var text = button.GetComponentInChildren<Text>(true);
+                text.rectTransform.anchorMin = new Vector2(.035f, .04f);
+                text.rectTransform.anchorMax = new Vector2(.965f, .96f);
+                text.rectTransform.offsetMin = text.rectTransform.offsetMax = Vector2.zero;
+                text.font = font;
+                text.text = caption;
+                text.color = Color.white;
+                text.raycastTarget = false;
+                button.targetGraphic = button.GetComponent<Image>();
+                button.image.raycastTarget = true;
+                button.onClick = new Button.ButtonClickedEvent();
+                button.onClick.AddListener(() => { LegacyTitleSettingsView.PlayClick(); action(); });
+                button.gameObject.SetActive(true);
+                return button;
+            }
             warning = (RectTransform)root.transform.Find("Bg/BgWarning");
             buttonGroup = buttons.GetComponent<CanvasGroup>();
             slide = new[]
@@ -114,7 +142,7 @@ namespace ESportsClub.Club
                 {
                     var actor = members[index];
                     var state = frame.Players[side * 5 + actor.Position];
-                    var card = UnityEngine.Object.Instantiate(template, team, false);
+                    var card = Object.Instantiate(template, team, false);
                     card.name = $"Participant {side + 1}-{actor.Position + 1}";
                     if (!useLayout)
                         card.anchoredPosition -= Vector2.up * index * (template.rect.height + 7f);
@@ -192,9 +220,30 @@ namespace ESportsClub.Club
                     return;
                 if (details == null)
                 {
-                    details = Rect("Career Encounter Comparison", layer, Vector2.zero, Vector2.one);
-                    details.gameObject.AddComponent<Image>().color = new Color32(8, 17, 29, 251);
-                    Label("Encounter Heading", details, font, title.text, 30, new Vector2(.05f, .935f), new Vector2(.95f, .995f));
+                    // UIMobaSimBattleNew is already populated and has finished sliding in.
+                    // Keep its mirrored cards and animated border at the original canvas scale.
+                    var center = Vector2.one * .5f;
+                    details = Rect("Career Encounter Comparison", layer, center, center);
+                    details.sizeDelta = ((RectTransform)root.transform).sizeDelta;
+                    var bg = Copy("Bg");
+                    var heading = Copy("BgTitle");
+                    heading.anchoredPosition = new Vector2(0, 451);
+                    heading.Find("Title").name = "Encounter Heading";
+                    ((RectTransform)bg.Find("Image")).sizeDelta = new Vector2(1920, 1036);
+                    ((RectTransform)bg.Find("Image")).anchoredPosition = Vector2.zero;
+                    // Open the frame to leave the lower half for both skill readouts.
+                    Move("LineLongTop", -22);
+                    Move("LineLongBot", 22);
+                    Move("LineLongTop/LineShortGroupBotRight", -1019);
+                    Move("LineLongBot/LineShortGroupTopLeft", 1020);
+                    Move("LineLongTop/LineMidTop", -211);
+                    Move("LineLongBot/LineMidBot", 537);
+                    Move("BgWarning", 163);
+                    void Move(string path, float y)
+                    {
+                        var item = (RectTransform)bg.Find(path);
+                        item.anchoredPosition = new Vector2(item.anchoredPosition.x, y);
+                    }
                     string decision = canWithdraw && retreat != null
                         ? Localize("开战前撤退，本次遭遇不结算战果", "Retreat before battle to skip this encounter without combat rewards.")
                         : encounter.Kind == LegacyCareerChessEventKind.Teamfight
@@ -203,16 +252,19 @@ namespace ESportsClub.Club
                     if (encounter.DefenderHasTower)
                         decision = (blueAttacks ? Localize("敌方有防御塔", "Enemy tower") : Localize("我方有防御塔", "Allied tower")) +
                             " · " + decision;
-                    Label("Encounter Decision", details, font, decision, 20, new Vector2(.05f, .885f), new Vector2(.95f, .935f));
+                    Label("Encounter Decision", details, font, decision, 22,
+                        new Vector2(.05f, .848f), new Vector2(.95f, .884f));
                     AddSide(0, encounter.Blue, career.TeamName);
                     AddSide(1, encounter.Red, career.ActivePracticeOpponent.name);
-                    AddButton("Close Career Encounter Comparison", details, font, Localize("返回遭遇", "Back to encounter"),
-                        new Vector2(.14f, .045f), new Vector2(.36f, .12f), () => TryCloseDetails());
-                    AddButton("Start Career Encounter", details, font, enter,
-                        new Vector2(.39f, .045f), new Vector2(.61f, .12f), start.Invoke);
-                    if (canWithdraw && retreat != null)
-                        AddButton("Withdraw Career Encounter", details, font, Localize("撤退并返回比赛", "Retreat to match"),
-                            new Vector2(.64f, .045f), new Vector2(.86f, .12f), retreat.Invoke);
+                    bool withdraw = canWithdraw && retreat != null;
+                    float left = withdraw ? .198f : .303f;
+                    Command("Close Career Encounter Comparison", details, Localize("返回遭遇", "Back to encounter"),
+                        new Vector2(left, .064f), new Vector2(left + .184f, .114f), () => TryCloseDetails());
+                    Command("Start Career Encounter", details, enter, new Vector2(left + .21f, .064f),
+                        new Vector2(left + .394f, .114f), start);
+                    if (withdraw)
+                        Command("Withdraw Career Encounter", details, Localize("撤退并返回比赛", "Retreat to match"),
+                            new Vector2(.618f, .064f), new Vector2(.802f, .114f), retreat);
                 }
                 if (slot >= 0)
                     select[side](slot);
@@ -220,44 +272,132 @@ namespace ESportsClub.Club
                 details.gameObject.SetActive(true);
             }
 
+            RectTransform Copy(string path)
+            {
+                var copy = (RectTransform)Object.Instantiate(root.transform.Find(path), details, false);
+                copy.name = path;
+                return copy;
+            }
+
             void AddSide(int side, IReadOnlyList<LegacyCareerChessParticipant> members, string teamName)
             {
-                float left = side == 0 ? .05f : .51f;
-                var panel = Rect($"Encounter Side {side}", details, new Vector2(left, .16f), new Vector2(left + .44f, .88f));
-                panel.gameObject.AddComponent<Image>().color = side == 0 ? new Color32(26, 59, 87, 255) : new Color32(77, 40, 55, 255);
+                var lineup = Copy(side == 0 ? "Blue" : "Red");
+                lineup.anchoredPosition = new Vector2(lineup.anchoredPosition.x, 163);
+                var marks = new Image[members.Count];
+                void BindCard(int index)
+                {
+                    // Reuse the exact portrait, mastery, level and HP from the pending encounter.
+                    var card = lineup.Find($"Participant {side + 1}-{members[index].Position + 1}").GetComponent<Button>();
+                    card.name = $"Compare Encounter Card {side}-{index}";
+                    foreach (var graphic in card.GetComponentsInChildren<Graphic>(true))
+                        graphic.raycastTarget = false;
+                    card.targetGraphic = card.GetComponent<Image>();
+                    card.image.raycastTarget = true;
+                    card.onClick = new Button.ButtonClickedEvent();
+                    card.onClick.AddListener(() => { LegacyTitleSettingsView.PlayClick(); Choose(index); });
+                    var mark = marks[index] = card.transform.Find("selected").GetComponent<Image>();
+                    mark.transform.SetAsLastSibling();
+                    mark.sprite = Art("kuang_xuanze1");
+                    mark.type = Image.Type.Sliced;
+                    mark.color = new Color32(255, 204, 107, 255);
+                }
+                float left = side == 0 ? .01f : .54f;
+                var ribbon = Rect($"Encounter Banner {side}", details, new Vector2(left + .11f, .793f),
+                    new Vector2(left + .34f, .844f)).gameObject.AddComponent<Image>();
+                ribbon.sprite = Art(side == 0 ? "kuang_blue" : "kuang_red");
+                ribbon.raycastTarget = false;
+                var team = Label($"Encounter Team {side}", ribbon.transform, font, "", 25,
+                    new Vector2(.08f, .05f), new Vector2(.92f, .95f));
+                var panel = Rect($"Encounter Side {side}", details, new Vector2(left, .134f), new Vector2(left + .45f, .511f));
+                var frameLine = panel.gameObject.AddComponent<Image>();
+                frameLine.sprite = Art("kuang_fangjiao3");
+                frameLine.type = Image.Type.Sliced;
+                frameLine.raycastTarget = false;
+                frameLine.color = new Color(1, 1, 1, .35f);
                 int current = 0;
-                var team = Label($"Encounter Team {side}", panel, font, "", 23, new Vector2(.21f, .88f), new Vector2(.79f, .98f));
-                var icon = Rect("Hero", panel, new Vector2(.05f, .69f), new Vector2(.24f, .86f)).gameObject.AddComponent<Image>();
-                icon.preserveAspect = true;
-                var identity = Label($"Encounter Member {side}", panel, font, "", 24, new Vector2(.25f, .69f), new Vector2(.72f, .86f));
-                AddButton($"Inspect Encounter Hero {side}", panel, font, Localize("英雄资料", "Hero details"),
-                    new Vector2(.74f, .73f), new Vector2(.97f, .82f), () => ShowHero(side, current, true));
-                var stats = Row("Stats", .49f, .68f);
-                var basic = Row("Attack", .26f, .48f);
-                var talent = Row("Talent", .02f, .25f);
+                var identity = Label($"Encounter Member {side}", panel, font, "", 24,
+                    new Vector2(.134f, .81f), new Vector2(.72f, .99f), TextAnchor.MiddleLeft);
+                identity.color = new Color32(255, 219, 135, 255);
+                Command($"Inspect Encounter Hero {side}", panel, Localize("英雄资料", "Hero details"),
+                    new Vector2(.74f, .831f), new Vector2(.97f, .969f), () => ShowHero(side, current, true));
+                var icon = Icon("Hero", .90f);
+                var face = Icon("Player", .68f);
+                var attackIcon = Icon("Attack Icon", .411f);
+                var talentIcon = Icon("Talent Icon", .14f);
+                var stats = Row("Stats", .555f, .8f);
+                var basic = Row("Attack", .275f, .555f);
+                var talent = Row("Talent", .005f, .275f);
+                for (int i = 0; i < members.Count; i++)
+                    BindCard(i);
                 if (members.Count > 1)
                 {
-                    AddButton($"Previous Encounter Member {side}", panel, font, Localize("上一位", "Previous"),
-                        new Vector2(.02f, .89f), new Vector2(.20f, .97f), () => Choose((current + members.Count - 1) % members.Count));
-                    AddButton($"Next Encounter Member {side}", panel, font, Localize("下一位", "Next"),
-                        new Vector2(.80f, .89f), new Vector2(.98f, .97f), () => Choose((current + 1) % members.Count));
+                    Arrow(-1, left + .005f);
+                    Arrow(1, left + .35f);
                 }
                 select[side] = Choose;
                 Choose(0);
 
-                Text Row(string key, float bottom, float top) => Label($"Encounter {key} {side}", panel, font, "", 21,
-                    new Vector2(.05f, bottom), new Vector2(.95f, top), TextAnchor.MiddleLeft);
+                void Arrow(int step, float x)
+                {
+                    bool next = step > 0;
+                    string prefix = next ? "Next" : "Previous";
+                    var arrow = Command($"{prefix} Encounter Member {side}", details,
+                        Localize(next ? "下一位" : "上一位", prefix), new Vector2(x, .794f), new Vector2(x + .095f, .843f),
+                        () => Choose((current + members.Count + step) % members.Count));
+                    var label = arrow.GetComponentInChildren<Text>().rectTransform;
+                    label.anchorMin = new Vector2(next ? .03f : .25f, .05f);
+                    label.anchorMax = new Vector2(next ? .75f : .97f, .95f);
+                    float center = next ? .84f : .16f;
+                    var glyph = Rect("Arrow", arrow.transform, new Vector2(center - .09f, .16f),
+                        new Vector2(center + .09f, .84f)).gameObject.AddComponent<Image>();
+                    glyph.sprite = Art("icon_next");
+                    glyph.preserveAspect = true;
+                    glyph.raycastTarget = false;
+                    glyph.transform.localRotation = Quaternion.Euler(0, 0, step * 90);
+                }
+
+                Image Icon(string name, float y)
+                {
+                    var image = Rect(name, panel, new Vector2(.023f, y - .083f),
+                        new Vector2(.106f, y + .083f)).gameObject.AddComponent<Image>();
+                    image.preserveAspect = true;
+                    image.raycastTarget = false;
+                    return image;
+                }
+
+                Text Row(string key, float bottom, float top)
+                {
+                    var divider = Rect("Divider", panel, new Vector2(.018f, top - .002f),
+                        new Vector2(.982f, top + .002f)).gameObject.AddComponent<Image>();
+                    divider.sprite = Art("kuang_line");
+                    divider.raycastTarget = false;
+                    divider.color = new Color(1, 1, 1, .25f);
+                    return Label($"Encounter {key} {side}", panel, font, "", 22, new Vector2(.134f, bottom + .008f),
+                        new Vector2(.98f, top - .008f), TextAnchor.MiddleLeft);
+                }
+
+                void BindIcon(Image image, string path)
+                {
+                    image.sprite = string.IsNullOrEmpty(path) ? null : Resources.Load<Sprite>(path);
+                    image.enabled = image.sprite != null;
+                }
 
                 void Choose(int index)
                 {
                     current = index;
+                    for (int i = 0; i < marks.Length; i++)
+                        marks[i].gameObject.SetActive(i == index);
                     var actor = members[index];
                     var hero = heroes[actor.HeroId];
                     var state = frame.Players[side * 5 + actor.Position];
                     string nickname = PlayerName(actor);
                     string control = actor.IsManual ? Localize("手动", "Manual") : Localize("自动", "Auto");
                     team.text = $"{teamName}   {index + 1}/{members.Count}";
-                    icon.sprite = Resources.Load<Sprite>(hero.portrait);
+                    BindIcon(icon, hero.portrait);
+                    BindIcon(face, career.PracticeMember(actor.MemberId).portrait);
+                    BindIcon(attackIcon, LegacyPlayerCareer.ResearchRules.attacks
+                        .First(entry => entry.id == actor.Combat.AttackSkillId).icon);
+                    BindIcon(talentIcon, actor.TalentId == 0 ? null : LegacyPlayerCareerDraftRules.QualifierTalent(actor.TalentId)?.icon);
                     identity.text = $"{nickname} · {LegacyMobaEnglish.LaneNames(Positions)[actor.Position]} · {control}\n" +
                         $"{hero.DisplayName}   Lv. {state.Level}";
                     string hp = $"{Mathf.CeilToInt(actor.Health)}/{Mathf.CeilToInt(actor.Combat.MaximumHealth)}";
@@ -325,7 +465,7 @@ namespace ESportsClub.Club
         public void Dispose()
         {
             layer.gameObject.SetActive(false);
-            UnityEngine.Object.Destroy(layer.gameObject);
+            Object.Destroy(layer.gameObject);
         }
     }
 }

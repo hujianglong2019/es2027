@@ -259,6 +259,93 @@ namespace ESportsClub.Club
                 $"manual={manual} auto={quick} commands={turns}.");
         }
 
+        private static IEnumerable CheckEncounterComparison(Button[] source, Action<string> press, Action<bool, string> require)
+        {
+            var screen = source[0].transform.parent.parent.parent.Find("Career Encounter Comparison");
+            var camera = screen.GetComponentInParent<Canvas>().worldCamera;
+            Rect Bounds(Transform part)
+            {
+                var corners = new Vector3[4];
+                ((RectTransform)part).GetWorldCorners(corners);
+                var min = RectTransformUtility.WorldToScreenPoint(camera, corners[0]);
+                var max = RectTransformUtility.WorldToScreenPoint(camera, corners[2]);
+                return Rect.MinMaxRect(min.x, min.y, max.x, max.y);
+            }
+            var start = Bounds(screen.Find("Start Career Encounter"));
+            var decision = Bounds(screen.Find("Encounter Decision"));
+            require(start.yMin > 0 && decision.yMax < Bounds(screen.Find("BgTitle")).yMin &&
+                screen.Find("BgTitle").GetComponent<Image>().sprite != null, "Keep the encounter header clear of the tower decision.");
+            for (int side = 0; side < 2; side++)
+            {
+                string team = side == 0 ? "Blue" : "Red";
+                var originals = source.Where(card => card.transform.parent.name == team).ToArray();
+                var lineup = screen.Find(team);
+                var panel = screen.Find($"Encounter Side {side}");
+                var banner = screen.Find($"Encounter Banner {side}");
+                var column = Bounds(panel);
+                require(column.yMin > start.yMax && Bounds(banner).yMax < decision.yMin &&
+                    column.xMin >= 0 && column.xMax <= Screen.width && (side == 0 ? column.xMax < Screen.width / 2f :
+                    column.xMin > Screen.width / 2f), $"Keep {team} readouts clear of commands and the other team.");
+                Transform Card(int i) => lineup.Find($"Compare Encounter Card {side}-{i}");
+                int Selected() => Enumerable.Range(0, originals.Length).Single(i => Card(i).Find("selected").gameObject.activeInHierarchy);
+                float right = 0;
+                for (int i = 0; i < originals.Length; i++)
+                {
+                    var card = Card(i);
+                    var original = originals[i].transform;
+                    var area = Bounds(card);
+                    require(area.xMin > right && area.xMax < Screen.width && area.yMin > column.yMax &&
+                        area.yMax < Bounds(banner).yMin && !area.Overlaps(Bounds(screen.Find("Bg/BgWarning"))),
+                        $"Overlapping or clipped comparison card {card.name}.");
+                    right = area.xMax;
+                    require(card.Find("Hero/Icon").GetComponent<Image>().sprite == original.Find("Hero/Icon").GetComponent<Image>().sprite &&
+                        card.Find("Hero/Level").GetComponent<Text>().text == original.Find("Hero/Level").GetComponent<Text>().text &&
+                        card.Find("lv/lv").GetComponent<Text>().text == original.Find("lv/lv").GetComponent<Text>().text &&
+                        card.Find("hp/img_hp").localScale == original.Find("hp/img_hp").localScale &&
+                        card.Find("selected").GetComponent<Image>().sprite != null, "The compared card must retain the real lineup data.");
+                }
+                void CheckChoice(int index)
+                {
+                    Canvas.ForceUpdateCanvases();
+                    require(Selected() == index && panel.Find("Hero").GetComponent<Image>().sprite ==
+                        Card(index).Find("Hero/Icon").GetComponent<Image>().sprite &&
+                        banner.GetComponentInChildren<Text>().text.EndsWith($"{index + 1}/{originals.Length}", StringComparison.Ordinal),
+                        $"Refresh only the selected {team} card.");
+                    foreach (var label in panel.GetComponentsInChildren<Text>())
+                        require(label.text.Length > 0 && label.cachedTextGenerator.characterCountVisible >= label.text.Length,
+                            $"Incomplete {label.name} for {team} player {index}.");
+                }
+                int previous = Selected();
+                CheckChoice(previous);
+                var next = screen.Find($"Next Encounter Member {side}");
+                var back = screen.Find($"Previous Encounter Member {side}");
+                if (originals.Length == 1)
+                {
+                    require(next == null && back == null, "A lone participant needs no paging.");
+                    continue;
+                }
+                require(next.Find("Arrow").GetComponent<Image>().sprite != null && back.Find("Arrow").GetComponent<Image>().sprite != null &&
+                    Bounds(back).xMax < Bounds(banner).xMin && Bounds(next).xMin > Bounds(banner).xMax,
+                    "Give the two arrows separate hit areas outside the team banner.");
+                var other = screen.Find($"Encounter Side {1 - side}/Encounter Member {1 - side}").GetComponent<Text>();
+                string untouched = other.text;
+                int target = (previous + originals.Length - 1) % originals.Length;
+                press(Card(target).name);
+                yield return null;
+                CheckChoice(target);
+                press(next.name);
+                yield return null;
+                CheckChoice(previous);
+                press(back.name);
+                yield return null;
+                CheckChoice(target);
+                press(Card(previous).name);
+                yield return null;
+                CheckChoice(previous);
+                require(other.text == untouched, "Changing one team must preserve the opposing selection.");
+            }
+        }
+
         private IEnumerator InspectFullEncounter(Action<string> press, Func<string, Button> button,
             Func<string, string> snapshot, Action<bool, string> require)
         {
@@ -350,12 +437,20 @@ namespace ESportsClub.Club
                     press("Show Chess Player Hero");
                     yield return null;
                     press("Compare Career Combatant");
-                    foreach (var step in Page("Comparison")) yield return step;
-                    require(window.TryCloseDetails(), "Return to the assembled encounter.");
-                    yield return null;
-                    require(ReferenceEquals(match.PendingEncounter, pending) && match.TickCount == tick && board == null,
-                        "No resolution while browsing participants.");
                 }
+                else
+                    press("Compare Career Encounter");
+                foreach (var step in Page("Comparison")) yield return step;
+                foreach (var step in CheckEncounterComparison(cards, press, require)) yield return step;
+                require((button("Withdraw Career Encounter") != null) == pending.CanRetreat,
+                    "Offer the same pre-fight choices on the lineup and comparison.");
+                if (route == "Quick")
+                    press("Close Career Encounter Comparison");
+                else
+                    require(window.TryCloseDetails(), "Return to the assembled encounter.");
+                yield return null;
+                require(root.gameObject.activeInHierarchy && ReferenceEquals(match.PendingEncounter, pending) &&
+                    match.TickCount == tick && board == null, "No resolution while browsing participants.");
                 ClickStandalone(root.Find("Buttons/" + (route == "Withdraw" ? "BtnBack" :
                     pending.CanRetreat ? "BtnAttack" : "BtnConfirm")).GetComponent<Button>());
                 window.Dispose();
@@ -764,6 +859,13 @@ namespace ESportsClub.Club
             press("Compare Career Encounter");
             yield return null;
             foreach (var frame in WaitForScreen(snapshot("DraftCompare"))) yield return frame;
+            foreach (var step in CheckEncounterComparison(cards, press, require)) yield return step;
+            playerCareer.ExitPracticeMatch();
+            yield return null;
+            require(cards.All(card => card.isActiveAndEnabled) && Saved() == ready,
+                "Escape from the comparison should restore the same lineup without resolving it.");
+            press("Compare Career Encounter");
+            yield return null;
             press("Inspect Encounter Hero 0");
             yield return null;
             foreach (var frame in WaitForScreen(snapshot("DraftAlly"))) yield return frame;
