@@ -1,5 +1,11 @@
 # 赛季战队信与联赛赞助款
 
+## 1 月 2 日　商业与杯赛的四处原版说明
+
+`f25ae5a1`。从原 UITips 转换标题、图标、边框和内容区。用 `convert_club_panels.py --club-tips --write` 可重建。商业页原 UITeamSponser/Cup 和 League 的问号分别说明积分区间、报价刷新和上季排名。赛前原 UIPerGame 的赞助说明继续支持点击查合同，首局后锁定仍能看说明和查合同。签表原 UICup 的信息图标显示本届赛制。悬停按原按钮图标区分 tip 与 tip2，移出或切页收起，浮层不阻挡点击。
+
+[原版 16 图、迁移版和 Finance](unity6-club-appeal-tips.sha256)，输入 `abe4b18c6f70c6ee`。原版隔离副本用 Chinese / English 两组 Appeal02、CupAdvice02，普通后缀为 720p，1080 后缀为 1080p。Unity 6 以相同语言和分辨率跑 SponsorTabs、FpsYouth、MobaSponsorNext、MobaCupReports，另验世界赛、首次选择和联赛报价，共 19 段 644 次指针和 385 张图。检查首个命中控件、标题、图标、浮层边界、离开后隐藏、点进合同再回到该局。全部静音。原版隔离副本仅用于比较界面。原版已停用的旧 FPS 战术菜单不恢复。
+
 ## 1 月 2 日　湖秀科技单笔回单与续约对照
 
 原图是 2017 年 1 月 23 日到账 50,000，截止 7 月 23 日。用 CfgSponsor 第 8 层第 3 项和 SponsorNames 第 20 项定位。原版季报只汇总，迁移版保留逐笔入口，在 UIFinance 内显示原 Content_LeagueSponsorGet 的合同卡。扩展明细不能当作原版有完全相同的一页。

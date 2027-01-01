@@ -1,5 +1,11 @@
 # 转会中心与自由市场还原
 
+## 1 月 2 日　选手好感对月薪的影响
+
+`438dd9e6`。对照 UIContractPlayerNew.Salary 第 366–385、809–826 行。自由签约和续约时，月薪档位及当前值显示选手好感带来的金额差。悬停说明来源。差额取实际报价减去同档未调薪的取整值，避免再次取整。好感中性或条款已锁定时保持短标签。报价和结算规则未改。
+
+[双语实点](unity6-player-salary-approval.sha256)，输入 `ddf0b9a84425c9b3`。MobaScoutMail、FpsScoutMail 各四组，另有 PlayerRenew 简中 720p 和 FpsRenew 英文 1080p，10 段 530 次指针和 305 张图。实际好感 11 的样本得到 5% 优惠。SalaryApproval 中简中 MOBA 为 $789（-$42），英文 FPS 为 $658（-$35）。
+
 ## 1 月 2 日　冬季转会通知
 
 `160a241b`。对照 SendTransferWindowOpen 的 Content_OnlyText，回到秘书抬头、头像、日期、正文和确认栏。信内保留前往转会中心。市场入口要和写信的那期相符，后续窗口重读旧信不能误开市场。
