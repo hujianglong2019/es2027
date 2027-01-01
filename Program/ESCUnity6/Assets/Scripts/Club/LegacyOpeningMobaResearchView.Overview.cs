@@ -27,7 +27,12 @@ namespace ESportsClub.Club
         private Text skillUsage;
         private Button skillAction;
         private readonly Dictionary<int, Image> skillFaces = new();
-        private LegacyOpeningMobaSkillHint.Panel learnedHint;
+        private LegacyOpeningMobaSkillHint.Panel learnedHint, compareHint;
+        private RectTransform compareMember;
+        private readonly Image[] targetIcons = new Image[8], typeIcons = new Image[4];
+        private readonly Text[] targetPoints = new Text[8];
+        private readonly Image[] skillTypes = new Image[4], skillTargets = new Image[4];
+        private readonly RectTransform[] skillGrades = new RectTransform[4];
         private Button planButton, historyButton, forgetButton, poolButton, recordsButton, viewsButton;
         private ScrollRect players, ongoing;
         private readonly ScrollRect[] skillColumns = new ScrollRect[2];
@@ -161,6 +166,8 @@ namespace ESportsClub.Club
         private void ShowOverviewFor(int? focus)
         {
             learnedHint ??= new LegacyOpeningMobaSkillHint.Panel(original, font, league.DevelopmentRules,
+                localize, assets.SkillTypeIcon, SkillTarget);
+            compareHint ??= new LegacyOpeningMobaSkillHint.Panel(panel, font, league.DevelopmentRules,
                 localize, assets.SkillTypeIcon, SkillTarget);
             members = league.AllPlayerMembers.ToArray();
             memberIndex = Math.Clamp(memberIndex, 0, Math.Max(0, members.Length - 1));
@@ -408,6 +415,11 @@ namespace ESportsClub.Club
             item.Find("Hide")?.gameObject.SetActive(skill.HiddenUses > 0);
             item.Find("Hint").gameObject.SetActive(false);
 
+            BindSkillHint(item, skill, learnedHint);
+        }
+
+        private void BindSkillHint(Transform item, Skill skill, LegacyOpeningMobaSkillHint.Panel hint)
+        {
             // A general skill has no single mastery value until an applicable hero is picked.
             int hero = skill.HeroId;
             if (hero == 0 && league.PreparedMobaDraft?.PickForMember(CurrentMember.Id) is { } pick &&
@@ -415,7 +427,7 @@ namespace ESportsClub.Club
                 hero = pick.HeroId;
             var preview = hero == 0 ? (0, "NONE") :
                 LegacyOpeningMobaDraft.PreviewMemberSkill(league, CurrentMember, true, hero, skill.EffectId);
-            LegacyOpeningMobaSkillHint.Bind(item, learnedHint, skill, preview, hero == 0);
+            LegacyOpeningMobaSkillHint.Bind(item, hint, skill, preview, hero == 0);
         }
 
         private void RenderProjects(int? focus)
@@ -498,6 +510,92 @@ namespace ESportsClub.Club
             selectedSkill = skill;
             skillPage = Math.Max(0, selectedSkill / skillRows.Length);
             ShowReview(project);
+        }
+
+        // The comparison keeps the overview's player, type, target and five-segment rating art.
+        private void BuildComparison()
+        {
+            var card = learnedSkills.Find("Item");
+            viewsButton.image.color = historyButton.image.color = Normal;
+            compareMember = Clone(development.Find("Detail/PanelPlayer/Item/Member"), panel, "Player Portrait");
+            compareMember.anchorMin = compareMember.anchorMax = new Vector2(.486f, .828f);
+            compareMember.pivot = new Vector2(.5f, .5f);
+            compareMember.anchoredPosition = Vector2.zero;
+            compareMember.localScale = Vector3.one * .85f;
+            compareMember.Find("nickname").gameObject.SetActive(false);
+            foreach (var graphic in compareMember.GetComponentsInChildren<Graphic>(true))
+                graphic.raycastTarget = false;
+
+            var highlight = ongoing.content.Find("Item/Doing/Skill/Hero/CharacterIcon/select")
+                .GetComponent<Image>().color;
+            foreach (var button in tabs.Concat(targetRows).Concat(levelRows).Concat(typeRows).Concat(skillRows))
+            {
+                var selected = Rect("Selected", button.transform, Vector2.zero, Vector2.right);
+                selected.pivot = new Vector2(.5f, 0);
+                selected.sizeDelta = new Vector2(0, 3);
+                var line = selected.gameObject.AddComponent<Image>();
+                line.color = highlight;
+                line.raycastTarget = false;
+                selected.gameObject.SetActive(false);
+            }
+
+            Image Icon(Button owner, string path, Vector2 anchor, float x, float width, float height)
+            {
+                var node = Clone(card.Find(path), owner.transform, path);
+                node.anchorMin = node.anchorMax = anchor;
+                node.pivot = new Vector2(.5f, .5f);
+                node.anchoredPosition = new Vector2(x, 0);
+                node.sizeDelta = new Vector2(width, height);
+                var image = node.GetComponent<Image>();
+                image.preserveAspect = true;
+                image.raycastTarget = false;
+                return image;
+            }
+
+            void Inset(Button owner, float left, float right, float bottom = 0)
+            {
+                var text = Caption(owner);
+                text.rectTransform.offsetMin = new Vector2(left, bottom);
+                text.rectTransform.offsetMax = new Vector2(-right, 0);
+                text.resizeTextForBestFit = true;
+                text.resizeTextMinSize = 12;
+                text.resizeTextMaxSize = text.fontSize;
+            }
+
+            var left = new Vector2(0, .5f);
+            for (int i = 0; i < targetRows.Length; i++)
+            {
+                var row = targetRows[i];
+                targetIcons[i] = Icon(row, "Hero", left, 23, 32, 36);
+                Inset(row, 46, 52);
+                Caption(row).alignment = TextAnchor.MiddleLeft;
+                var points = targetPoints[i] = Label("Knowledge", row.transform, font, "", 17,
+                    new Vector2(.77f, 0), new Vector2(.95f, 1), TextAnchor.MiddleRight);
+                points.color = new Color(1, .78f, .46f);
+                points.resizeTextForBestFit = true;
+                points.resizeTextMinSize = 12;
+                points.resizeTextMaxSize = 17;
+                points.raycastTarget = false;
+            }
+            for (int i = 0; i < typeRows.Length; i++)
+            {
+                typeIcons[i] = Icon(typeRows[i], "Type", left, 26, 42, 42);
+                Inset(typeRows[i], 46, 4);
+            }
+            for (int i = 0; i < skillRows.Length; i++)
+            {
+                var row = skillRows[i];
+                skillTypes[i] = Icon(row, "Type", left, 33, 51, 51);
+                skillTargets[i] = Icon(row, "Hero", new Vector2(1, .5f), -30, 45, 56);
+                var bar = skillGrades[i] = Clone(card.Find("Effect/value"), row.transform, "Rating");
+                bar.anchorMin = bar.anchorMax = bar.pivot = new Vector2(.5f, 0);
+                bar.anchoredPosition = new Vector2(0, 3);
+                bar.localScale = Vector3.one * .72f;
+                foreach (var graphic in bar.GetComponentsInChildren<Graphic>(true))
+                    graphic.raycastTarget = false;
+                hiddenIcons[i].transform.SetAsLastSibling();
+                Inset(row, 60, 55, 19);
+            }
         }
 
         private void ShowReview(Research.Project project)

@@ -320,6 +320,28 @@ namespace ESportsClub.Club
                     }
                     else
                     {
+                        press("Research New Project Tab");
+                        yield return null;
+                        press("Research Target 0");
+                        yield return null;
+                        press("Research Type 0");
+                        foreach (var step in Capture("Plan")) yield return step;
+                        var role = button("Research Target 0").transform;
+                        var selected = button("Research New Project Tab").transform.Find("Selected").GetComponent<RectTransform>();
+                        require(role.Find("Hero").GetComponent<Image>().sprite != null &&
+                            role.Find("Knowledge").GetComponent<Text>().text.Length > 0 &&
+                            button("Research Type 0").transform.Find("Type").GetComponent<Image>().sprite != null &&
+                            selected.gameObject.activeInHierarchy && selected.rect.height <= 4,
+                            "Use the role and skill art, show knowledge and keep the active tab readable.");
+                        press("Next Research Targets");
+                        yield return null;
+                        press("Research Target 0");
+                        foreach (var step in Capture("HeroPlan")) yield return step;
+                        require(role.Find("Hero").GetComponent<Image>().sprite != null && Pending(id),
+                            "Preview another hero without spending or discarding the pending project.");
+                        press("Research Outcomes Tab");
+                        yield return null;
+                        require(button(action)?.IsInteractable() == true && Pending(id), "Restore the same pending result.");
                         var effect = home.GetComponentsInChildren<Text>().Single(t => t.name == "Research Project Effect");
                         require(effect.text.Length > 0 && effect.cachedTextGenerator.characterCountVisible >= effect.text.Length,
                             "Show the completed skill's full base effect on the research page.");

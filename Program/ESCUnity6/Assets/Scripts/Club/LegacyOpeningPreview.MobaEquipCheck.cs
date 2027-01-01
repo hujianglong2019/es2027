@@ -18,7 +18,7 @@ namespace ESportsClub.Club
             yield return null;
             var hint = card.GetComponent<LegacyOpeningMobaSkillHint>();
             require(hint != null, "Restore the original skill hover target.");
-            var pointer = label.StartsWith("ResultSkill", StringComparison.Ordinal)
+            var pointer = label == "CompareSkill" || label.StartsWith("ResultSkill", StringComparison.Ordinal)
                 ? LetterPointer(hint, require) : new PointerEventData(EventSystem.current);
             ExecuteEvents.Execute(card.gameObject, pointer, ExecuteEvents.pointerEnterHandler);
             foreach (var step in capture(label)) yield return step;
@@ -65,6 +65,11 @@ namespace ESportsClub.Club
                 "Offer replacement on a ready project when the player is full.");
             press("Next Mastered Skills");
             yield return null;
+            var compare = button("Mastered Skill 0");
+            require(compare.transform.Find("Type").GetComponent<Image>().sprite != null &&
+                compare.transform.Find("Hero").GetComponent<Image>().sprite != null &&
+                compare.transform.Find("Rating/valuemask") != null, "Show the learned skill and target on the comparison card.");
+            foreach (var step in InspectLearnedSkill(compare, capture, require, "CompareSkill")) yield return step;
             press("Mastered Skill 0");
             yield return null;
             string selected = button("Mastered Skill 0").GetComponentInChildren<Text>().text;

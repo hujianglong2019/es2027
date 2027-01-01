@@ -14,9 +14,9 @@ namespace ESportsClub.Club
 {
     internal sealed partial class LegacyOpeningMobaResearchView
     {
-        private static readonly Color Section = new(0.075f, 0.115f, 0.18f);
-        private static readonly Color Normal = new(0.18f, 0.27f, 0.37f);
-        private static readonly Color Selected = new(0.22f, 0.45f, 0.51f);
+        private static readonly Color Section = new(.145f, .15f, .19f, .91f);
+        private static readonly Color Normal = new(.297f, .298f, .353f);
+        private static readonly Color Selected = new(.412f, .38f, .36f);
         private static readonly string[] Roles = { "", "战士", "法师", "刺客", "坦克", "射手", "辅助" };
         private static readonly string[] EnglishRoles = { "", "Fighter", "Mage", "Assassin", "Tank", "Marksman", "Support" };
         private static readonly string[] RoleKeys = { "", "Fighters", "Master", "Assassin", "Tank", "Shooter", "Support" };
@@ -63,8 +63,12 @@ namespace ESportsClub.Club
 
             Text Line(string name, RectTransform container, string value, int size, float left, float bottom, float right, float top) =>
                 Label(name, container, font, value, size, new Vector2(left, bottom), new Vector2(right, top), TextAnchor.MiddleLeft);
-            Button ButtonAt(string name, RectTransform container, string value, float left, float bottom, float right, float top, Action action) =>
-                AddButton(name, container, font, value, new Vector2(left, bottom), new Vector2(right, top), () => action());
+            Button ButtonAt(string name, RectTransform container, string value, float left, float bottom, float right, float top, Action action)
+            {
+                var button = AddButton(name, container, font, value, new Vector2(left, bottom), new Vector2(right, top), () => action());
+                button.image.color = Normal;
+                return button;
+            }
 
             var title = panel.Find("Title/Text").GetComponent<Text>();
             title.name = "Research Title";
@@ -76,7 +80,7 @@ namespace ESportsClub.Club
             tabs[1] = ButtonAt("Research Outcomes Tab", panel, "进度与成果", 0.18f, 0.79f, 0.34f, 0.865f, () => Switch(true));
 
             ButtonAt("Previous Research Member", panel, "◀", 0.392f, 0.79f, 0.45f, 0.865f, () => ChangeMember(-1));
-            memberLabel = Line("Research Member", panel, "", 21, 0.46f, 0.79f, 0.67f, 0.865f);
+            memberLabel = Line("Research Member", panel, "", 21, 0.52f, 0.79f, 0.67f, 0.865f);
             ButtonAt("Next Research Member", panel, "▶", 0.68f, 0.79f, 0.738f, 0.865f, () => ChangeMember(1));
 
             form = Pane("Research Configuration", panel, 0.035f, 0.13f, 0.63f, 0.75f, Section);
@@ -164,8 +168,8 @@ namespace ESportsClub.Club
             for (int i = 0; i < skillRows.Length; i++)
             {
                 int row = i;
-                float y = 0.79f - i * 0.13f;
-                skillRows[i] = ButtonAt($"Mastered Skill {i}", skills, "", 0.06f, y - 0.10f, 0.94f, y, () =>
+                float y = 0.807f - i * 0.135f;
+                skillRows[i] = ButtonAt($"Mastered Skill {i}", skills, "", 0.045f, y - 0.124f, 0.955f, y, () =>
                 {
                     selectedSkill = skillPage * skillRows.Length + row;
                     ResetConfirmation();
@@ -173,8 +177,8 @@ namespace ESportsClub.Club
                     Refresh();
                 });
                 var icon = Rect("Hide", skillRows[i].transform, new Vector2(0, .5f), new Vector2(0, .5f));
-                icon.sizeDelta = new Vector2(30, 30);
-                icon.anchoredPosition = new Vector2(18, 0);
+                icon.sizeDelta = new Vector2(23, 23);
+                icon.anchoredPosition = new Vector2(14, 19);
                 hiddenIcons[i] = icon.gameObject.AddComponent<Image>();
                 hiddenIcons[i].sprite = hiddenIcon;
                 hiddenIcons[i].raycastTarget = false;
@@ -201,6 +205,7 @@ namespace ESportsClub.Club
                 LegacyOpeningResearchForm.ActionStyle(action, false);
             refreshCaptions = BindCaptions(root.gameObject);
             BuildOverview(font, board, contract, emotion, training);
+            BuildComparison();
             Close();
         }
 
@@ -258,6 +263,7 @@ namespace ESportsClub.Club
             members = league.AllPlayerMembers.ToArray();
             var member = CurrentMember;
             memberLabel.text = member.Draft.PlayerIdentity.Nickname;
+            Portrait(compareMember, member);
             form.gameObject.SetActive(!showingResults);
             results.gameObject.SetActive(showingResults);
             Mark(tabs[0], !showingResults);
@@ -288,7 +294,9 @@ namespace ESportsClub.Club
                 if (visible)
                 {
                     int item = targets[position];
-                    Caption(row).text = $"{TargetName(item)}  {league.Communication.HeroUnderstanding(member.Id, item)}";
+                    targetIcons[i].sprite = TargetIcon(item);
+                    Caption(row).text = TargetName(item);
+                    targetPoints[i].text = league.Communication.HeroUnderstanding(member.Id, item).ToString();
                     Mark(row, item == target);
                 }
             }
@@ -306,6 +314,7 @@ namespace ESportsClub.Club
                 typeRows[i].gameObject.SetActive(i < types.Length);
                 if (i < types.Length)
                 {
+                    typeIcons[i].sprite = assets.SkillTypeIcon(types[i]);
                     Caption(typeRows[i]).text = SkillTypeName(types[i]);
                     Mark(typeRows[i], i == typeIndex);
                 }
@@ -382,10 +391,10 @@ namespace ESportsClub.Club
                 int scope = skill.HeroId > 0 ? skill.HeroId : -Array.IndexOf(RoleKeys, skill.Character);
                 var label = Caption(row);
                 hiddenIcons[i].gameObject.SetActive(skill.HiddenUses > 0);
-                label.rectTransform.offsetMin = new Vector2(skill.HiddenUses > 0 ? 36 : 0, 0);
-                label.resizeTextForBestFit = true;
-                label.resizeTextMinSize = 12;
-                label.resizeTextMaxSize = label.fontSize;
+                skillTypes[i].sprite = assets.SkillTypeIcon(skill.Type);
+                skillTargets[i].sprite = SkillTarget(skill);
+                DrawSegments(skillGrades[i], skill.Stars / 5f);
+                BindSkillHint(row.transform, skill, compareHint);
                 string tag = pick?.SkillIndex == index + 1 ? Localize("本局已选 · ", "Equipped · ") :
                     CanEquip(index) ? Localize("本局可用 · ", "Eligible · ") : "";
                 label.text = tag +
@@ -619,7 +628,11 @@ namespace ESportsClub.Club
             State.Interrupted => Localize("已中断", "Interrupted"), _ => ""
         };
         private static Text Caption(Button button) => button.GetComponentInChildren<Text>(true);
-        private static void Mark(Button button, bool selected) => button.image.color = selected ? Selected : Normal;
+        private static void Mark(Button button, bool selected)
+        {
+            button.image.color = selected ? Selected : Normal;
+            button.transform.Find("Selected").gameObject.SetActive(selected);
+        }
         private static RectTransform Pane(string name, Transform parent, float x0, float y0, float x1, float y1, Color color)
         {
             var rect = Rect(name, parent, new Vector2(x0, y0), new Vector2(x1, y1));
