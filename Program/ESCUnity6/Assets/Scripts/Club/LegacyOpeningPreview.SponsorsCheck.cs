@@ -344,6 +344,18 @@ namespace ESportsClub.Club
             }
             var selectedReport = reports.Single(r => reports.Length == 1 || r != origin.Report);
             VerifyReceipt(selectedReport);
+            int last = selectedReport.lines.Length - 1;
+            var product = business.PlanFor(selectedReport.lines[last]).Product;
+            press("Repeat Receipt Plan " + last);
+            foreach (var step in capture("ReceiptOffer")) yield return step;
+            require(button("Assign Product " + product.Id).transform.Find("Active/select").gameObject.activeInHierarchy &&
+                !button("Start Business Plan").IsInteractable(),
+                "Preselect only the chosen line's product, never the old spokesperson.");
+            press("Cancel Business Plan");
+            foreach (var step in capture("ReceiptCancel")) yield return step;
+            VerifyReceipt(selectedReport);
+            require(business.ActiveIn(0) == null && business.ActiveIn(1) == null && league.Balance == before + due,
+                "Returning to the same receipt cannot spend, start a new plan or post its payment again.");
             press("Back To Season Report");
             foreach (var step in capture("LedgerReturn")) yield return step;
             require(Focus().text == selectedTitle && league.Balance == before + due, "Restore the same bank row.");
@@ -407,6 +419,54 @@ namespace ESportsClub.Club
                 "Reloading the receipt must not restore claims or commit a canceled repeat.");
             if (reports.Length == 1)
                 foreach (var step in InspectFormerEndorser(restored, capture, require)) yield return step;
+
+            // Open the other product directly from the journal, without a mail return target.
+            ClickStandalone(home.transform.Find("Money").GetComponent<Button>());
+            yield return null;
+            press("Open Season Finance");
+            yield return null;
+            press("Finance Income ProductRevenue");
+            yield return null;
+            var other = reports.Single(r => r.lines.Any(l => business.PlanFor(l).Product != product));
+            int targetLine = Array.FindIndex(other.lines, l => business.PlanFor(l).Product != product);
+            var oldPlan = business.PlanFor(other.lines[targetLine]);
+            int rowIndex = Enumerable.Range(0, reports.Length).Single(i =>
+                GameObject.Find("Finance Transaction " + i + " 3").GetComponent<Text>().text ==
+                    LegacyTitleGameSettings.FormatMoney(business.Total(other), true));
+            press("Finance Transaction " + rowIndex + " 2");
+            yield return null;
+            VerifyReceipt(other);
+            string action = "Repeat Receipt Plan " + targetLine;
+            int slot = business.FreeSlot(home.CurrentDate);
+            var candidate = league.AllPlayerMembers.First(player => player.Id != oldPlan.member &&
+                business.StartBlock(slot, oldPlan.Product, player.Id, home.CurrentDate).Length == 0);
+            int stamina = candidate.Draft.Endurance;
+            long originalPayment = other.paid;
+            press(action);
+            yield return null;
+            require(button("Assign Product " + oldPlan.Product.Id).transform.Find("Active/select").gameObject.activeInHierarchy &&
+                !button("Start Business Plan").IsInteractable(), "The second receipt can select a different product.");
+            press("Endorser " + candidate.Id);
+            yield return null;
+            press("Close Team Member");
+            foreach (var step in capture("ReceiptChoice")) yield return step;
+            require(button("Start Business Plan").IsInteractable() &&
+                button("Endorser " + candidate.Id).transform.Find("Bg/select").gameObject.activeInHierarchy,
+                "Viewing a new player preserves the pending contract.");
+            press("Start Business Plan");
+            foreach (var step in capture("ReceiptStarted")) yield return step;
+            VerifyReceipt(other);
+            var saved = recoverySave.Load().Restore().League;
+            require(!button(action).IsInteractable() && business.ActiveIn(slot)?.member == candidate.Id &&
+                other.paid == originalPayment && saved.Endorsements.ActiveIn(slot)?.product == oldPlan.product &&
+                saved.Endorsements.ActiveIn(slot)?.member == candidate.Id && saved.Balance == league.Balance &&
+                saved.Balance == before + due && saved.AllPlayerMembers.Single(p => p.Id == candidate.Id).Draft.Endurance ==
+                stamina - oldPlan.Product.Cost, "One cost, same receipt and new spokesperson survive a checkpoint.");
+            press("Back To Season Report");
+            yield return null;
+            require(Focus().name == "Finance Transaction " + rowIndex + " 2", "Keep the paid row selected after signing.");
+            press("Close Finance");
+            yield return null;
         }
 
         // Reuse the product and slot in a detached copy. The old report must still identify its own player.

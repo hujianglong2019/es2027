@@ -297,9 +297,7 @@ namespace ESportsClub.Club
                 if (!button.gameObject.activeSelf)
                     continue;
                 bool ready = league.Endorsements.RepeatProduct(selectedEndorsement, i, currentDate) != null;
-                button.interactable = available && ready;
-                button.GetComponentInChildren<Text>(true).text = !ready ? Localize("同款进行中", "Plan active") :
-                    available ? Localize("再次安排", "Plan again") : Localize("无空位", "No free slots");
+                SetRepeatStatus(button, ready, available);
                 int index = i;
                 button.onClick.RemoveAllListeners();
                 button.onClick.AddListener(() =>

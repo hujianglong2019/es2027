@@ -1652,8 +1652,9 @@ namespace ESportsClub.Club
                     return false;
                 mailbox.RestoreEndorsementSource?.Invoke();
                 OpenEndorsements();
-                if (!endorsementView.RepeatFromReport(report, index, () =>
+                if (!endorsementView.RepeatFromReport(report, index, started =>
                     {
+                        if (started) return;
                         CloseBusiness();
                         email.SetSelected(true);
                         resume();
@@ -1789,6 +1790,23 @@ namespace ESportsClub.Club
                     EnsurePublicityView();
                     publicityView.RepeatFromLedger(league, currentDate, campaign,
                         posted => finance.ShowCampaignCharge(league, FundsColor(league), currentDate, posted));
+                };
+                finance.RepeatEndorsementRequested += (report, index) =>
+                {
+                    if (advancing != null || DraftOpen || !finance.IsOpen ||
+                        league.Endorsements.FreeSlot(currentDate) < 0 ||
+                        league.Endorsements.RepeatProduct(report, index, currentDate) == null)
+                        return;
+                    // Preserve the return to the original letter, even after visiting a player's contract.
+                    finance.Close();
+                    OpenEndorsements();
+                    void ResumeReceipt(bool _)
+                    {
+                        CloseBusiness();
+                        finance.ResumeTransactions(league, FundsColor(league), currentDate);
+                    }
+                    if (!endorsementView.RepeatFromReport(report, index, ResumeReceipt))
+                        ResumeReceipt(false);
                 };
                 finance.BillRequested += (payroll, maintenance) =>
                 {

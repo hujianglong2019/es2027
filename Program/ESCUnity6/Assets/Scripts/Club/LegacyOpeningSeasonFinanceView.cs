@@ -48,6 +48,7 @@ namespace ESportsClub.Club
         internal event Action SponsorCollected;
         internal event Action<TeamSeason> TeamResultRequested;
         internal event Action<Campaign> RepeatRequested;
+        internal event Action<LegacyOpeningEndorsements.Receipt, int> RepeatEndorsementRequested;
         private readonly SponsorPayment?[] paymentRows;
         private readonly TeamSeason[] prizeRows;
         private readonly (Award Award, Kind Kind)[] cupRows;
@@ -384,9 +385,16 @@ namespace ESportsClub.Club
         internal void ResumeTransactions()
         {
             var selected = receipt.gameObject.activeSelf ? focusedPayment : null;
+            var report = receipt.gameObject.activeSelf ? highlightedEndorsement : null;
             Refresh(restorePosition: true);
             if (selected is { } payment)
                 ShowSponsorReceipt(payment);
+            else if (report != null)
+            {
+                // A new plan or a renegotiation can insert a charge above the original deposit.
+                int index = Array.IndexOf(businessRows, report);
+                if (index >= 0) OpenReceipt(index);
+            }
         }
 
         private string PeriodName(DateTime start)
@@ -840,12 +848,35 @@ namespace ESportsClub.Club
             while (businessItems.childCount < report.lines.Length)
             {
                 var row = CreateStatementRow(businessItems, "Endorsement Receipt Line ");
-                ((RectTransform)row.Find("title")).anchorMin = new Vector2(.075f, 0);
+                Fit((RectTransform)row.Find("title"), .075f, 0, .635f, 1);
+                Fit((RectTransform)row.Find("value"), .645f, 0, .785f, 1);
                 var icon = Rect("Product Icon", row, new Vector2(.005f, .07f), new Vector2(.07f, .93f))
                     .gameObject.AddComponent<Image>();
                 icon.preserveAspect = true;
                 icon.raycastTarget = false;
+                var template = Resources.Load<GameObject>("UI/Club/mail_content_endorsement_result")
+                    .transform.Find("Items/item/ProductItem/Active/Buy/BtnBuy").GetComponent<Button>();
+                var repeat = UnityEngine.Object.Instantiate(template, row, false);
+                int index = row.GetSiblingIndex();
+                BindAction(repeat, "Repeat Receipt Plan " + index, () =>
+                {
+                    if (highlightedEndorsement is { Pending: false } current)
+                        RepeatEndorsementRequested?.Invoke(current, index);
+                });
+                var rect = (RectTransform)repeat.transform;
+                rect.anchorMin = new Vector2(.806f, .5f);
+                rect.anchorMax = new Vector2(.982f, .5f);
+                rect.pivot = new Vector2(.5f, .5f);
+                rect.sizeDelta = new Vector2(0, 38);
+                rect.anchoredPosition = Vector2.zero;
+                var label = repeat.GetComponentInChildren<Text>(true);
+                label.font = font;
+                label.raycastTarget = false;
+                label.resizeTextForBestFit = true;
+                label.resizeTextMinSize = 13;
+                label.resizeTextMaxSize = 19;
             }
+            bool available = league.Endorsements.FreeSlot(day) >= 0;
             float height = 1f / Math.Max(4, report.lines.Length);
             for (int i = 0; i < businessItems.childCount; i++)
             {
@@ -864,6 +895,10 @@ namespace ESportsClub.Club
                 title.color = Color.white;
                 title.text = $"{plan.Product.DisplayName} · {source} · {line.installment}/{plan.Product.Periods}";
                 LegacyOpeningMailbox.SetFinanceAmount(row.Find("value").GetComponent<Text>(), plan.Product.Installment);
+                var repeat = row.Find("Repeat Receipt Plan " + i).GetComponent<Button>();
+                repeat.gameObject.SetActive(RepeatEndorsementRequested != null);
+                LegacyOpeningEndorsementView.SetRepeatStatus(repeat,
+                    league.Endorsements.RepeatProduct(report, i, day) != null, available);
             }
         }
 

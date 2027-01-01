@@ -31,6 +31,11 @@ namespace ESportsClub.Club
             add => season.RepeatRequested += value;
             remove => season.RepeatRequested -= value;
         }
+        internal event Action<LegacyOpeningEndorsements.Receipt, int> RepeatEndorsementRequested
+        {
+            add => season.RepeatEndorsementRequested += value;
+            remove => season.RepeatEndorsementRequested -= value;
+        }
         private Action returnToPayment;
         internal event Action<LegacyOpeningLeagueResultMail.TeamSeason> TeamResultRequested
         {

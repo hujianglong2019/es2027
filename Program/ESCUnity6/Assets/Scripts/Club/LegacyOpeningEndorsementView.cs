@@ -44,7 +44,7 @@ namespace ESportsClub.Club
         private readonly Button[] reports = new Button[6];
         private readonly Button[] repeat = new Button[6];
         private bool fromPayments, reviewingPlayer;
-        private Action cancelReportPlan;
+        private Action<bool> finishReportPlan;
         private Payment[] schedule = Array.Empty<Payment>();
         private LegacyOpeningEndorsements.Receipt focusedReport;
         private LegacyOpeningEndorsements.Plan focusedPlan;
@@ -102,10 +102,10 @@ namespace ESportsClub.Club
             {
                 if (!assign.gameObject.activeInHierarchy)
                     return;
-                if (cancelReportPlan is { } resume)
+                if (finishReportPlan is { } resume)
                 {
-                    cancelReportPlan = null;
-                    resume();
+                    finishReportPlan = null;
+                    resume(false);
                     return;
                 }
                 Activate(overview);
@@ -194,7 +194,7 @@ namespace ESportsClub.Club
         internal void Close()
         {
             reviewingPlayer = false;
-            cancelReportPlan = null;
+            finishReportPlan = null;
             root.gameObject.SetActive(false);
         }
 
@@ -438,14 +438,21 @@ namespace ESportsClub.Club
                 RepeatPlan(index);
         }
 
-        internal bool RepeatFromReport(LegacyOpeningEndorsements.Receipt report, int index, Action cancel)
+        internal static void SetRepeatStatus(Button button, bool ready, bool available)
+        {
+            button.interactable = available && ready;
+            button.GetComponentInChildren<Text>(true).text = !ready ? Copy("同款进行中", "Plan active") :
+                available ? Copy("再次安排", "Plan again") : Copy("无空位", "No free slots");
+        }
+
+        internal bool RepeatFromReport(LegacyOpeningEndorsements.Receipt report, int index, Action<bool> finish)
         {
             int free = league.Endorsements.FreeSlot(day);
             var product = league.Endorsements.RepeatProduct(report, index, day);
             if (free < 0 || product == null)
                 return false;
             OpenAssign(free, product);
-            cancelReportPlan = cancel;
+            finishReportPlan = finish;
             return true;
         }
 
@@ -534,7 +541,7 @@ namespace ESportsClub.Club
         private void OpenAssign(int index, Product previous = null)
         {
             reviewingPlayer = false;
-            cancelReportPlan = null;
+            finishReportPlan = null;
             slot = index;
             fromPayments = previous != null;
             selected = previous;
@@ -682,9 +689,11 @@ namespace ESportsClub.Club
                 RefreshAssign();
                 return;
             }
-            cancelReportPlan = null;
+            var finish = finishReportPlan;
+            finishReportPlan = null;
             Activate(overview);
             changed();
+            finish?.Invoke(true);
         }
 
         internal static Sprite ProductIcon(Product product) => Icons.Value[product.Icon];
