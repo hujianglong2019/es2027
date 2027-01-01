@@ -42,7 +42,7 @@ namespace ESportsClub.Club
         private readonly Action refreshCaptions;
         private readonly RectTransform root, viewport, progress, healthContainer;
         private readonly RectTransform turnBadge;
-        private readonly GameObject actionPanel;
+        private readonly GameObject actionPanel, moveLock;
         private readonly Button move, attack, talent, undo, wait, finish, save, retreat;
         private readonly Text retreatHint, retreatCaption, detail;
         private readonly Button exitMove;
@@ -216,7 +216,8 @@ namespace ESportsClub.Club
             HideNode(talent.transform, "Red", "Mark", "Lock");
             wait = Wire("Button_Wait", "Player Career Chess Wait", null, () => Run(() => board.EndTurn()));
             undo = Wire("Button_Undo", "Player Career Chess Undo", null, () => Run(() => board.TryUndoMove()));
-            HideNode(move.transform, "Red", "Text_SP", "Lock");
+            HideNode(move.transform, "Red", "Text_SP");
+            moveLock = move.transform.Find("Lock").gameObject;
             HideNode(attack.transform, "Red", "Text_SP", "Text_None", "Lock");
             attackName = attack.transform.Find("Text_NAME").GetComponent<Text>();
             attackName.resizeTextForBestFit = true;
@@ -264,6 +265,13 @@ namespace ESportsClub.Club
             effectTitle = skillPanel.Find("ContentEffectName/Name").GetComponent<Text>();
             effectDetail = skillPanel.Find("ContentEffectDesc/Desc").GetComponent<Text>();
             skillPanel.gameObject.SetActive(false);
+            BindHint(move, () =>
+            {
+                if (moveLock.activeInHierarchy)
+                    ShowActionHint(Localize("移动被封锁至本回合结束。攻击和天赋不受影响。",
+                        "Movement is locked until this turn ends. Attacks and talents are unaffected."),
+                        Localize("无法移动", "Cannot move"));
+            });
             BindHint(attack, () => ShowSkillHint(Selection.Attack));
             BindHint(talent, () => ShowSkillHint(Selection.Talent));
             BindHint(wait, () => ShowActionHint(Localize("待机：结束当前棋子的行动。", "Wait to end this unit's turn.")));
@@ -678,7 +686,8 @@ namespace ESportsClub.Club
         }
 
         private Selection DefaultSelection() =>
-            board.CanFight && !board.ClearingDanger && frame.ActivePiece is { MovesRemaining: 0 } active && active.Participant.IsManual
+            board.CanFight && (board.ActiveMovementLocked || !board.ClearingDanger) &&
+                frame.ActivePiece is { MovesRemaining: 0 } active && active.Participant.IsManual
                 ? Selection.Attack : Selection.Move;
 
         private void Choose(Selection next)
@@ -2709,6 +2718,8 @@ namespace ESportsClub.Club
             suggestedExit = manual ? board.GetExitMove() ?? board.GetTowerExitMove() : null;
             exitMove.interactable = suggestedExit.HasValue;
             actionPanel.SetActive(manual);
+            // WarChessUI shows the original padlock only for LockMove, never for a spent move.
+            moveLock.SetActive(manual && board.ActiveMovementLocked);
             RenderRetreat(manual);
             if (manual)
             {

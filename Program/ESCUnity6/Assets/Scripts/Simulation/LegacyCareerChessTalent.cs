@@ -108,6 +108,7 @@ namespace ESportsClub.Simulation
             TryTalent(actors[activeIndex].Participant.TalentId, out _) ? actors[activeIndex].Participant.TalentId : 0;
         internal static int? TalentCost(uint id) => TryTalent(id, out var talent) ? talent.Cost : null;
         public int ActiveTalentCost => TalentCost(ActiveTalentId) ?? 0;
+        internal bool ActiveMovementLocked => activeIndex >= 0 && actors[activeIndex].TalentMoveLocked;
         public LegacyCareerChessTalentUse LastTalent { get; private set; }
 
         // ShowSkill limits the manually selected role even when LaunchSkill affects the whole team.

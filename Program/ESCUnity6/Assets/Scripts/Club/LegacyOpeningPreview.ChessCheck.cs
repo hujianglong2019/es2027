@@ -262,6 +262,17 @@ namespace ESportsClub.Club
                     viewportRect.TransformPoint(Rect.NormalizedToPoint(viewportRect.rect, view.CellViewport(cell))));
                 field.OnPointerMove(cursor);
             }
+            IEnumerable AwaitActorCard()
+            {
+                // The actor's detail button slides across the viewport on turn entry.
+                // Let the EventSystem finish its pointer exits before aiming a single time.
+                var card = (RectTransform)GameObject.Find("Original Chess Actor").transform;
+                float deadline = Time.realtimeSinceStartup + 2;
+                while (card.anchoredPosition.x != 0 && Time.realtimeSinceStartup < deadline) yield return null;
+                yield return null;
+                require(card.gameObject.activeInHierarchy && card.anchoredPosition.x == 0,
+                    "The manual actor card must finish sliding before targeting.");
+            }
             Transform Tip(int index) => GameObject.Find("Career Chess Health " + index).transform.Find("Tip");
             void RequireTip(int index, bool againstEnemy)
             {
@@ -274,7 +285,8 @@ namespace ESportsClub.Club
                     allyIcon.gameObject.activeSelf != againstEnemy && op.GetComponent<Image>().sprite.name == "icon_attack3" &&
                     allyIcon.GetComponent<Image>().sprite.name == "icon_znegyi" &&
                     tip.GetComponentsInChildren<Graphic>(true).All(graphic => !graphic.raycastTarget),
-                    "Use the original target cue without blocking the board.");
+                    $"Use the original target cue without blocking the board. Piece {index}, active " +
+                    $"{tip.gameObject.activeInHierarchy}, scale {tip.localScale.y}, enemy {op.gameObject.activeSelf}.");
             }
             field.OnPointerMove(cursor);
             yield return new WaitForSecondsRealtime(.55f);
@@ -500,7 +512,7 @@ namespace ESportsClub.Club
             board = new LegacyCareerChessBoard(new Random(1729), Gank(true, ability: 30002));
             Show(board);
             while (board.Capture().ActivePiece == null) yield return null;
-            yield return null;
+            foreach (var step in AwaitActorCard()) yield return step;
             caster = board.Capture().ActiveIndex;
             CheckMarkers(caster);
             press("Player Career Chess Talent");
@@ -508,6 +520,7 @@ namespace ESportsClub.Club
             var self = board.Capture().ActivePiece.Location;
             require(board.GetLegalTalentTargets().Contains(self), "The shield must be usable on the caster.");
             Aim(self);
+            require(Tip(caster).gameObject.activeInHierarchy, "The shield must aim at its caster immediately.");
             yield return new WaitForSecondsRealtime(.15f);
             RequireTip(caster, false);
             foreach (var item in WaitForScreen(snapshot("ChessShieldAim"))) yield return item;
@@ -620,8 +633,7 @@ namespace ESportsClub.Club
                 LegacyCareerChessEventKind.Gank, 0, 0, new[] { singer, ally }, new[] { opponent }));
             Show(board);
             while (board.Capture().ActivePiece == null) yield return null;
-            // The first manual turn re-enables Operate. Let its button graphics render before raycasting.
-            yield return null;
+            foreach (var step in AwaitActorCard()) yield return step;
             var beforeSong = board.Capture();
             self = beforeSong.ActivePiece.Location;
             var distant = beforeSong.Pieces[1];
@@ -829,6 +841,93 @@ namespace ESportsClub.Club
             require(packed.Pieces.Count == 10 && shifted >= 4, "Exercise a crowded ten-player action track.");
             foreach (var item in WaitForScreen(snapshot("ChessCrowdedGauges"))) yield return item;
             view.Hide();
+
+            // Chen Ran and Luo Han both teach a one-turn LockMove. Exhausting the
+            // caster's ordinary steps must not look like being locked by the enemy.
+            foreach (uint lockTalent in new[] { 30006u, 30009u })
+            {
+                var blocker = Player(1, 14, 1, 301, 1, 6, 4, 5, 6, new[] { 0, 0, 0, 104, 6, 0 }, true, lockTalent);
+                var trapped = Player(2, 15, 3, 102, 1, 6, 4, 5, 6, new[] { 0, 0, 9, 100, 0, 1 }, true, 30001);
+                board = new LegacyCareerChessBoard(new Random(1729), new LegacyCareerChessEventInput(
+                    LegacyCareerChessEventKind.Teamfight, 0, 0, new[] { blocker }, new[] { trapped }));
+                Show(board);
+                IEnumerable AwaitControl(int index)
+                {
+                    float limit = Time.realtimeSinceStartup + 8;
+                    while (!board.IsComplete && board.Capture().ActivePiece == null && Time.realtimeSinceStartup < limit)
+                        yield return null;
+                    yield return null;
+                    require(board.Capture().ActiveIndex == index, $"Expected turn {index} during {lockTalent}.");
+                }
+                foreach (var step in AwaitControl(0)) yield return step;
+                var moveButton = button("Player Career Chess Move");
+                var padlock = moveButton.transform.Find("Lock").GetComponent<Image>();
+                var lockIcon = padlock.transform.Find("Image").GetComponent<Image>();
+                var victim = board.Capture().Pieces[1].Location;
+                var nextTo = board.GetLegalMoves().First(cell => (victim - cell).sqrMagnitude == 2);
+                Command("Move");
+                Tap(nextTo);
+                yield return new WaitForSecondsRealtime(.55f);
+                require(board.CanUndoMove && !moveButton.IsInteractable() && !padlock.gameObject.activeSelf &&
+                    board.GetLegalTalentTargets().Contains(victim), "Spent steps are not a movement lock.");
+                press("Player Career Chess Talent");
+                Tap(victim);
+                foreach (var step in AwaitControl(1)) yield return step;
+                require(board.LastTalent?.TalentId == lockTalent && board.Capture().Pieces[0].Spirit == 0 &&
+                    !moveButton.IsInteractable() && board.GetLegalMoves().Count == 0 && !board.CanUndoMove &&
+                    padlock.isActiveAndEnabled && padlock.sprite.name == "bg_Red" && !padlock.raycastTarget &&
+                    lockIcon.isActiveAndEnabled && lockIcon.sprite.name == "icon_lock3" && !lockIcon.raycastTarget &&
+                    !lockIcon.canvasRenderer.cull && board.GetLegalAttackTargets().Contains(nextTo),
+                    "Lock movement for the victim's turn, leaving a legal counterattack.");
+                var moveRect = (RectTransform)moveButton.transform;
+                var lockPointer = new PointerEventData(EventSystem.current)
+                {
+                    position = RectTransformUtility.WorldToScreenPoint(moveRect.GetComponentInParent<Canvas>().worldCamera,
+                        moveRect.TransformPoint(moveRect.rect.center))
+                };
+                var lockHits = new List<RaycastResult>();
+                EventSystem.current.RaycastAll(lockPointer, lockHits);
+                require(lockHits.Count > 0 && ExecuteEvents.GetEventHandler<IPointerClickHandler>(lockHits[0].gameObject) ==
+                    moveButton.gameObject, "The locked move must keep the pointer off the board.");
+                lockPointer.pointerPressRaycast = lockPointer.pointerCurrentRaycast = lockHits[0];
+                int beforeLockClick = board.CaptureCommands().Length;
+                ExecuteEvents.Execute(moveButton.gameObject, lockPointer, ExecuteEvents.pointerClickHandler);
+                require(board.CaptureCommands().Length == beforeLockClick && board.Capture().ActiveIndex == 1,
+                    "Clicking a locked move must not submit a command or spend the turn.");
+                CheckChessSelection(attackButton.transform, require);
+                ExecuteEvents.Execute(moveButton.gameObject, lockPointer, ExecuteEvents.pointerEnterHandler);
+                yield return null;
+                var lockHint = GameObject.Find("Original Chess Skill").transform;
+                require(lockHint.Find("ContentName/Name").GetComponent<Text>().text ==
+                    LegacyTitleGameSettings.Localize("无法移动", "Cannot move") &&
+                    lockHint.Find("ContentDesc/Desc").GetComponent<Text>().cachedTextGenerator.vertexCount > 0,
+                    "Explain the disabled move on hover.");
+                foreach (var item in WaitForScreen(snapshot("ChessMoveLocked" + lockTalent))) yield return item;
+                ExecuteEvents.Execute(moveButton.gameObject, lockPointer, ExecuteEvents.pointerExitHandler);
+                press("Player Career Chess Talent");
+                yield return null;
+                require(padlock.isActiveAndEnabled && board.GetLegalTalentTargets().Contains(victim),
+                    "Movement lock must leave the equipped defensive talent usable.");
+                Command("Attack");
+                Tap(nextTo);
+                require(board.LastAttack?.TargetPosition == nextTo && board.Capture().Pieces[1].Spirit == 50,
+                    "Counterattack without consuming the previewed talent.");
+                foreach (var step in AwaitControl(0)) yield return step;
+                Command("Wait");
+                foreach (var step in AwaitControl(1)) yield return step;
+                require(!padlock.gameObject.activeSelf && moveButton.IsInteractable() && board.GetLegalMoves().Count > 0,
+                    "A one-turn lock must clear on the victim's following turn.");
+                Command("Move");
+                var restoredStep = board.GetLegalMoves().First();
+                Tap(restoredStep);
+                yield return new WaitForSecondsRealtime(.55f);
+                require(board.CanUndoMove && board.Capture().ActivePiece.Location == restoredStep,
+                    "Actually move after the lock expires.");
+                Command("Undo");
+                require(board.Capture().ActivePiece.Location == victim && !padlock.gameObject.activeSelf,
+                    "Undo must not reinstate the expired lock.");
+                view.Hide();
+            }
 
             board = new LegacyCareerChessBoard(new Random(1729), Gank(false));
             Show(board);
