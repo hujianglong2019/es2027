@@ -23,6 +23,11 @@ namespace ESportsClub.Club
         private LegacyOpeningRetirementMailTable retirementTable;
         private ScrollRect retirementScroll;
         private Text retirementText;
+        private Button viewDeparturePlayer;
+        private LegacyOpeningPlayerDetail departureProfile;
+        private RectTransform departureSidebar;
+        private Action localizeDeparture;
+        private int departurePlayerId;
 
         internal event Action RetirementMailChanged;
         internal event Action<LegacyOpeningLeague.RetirementNotice> RetiredProfileRequested;
@@ -40,7 +45,7 @@ namespace ESportsClub.Club
                 ShowRetirementRow(key, Localize("队内选手退役", "Player retirement"), notice.Read, () =>
                 {
                     string name = notice.Member.Draft.PlayerIdentity.Name;
-                    OpenRetirementMail(retirementGroups[key], notice.Read,
+                    OpenRetirementMail(retirementGroups[key], notice.Member.Id, notice.Read,
                         RetirementMessage(name),
                         () => notice.Read = true);
                 });
@@ -103,7 +108,7 @@ namespace ESportsClub.Club
                     var rect = (RectTransform)group.transform;
                     rect.anchorMin = rect.anchorMax = rect.pivot = Vector2.up;
                     var row = group;
-                    group.Initialize("转会", () => OpenRetirementMail(row, notice.Read,
+                    group.Initialize("转会", () => OpenRetirementMail(row, notice.Member.Id, notice.Read,
                         Localize("我的合同已经结束，成为自由选手。很感谢这段时间，战队给了我很大帮助，希望大家可以继续加油！",
                             "My contract has ended and I'm now a free agent. Thanks for all the support. Good luck to everyone on the team!"),
                         () => notice.Read = true));
@@ -119,7 +124,7 @@ namespace ESportsClub.Club
             }
         }
 
-        private void OpenRetirementMail(LegacyOpeningMailGroup group, bool wasRead, string body, Action markRead)
+        private void OpenRetirementMail(LegacyOpeningMailGroup group, int memberId, bool wasRead, string body, Action markRead)
         {
             PrepareRetirementMail(group);
             if (retirementPaper == null)
@@ -130,7 +135,47 @@ namespace ESportsClub.Club
             LayoutRebuilder.ForceRebuildLayoutImmediate(retirementScroll.content);
             retirementScroll.StopMovement();
             retirementScroll.verticalNormalizedPosition = 1f;
+            departurePlayerId = memberId;
+            ShowDeparturePlayer();
             RefreshRetirementReadState(wasRead);
+        }
+
+        // UIEmailContentPlayerEmail opens UITeamMember alongside both kinds of 405 letter.
+        private void ShowDeparturePlayer()
+        {
+            if (selectedRetirement == null || !retirementPaper.gameObject.activeSelf) return;
+            var player = LetterPlayer(departurePlayerId).Player;
+            viewDeparturePlayer.gameObject.SetActive(player != null);
+            if (player == null) return;
+            LegacyOpeningTrainingView.SetValue(viewDeparturePlayer.GetComponentInChildren<Text>(true),
+                Localize("选手资料", "Player profile"));
+            if (departureSidebar == null)
+            {
+                departureProfile = LegacyOpeningFpsTacticManagerView.CreateProfile(transform, out var frame);
+                departureSidebar = (RectTransform)frame.transform;
+                departureSidebar.name = "Departure Sidebar";
+                departureSidebar.anchoredPosition -= ((RectTransform)transform).anchoredPosition;
+                var scroll = (RectTransform)departureProfile.GetComponentInParent<ScrollRect>(true).transform;
+                scroll.anchoredPosition = new Vector2(232.5f, -460);
+                scroll.sizeDelta = new Vector2(435, 803);
+                LegacyOpeningCareerMenu.Bind(departureSidebar, "Btn_Close", "Close Departure Sidebar",
+                    () => frame.SetActive(false)).transform.SetAsLastSibling();
+                localizeDeparture = BindCaptions(frame);
+            }
+            localizeDeparture();
+            departureSidebar.gameObject.SetActive(true);
+            departureSidebar.SetAsLastSibling();
+            LegacyOpeningTrainingView.SetValue(departureSidebar.Find("Title/Text").GetComponent<Text>(),
+                LegacyOpeningCommunicationView.MemberName(player));
+            var retirement = league.RetirementHistory.FirstOrDefault(item => item.Member.Id == player.Id && item.Day <= currentDate);
+            var day = retirement?.Day ?? currentDate;
+            var club = player.TeamId == 0 ? null : league.GetMatchTeam(player.TeamId);
+            var caption = club == null ? Localize("自由选手", "Free agent") : club.Id == league.PlayerTeam.Id ?
+                league.GetDomesticLeagueName(league.GetEnrolledLeagueId(day)) : club.Name;
+            departureProfile.SetVisible(true);
+            departureProfile.SetMatchTeam(club, league.IdentityEditConfig.Colors, caption, false);
+            departureProfile.Show(player, league, LegacyOpeningCoachView.TrainingPositionName, day, retirement != null);
+            departureProfile.ShowOverview();
         }
 
         private void PrepareRetirementMail(LegacyOpeningMailGroup group)
@@ -162,6 +207,15 @@ namespace ESportsClub.Club
         {
             retirementPaper = CreateMailPaper("Retirement Mail Content");
             retirementScroll = CreatePlayerLetter(retirementPaper, out retirementText);
+            var footer = LoadSponsorPart("SponsorMailControls", retirementPaper);
+            footer.anchorMin = Vector2.zero;
+            footer.anchorMax = Vector2.right;
+            footer.sizeDelta = new Vector2(0, 50);
+            footer.anchoredPosition = new Vector2(0, -50.5f);
+            viewDeparturePlayer = footer.GetComponentInChildren<Button>(true);
+            viewDeparturePlayer.name = "Open Departure Player";
+            viewDeparturePlayer.transform.GetChild(1).gameObject.SetActive(false);
+            viewDeparturePlayer.onClick.AddListener(ShowDeparturePlayer);
         }
 
         private ScrollRect CreatePlayerLetter(RectTransform paper, out Text body)
@@ -186,6 +240,8 @@ namespace ESportsClub.Club
             if (selectedRetirement != null)
                 selectedRetirement.SetReadState(selectedRetirement.Read, selected: false);
             selectedRetirement = null;
+            if (departureSidebar != null)
+                departureSidebar.gameObject.SetActive(false);
             if (retirementPaper != null)
                 retirementPaper.gameObject.SetActive(false);
             if (retirementReportPaper != null)

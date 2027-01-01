@@ -65,15 +65,39 @@ namespace ESportsClub.Club
                     ClickStandalone(nav.GetComponentInChildren<Button>());
                     yield return null;
                 }
-                var group = view.GetComponentsInChildren<LegacyOpeningMailGroup>(true).Single(g =>
-                    g.name == "Match Result Mail Row" && g.Row != null && g.Row.gameObject.activeInHierarchy);
+                LegacyOpeningMailGroup Letter(string name, string subject = null) =>
+                    view.GetComponentsInChildren<LegacyOpeningMailGroup>(true).Single(g => g.name == name &&
+                        (subject == null || g.Subject == subject) && g.Row != null && g.Row.gameObject.activeInHierarchy);
+                var states = new[] { Localize("自由选手", "Free agent"), Localize("已转会", "Transferred"), Localize("已退役", "Retired") };
+                foreach (int index in new[] { 0, 2 })
+                {
+                    var source = index == 0 ? Letter("Contract Departure Mail") :
+                        Letter("Retirement Mail", Localize("队内选手退役", "Player retirement"));
+                    ScrollTo(source.Row);
+                    yield return null;
+                    ClickStandalone(source.Row.GetComponent<Button>());
+                    foreach (var step in capture(index == 0 ? "ExpiryLetter" : "RetirementLetter")) yield return step;
+                    var panel = button("Close Departure Sidebar").transform.parent;
+                    require(source.Read && panel.Find("Title/Text").GetComponent<Text>().text == players[index].Draft.PlayerIdentity.Nickname &&
+                        panel.GetComponentsInChildren<Text>().Any(t => t.text == states[index]),
+                        "Open the player named by this letter, with today's contract status.");
+                    press("Close Departure Sidebar");
+                    yield return null;
+                    require(!panel.gameObject.activeInHierarchy && button("Open Departure Player")?.IsInteractable() == true,
+                        "Closing a profile keeps the same departure letter open.");
+                    press("Open Departure Player");
+                    yield return null;
+                    require(panel.gameObject.activeInHierarchy && restored.Balance == reference, "Reopen the same player's profile.");
+                }
+                var group = Letter("Match Result Mail Row");
                 ScrollTo(group.Row);
                 yield return null;
                 ClickStandalone(group.Row.GetComponent<Button>());
                 yield return null;
                 var receipt = view.GetComponentsInChildren<Transform>().Single(t => t.name == "Content_GameEndResult");
                 var scroll = receipt.GetComponentInParent<ScrollRect>();
-                var states = new[] { Localize("自由选手", "Free agent"), Localize("已转会", "Transferred"), Localize("已退役", "Retired") };
+                require(button("Close Departure Sidebar") == null && button("Open Departure Player") == null,
+                    "Changing to a match receipt dismisses the departure profile and its action.");
                 var screens = new[] { "FreeAgent", "NewClub", "Retired" };
                 for (int i = 0; i < players.Length; i++)
                 {
