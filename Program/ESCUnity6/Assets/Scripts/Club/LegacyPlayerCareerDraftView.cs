@@ -6,7 +6,6 @@ using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
 using static ESportsClub.Club.LegacyTitleGameSettings;
-using static ESportsClub.Club.LegacyOpeningBusinessView;
 using static ESportsClub.Club.LegacyOpeningScheduleView;
 using DraftMode = ESportsClub.Club.LegacyPlayerCareer.DraftMode;
 using Object = UnityEngine.Object;
@@ -211,6 +210,10 @@ namespace ESportsClub.Club
             exchangePanel = (RectTransform)Object.Instantiate(
                 Resources.Load<GameObject>("PlayerCareer/Practice/draft_exchange"), board, false).transform;
             exchangePanel.name = "HeroExchangePanel";
+            // The two original Bg siblings are the click-away button and the painted card strip.
+            // The extracted prefab no longer carries the button's SetActive(false) callback.
+            var exchangeBackdrop = exchangePanel.Cast<Transform>().Single(t => t.name == "Bg" && t.GetComponent<Button>() != null);
+            Bind(exchangeBackdrop, "Cancel Player Career Hero Exchange", () => ExchangeWith(exchangeSource));
             var templateItem = exchangePanel.Find("Content/Item");
             for (int i = 0; i < targets.Length; i++)
             {
@@ -243,8 +246,9 @@ namespace ESportsClub.Club
             skipCaption.resizeTextForBestFit = true;
             skipCaption.resizeTextMinSize = 16;
             skipCaption.resizeTextMaxSize = 24;
-            backCaption = AddButton("Return from Player Career Practice Tutorial", board, font, Localize("主菜单", "Main Menu"), new Vector2(.11f, .035f),
-                new Vector2(.24f, .088f), close.Invoke).GetComponentInChildren<Text>();
+            backCaption = LegacyPlayerCareerPreparationView.CreateReturnButton(step.parent,
+                "Return from Player Career Practice Tutorial", font, close, .5f);
+            backCaption.transform.parent.gameObject.AddComponent<LayoutElement>().ignoreLayout = true;
             suggestions = new LegacyPlayerCareerDraftSuggestions(board, font, heroArt, heroNames, CloseSuggestions);
             playback = board.gameObject.AddComponent<LegacyPlayerCareerDraftPlayback>();
             playback.CanStep = () => CanStep || CanConfirmDraft;
@@ -417,8 +421,7 @@ namespace ESportsClub.Club
 
             // Leave room under the original coach column for exchange, skill management and back.
             var menu = (RectTransform)backCaption.transform.parent;
-            menu.anchorMin = new Vector2(review ? .21f : .11f, .035f);
-            menu.anchorMax = new Vector2(review ? .34f : .24f, .088f);
+            menu.anchorMin = menu.anchorMax = new Vector2(review ? .21f : .06f, .5f);
             if (review && career.CanExchangePracticeHeroes)
                 OpenSkillPicker(0);
             board.gameObject.SetActive(true);
@@ -589,16 +592,16 @@ namespace ESportsClub.Club
         private void ShowMastery(Transform card, int level) =>
             LegacyPlayerCareerPreparationView.ShowMastery(card, level, font);
 
-        private static string ExchangePrompt => Localize("交换英雄 · 双方自动选择技巧\n点选当前英雄取消",
-            "Swap heroes · Skills auto-selected for both\nSelect the current hero to cancel");
+        private static string ExchangePrompt => Localize("交换英雄 · 双方自动选择技巧\n点击空白处或当前英雄取消",
+            "Swap heroes · Skills auto-selected for both\nClick outside or select the current hero to cancel");
         private int exchangeSource;
-        private bool exchangeFromSkills;
+        private int? exchangeCoachSlot;
 
-        private void OpenExchange(int source, bool fromSkills = false)
+        private void OpenExchange(int source)
         {
             LegacyPlayerCareerInterfaceAudio.Play(board, LegacyPlayerCareerInterfaceAudio.Cue.Select);
+            exchangeCoachSlot = suggestions.SkillsVisible ? inspectedSlot : (int?)null;
             CloseSuggestions();
-            exchangeFromSkills = fromSkills;
             manualChoice.gameObject.SetActive(false);
             showLinks.gameObject.SetActive(false);
             exchangeSource = source;
@@ -636,8 +639,10 @@ namespace ESportsClub.Club
             if (target == exchangeSource)
             {
                 Show(career, review: true);
-                if (exchangeFromSkills)
-                    OpenSkillPicker(exchangeSource);
+                if (exchangeCoachSlot.HasValue)
+                    OpenSkillPicker(exchangeCoachSlot.Value);
+                else
+                    CloseSuggestions();
                 return;
             }
             if (!act(() => career.TryExchangePracticeHeroes(exchangeSource, target)))
@@ -732,7 +737,7 @@ namespace ESportsClub.Club
                 skills = new[] { pick.Skill };
             int equipped = career.PracticeMatchSkill(0, slot)?.index ?? 0;
             suggestions.ShowSkills(slot, pick.HeroId, skills, equipped, Equip,
-                career.CanExchangePracticeHeroes ? () => OpenExchange(slot, fromSkills: true) : null,
+                career.CanExchangePracticeHeroes ? () => OpenExchange(slot) : null,
                 player && skills.Count > 0 ? Manage : null);
 
             void Equip(int index)

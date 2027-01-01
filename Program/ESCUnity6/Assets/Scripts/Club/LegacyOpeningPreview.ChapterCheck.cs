@@ -11,10 +11,12 @@ namespace ESportsClub.Club
 {
     public sealed partial class LegacyOpeningPreview
     {
-        private static void CheckPracticeReturn(Transform back, Transform forward, Action<bool, string> require)
+        private static void CheckPracticeReturn(Transform back, Transform forward, Action<bool, string> require,
+            GameObject clickTarget = null)
         {
             Canvas.ForceUpdateCanvases();
             var key = back.GetComponent<Button>();
+            clickTarget ??= key.gameObject;
             var label = back.Find("Text").GetComponent<Text>();
             var arrow = back.Find("Image").GetComponent<Image>();
             Vector2 Center(Transform target) => RectTransformUtility.WorldToScreenPoint(
@@ -30,8 +32,9 @@ namespace ESportsClub.Club
                 var pointer = new PointerEventData(EventSystem.current) { position = Center(target) };
                 var hits = new System.Collections.Generic.List<RaycastResult>();
                 EventSystem.current.RaycastAll(pointer, hits);
-                require(hits.Count != 0 && ExecuteEvents.GetEventHandler<IPointerClickHandler>(hits[0].gameObject) == key.gameObject,
-                    "Both the arrow and the label must reach the preparation return button.");
+                var hit = hits.Count > 0 ? hits[0].gameObject : null;
+                require(hit != null && ExecuteEvents.GetEventHandler<IPointerClickHandler>(hit) == clickTarget,
+                    $"{key.name}/{target.name} at {pointer.position} hit {hit?.transform.parent?.name}/{hit?.name} instead of {clickTarget.name}.");
             }
         }
 

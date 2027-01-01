@@ -699,6 +699,9 @@ namespace ESportsClub.Club
             require(!header.GetComponent<Button>().IsInteractable() && Control("Player Career Preparation Tab Duty").GetComponent<Button>().enabled &&
                 !Control("Player Career Preparation Tab Tactic").GetComponent<Button>().enabled,
                 "The BP tab is selected and only the unlocked setup stages should be accessible.");
+            void CheckDraftMenu(GameObject clickTarget = null) => CheckPracticeReturn(Control("Return from Player Career Practice Tutorial"),
+                Control("Return to Player Career Preparation"), require, clickTarget);
+            CheckDraftMenu();
             foreach (var frame in WaitForScreen(snapshot("DraftPicks"))) yield return frame;
             // Compare the actual selection rectangle and coach column for every blue player.
             var rows = Enumerable.Range(0, 5).Select(i => Control($"Change Player Career Draft Skill {i}")).ToArray();
@@ -765,13 +768,41 @@ namespace ESportsClub.Club
                 {
                     press("Receive Player Career Hero 0");
                     yield return null;
-                    require(Saved() == checkpoint && Picks(career).SequenceEqual(before), "Cancelling a swap saved changes.");
+                    require(!heading.gameObject.activeInHierarchy && Saved() == checkpoint && Picks(career).SequenceEqual(before),
+                        "Cancelling a swap must not open a closed coach panel or save changes.");
                     continue;
                 }
+                // The first click outside must dismiss the swap instead of leaving the match.
+                const string cancelSwap = "Cancel Player Career Hero Exchange";
+                CheckDraftMenu(Control(cancelSwap).gameObject);
+                press(cancelSwap);
+                yield return null;
+                require(!panel.gameObject.activeSelf && !heading.gameObject.activeInHierarchy &&
+                    rows.All(row => !row.Find("Select").gameObject.activeInHierarchy) &&
+                    Saved() == checkpoint && Picks(career).SequenceEqual(before),
+                    "Clicking outside the exchange strip must only dismiss it.");
+                CheckDraftMenu();
+                foreach (var frame in WaitForScreen(snapshot("DraftDismissed"))) yield return frame;
+
+                press(rows[source].name);
+                yield return null;
+                press("Exchange From Draft Skills");
+                yield return null;
+                press(cancelSwap);
+                yield return null;
+                require(heading.gameObject.activeInHierarchy &&
+                    heading.text.StartsWith(LegacyPlayerCareerPreparationView.Positions[source]) &&
+                    rows[source].Find("Select").gameObject.activeInHierarchy &&
+                    Saved() == checkpoint && Picks(career).SequenceEqual(before),
+                    "Dismissal from the coach must return to the same player's skills.");
+                foreach (var frame in WaitForScreen(snapshot("DraftCoachReturn"))) yield return frame;
+                press(button);
+                yield return null;
                 var target = Control("Receive Player Career Hero 0");
                 ExecuteEvents.Execute(target.gameObject, new PointerEventData(EventSystem.current), ExecuteEvents.pointerEnterHandler);
                 require(panel.parent.Find("Tips").GetComponent<Text>().text.Count(c => c == '→') == 2,
                     "Both assignments must be visible before swapping.");
+                CheckDraftMenu(Control(cancelSwap).gameObject);
                 foreach (var frame in WaitForScreen(snapshot("DraftPreview"))) yield return frame;
                 press("Receive Player Career Hero 0");
                 yield return null;
