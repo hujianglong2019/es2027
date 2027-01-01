@@ -81,6 +81,43 @@ namespace ESportsClub.Club
             require(side.gameObject.activeInHierarchy && Selected(1) && !Selected(0) &&
                 side.Find("Title/Text").GetComponent<Text>().text == LegacyOpeningCommunicationView.MemberName(team[0]),
                 "Inspect the teammate and centre the map from the roster.");
+            IEnumerable InspectMemberPool(int slot, int centre, string stage)
+            {
+                if (league.GameType != LegacyOpeningConfig.Game.MOBA) yield break;
+                var member = team[slot - 1];
+                var detail = side.GetComponentInChildren<LegacyOpeningPlayerDetail>();
+                var scroll = detail.GetComponentInParent<ScrollRect>();
+                var zoom = pan.content.localScale;
+                var position = pan.content.anchoredPosition;
+                ClickStandalone(detail.TutorialAbilityTab);
+                yield return null;
+                Canvas.ForceUpdateCanvases();
+                scroll.verticalNormalizedPosition = 0;
+                yield return null;
+                var more = detail.GetComponentInChildren<LegacyOpeningHeroPool>().transform.Find("DetailBtn").GetComponent<Button>();
+                var offset = scroll.content.anchoredPosition;
+                ClickStandalone(more);
+                yield return null;
+                var pool = layer.GetComponentInChildren<LegacyOpeningMobaPickSelector>();
+                require(pool != null && !pool.transform.Find("Select").gameObject.activeSelf &&
+                    !more.IsInteractable() && !button("Relationship Player " + centre).IsInteractable() &&
+                    !button("Close Candidate Relationships").IsInteractable(), "Only the teammate's read-only hero pool accepts clicks.");
+                var hero = pool.GetComponentsInChildren<LegacyOpeningMobaPickCard>().Where(c => c.HeroId > 0).ElementAt(1);
+                ClickStandalone(hero.GetComponentInChildren<Button>());
+                foreach (var step in capture(prefix + stage)) yield return step;
+                var title = pool.transform.Find("Original Member Hero Pool/MemberText").GetComponent<Text>();
+                var name = member.Draft.PlayerIdentity.Nickname;
+                require(title.text == LegacyTitleGameSettings.Localize(name + "的英雄池", name + "'s hero pool") &&
+                    title.cachedTextGenerator.characterCountVisible >= title.text.Length && hero.transform.Find("select").gameObject.activeSelf &&
+                    int.Parse(hero.transform.Find("Exp").GetComponent<Text>().text) == league.Communication.HeroUnderstanding(member.Id, hero.HeroId),
+                    "Show the inspected teammate's name, selected hero and actual knowledge.");
+                ClickStandalone(pool.transform.Find("btnOK").GetComponent<Button>());
+                yield return null;
+                require(!pool.isActiveAndEnabled && more.IsInteractable() && !detail.TutorialAbilityTab.IsInteractable() &&
+                    Vector2.Distance(offset, scroll.content.anchoredPosition) < 1 && Selected(centre) &&
+                    pan.content.localScale == zoom && Vector2.Distance(position, pan.content.anchoredPosition) < 1,
+                    "Restore the teammate's ability tab, scroll position and relationship map.");
+            }
             press("Relationship Roster 0");
             foreach (var step in capture(prefix + "Candidate")) yield return step;
             if (team.Length == LegacyOpeningRecruitment.RosterLimit)
@@ -115,6 +152,7 @@ namespace ESportsClub.Club
                 yield return null;
                 require(Mathf.Approximately(pan.content.localScale.x, 1.5f) && Selected(team.Length),
                     "Inspecting a portrait must not reset zoom.");
+                foreach (var step in InspectMemberPool(team.Length, team.Length, "ReservePool")) yield return step;
                 Wheel(button("Relationship Roster 9").transform.Find("Head"), -14);
                 yield return null;
                 press("Relationship Roster 0");
@@ -129,6 +167,7 @@ namespace ESportsClub.Club
             require(Selected(0) && !Selected(2) && side.gameObject.activeInHierarchy &&
                 side.Find("Title/Text").GetComponent<Text>().text == LegacyOpeningCommunicationView.MemberName(team[1]) &&
                 (pan.content.anchoredPosition - origin).sqrMagnitude < 1, "Inspect from the map without recentering it.");
+            foreach (var step in InspectMemberPool(2, 0, "MemberPool")) yield return step;
             press("Relationship Player 0");
             yield return null;
             require(layer.Find("Relationship Candidate Profile").gameObject.activeInHierarchy &&

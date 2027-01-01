@@ -141,6 +141,8 @@ namespace ESportsClub.Club
             var owner = (RectTransform)panel.parent;
             Transform candidate = null, memberSide = null;
             LegacyOpeningPlayerDetail detail = null;
+            LegacyOpeningLeague.LeagueMember inspected = null;
+            LegacyOpeningMobaPickSelector memberPool = null;
 
             for (int i = 0; i <= LegacyOpeningRecruitment.RosterLimit; i++)
             {
@@ -260,6 +262,7 @@ namespace ESportsClub.Club
 
             void Inspect(int index)
             {
+                inspected = index == 0 ? null : team[index - 1];
                 if (index == 0)
                 {
                     if (memberSide != null)
@@ -291,15 +294,44 @@ namespace ESportsClub.Club
                     profileScroll.anchoredPosition = new Vector2(232.5f, -460);
                     profileScroll.sizeDelta = new Vector2(435, 803);
                     BindCaptions(window)();
+                    if (league.GameType == LegacyOpeningConfig.Game.MOBA)
+                    {
+                        var more = detail.GetComponentInChildren<LegacyOpeningHeroPool>(true)
+                            .transform.Find("DetailBtn").GetComponent<Button>();
+                        more.interactable = true;
+                        more.onClick.AddListener(() => OpenMemberPool(more));
+                    }
                 }
                 memberSide.gameObject.SetActive(true);
-                var member = team[index - 1];
-                Social.Copy(memberSide, "Title/Text").text = LegacyOpeningCommunicationView.MemberName(member);
+                Social.Copy(memberSide, "Title/Text").text = LegacyOpeningCommunicationView.MemberName(inspected);
                 detail.SetVisible(true);
                 detail.SetClubAndLeague(league.PlayerClub, league.GetDomesticLeagueName(league.GetEnrolledLeagueId(date)),
                     league.IdentityEditConfig.Colors);
-                detail.Show(member, league, LegacyOpeningCoachView.TrainingPositionName, date);
+                detail.Show(inspected, league, LegacyOpeningCoachView.TrainingPositionName, date);
                 detail.ShowOverview();
+            }
+
+            void OpenMemberPool(Button more)
+            {
+                // UITeamMemberHeroPool follows the inspected portrait, not the graph centre.
+                if (!more.isActiveAndEnabled || !more.IsInteractable() || inspected == null ||
+                    !league.AllPlayerMembers.Contains(inspected)) return;
+                var controls = ProfileControls(owner);
+                if (memberPool == null)
+                {
+                    memberPool = UnityEngine.Object.Instantiate(
+                        Resources.Load<LegacyOpeningMobaPickSelector>("UI/Club/moba_pick_preferences"), owner, false);
+                    memberPool.name = "Relationship Member Hero Pool";
+                    memberPool.GetComponent<Image>().raycastTarget = true;
+                    ProfileControls((RectTransform)memberPool.transform).ignoreParentGroups = true;
+                    memberPool.Closed += () =>
+                    {
+                        controls.interactable = true;
+                        if (more.isActiveAndEnabled) more.Select();
+                    };
+                }
+                controls.interactable = false;
+                memberPool.InspectPool(league, inspected);
             }
 
             float Distance(int from, int to)
