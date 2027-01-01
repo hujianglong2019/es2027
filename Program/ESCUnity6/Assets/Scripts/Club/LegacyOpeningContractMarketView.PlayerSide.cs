@@ -22,6 +22,7 @@ namespace ESportsClub.Club
             if (selectedResult != null)
                 selectedResult.color = previousColor;
             selectedResult = null;
+            if (restoreQuoteControls != null) quoteSide.gameObject.SetActive(true);
             if (playerSide == null) return;
             playerSide.gameObject.SetActive(false);
             Object.Destroy(playerSide.gameObject);
@@ -77,6 +78,7 @@ namespace ESportsClub.Club
                 playerSide.name = "Market Teammate Profile";
                 BindMarketEditor(playerSide, entry, scroll.content.Find("person/editBtn").GetComponent<Button>());
             }
+            if (quoteSide != null) quoteSide.gameObject.SetActive(false);
             selectedResult = row;
             previousColor = row.color;
             row.color = ListingRowColor(0, true);
@@ -148,6 +150,7 @@ namespace ESportsClub.Club
         {
             if (!InMarketList || !panel.gameObject.activeInHierarchy) return;
             CloseMarketSide();
+            if (quoteSide != null) quoteSide.gameObject.SetActive(false);
             selectedResult = row;
             previousColor = row.color;
             row.color = ListingRowColor(0, true);
@@ -169,6 +172,7 @@ namespace ESportsClub.Club
                 OpenCandidate(quote.Player, quote);
                 return;
             }
+            if (quoteSide != null) quoteSide.gameObject.SetActive(false);
             selectedResult = row;
             previousColor = row.color;
             row.color = ListingRowColor(0, true);

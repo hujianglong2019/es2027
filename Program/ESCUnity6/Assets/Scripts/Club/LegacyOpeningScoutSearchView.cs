@@ -529,6 +529,8 @@ namespace ESportsClub.Club
         {
             var track = task.Find("ProgressBg");
             var bar = (RectTransform)track.Find("Progress");
+            // The original task prefab previews 55% via local scale. Runtime width is driven by anchors.
+            bar.localScale = Vector3.one;
             bar.anchorMin = Vector2.zero;
             bar.anchorMax = new Vector2(Mathf.Clamp01(percent), 1);
             bar.offsetMin = bar.offsetMax = Vector2.zero;

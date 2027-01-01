@@ -426,8 +426,23 @@ namespace ESportsClub.Club
             {
                 press("Review Investigation Offer");
                 foreach (var step in capture("Offer")) yield return step;
-                require(Field("Contract Costs").text.StartsWith(buyer + " · ", StringComparison.Ordinal),
-                    "The quote from the report must name the current seller.");
+                var context = home.GetComponentsInChildren<RectTransform>().Single(t => t.name == "Transfer Search Context");
+                var quoteKnowledge = scouting.GetSpectatorReport(id, date);
+                void CheckGauge(string path, float known)
+                {
+                    var track = context.Find(path);
+                    var bg = (RectTransform)track.Find("ProgressBg");
+                    var fill = (RectTransform)bg.Find("Progress");
+                    require(bg.rect.width > 0 && Mathf.Abs(fill.rect.width * fill.localScale.x - bg.rect.width * known) < .1f &&
+                        track.Find("Left").GetComponent<Text>().text == LegacyOpeningScoutingView.Percent(known),
+                        "Render the true scouted fraction, independent of the original prefab's preview scale.");
+                }
+                CheckGauge("Transfer Ability Knowledge", quoteKnowledge.Current);
+                CheckGauge("Transfer Potential Knowledge", quoteKnowledge.Potential);
+                require(Field("Contract Costs").text.StartsWith(buyer + " · ", StringComparison.Ordinal) &&
+                    Field("Contract Market Heading").text.Contains(buyer) && button("Inspect Transfer Target") != null &&
+                    button("Open Listed Transfer Filters") == null && button("Toggle Followed Listings") == null,
+                    "The report and quote must both name the current seller and bypass the saved filters.");
                 press("Review Transfer Terms");
                 foreach (var step in capture("Terms")) yield return step;
                 var form = home.GetComponentsInChildren<RectTransform>().Single(item => item.name == "UIContractTransfer");

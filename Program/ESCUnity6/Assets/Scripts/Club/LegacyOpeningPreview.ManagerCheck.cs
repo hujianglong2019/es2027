@@ -2040,6 +2040,21 @@ namespace ESportsClub.Club
                 "The comparison must use the player inspected on this page.");
             press("Back To Listing");
             foreach (var step in Capture("Quote")) yield return step;
+            var quoteSide = home.GetComponentsInChildren<RectTransform>().Single(t => t.name == "Transfer Quote Side");
+            require(quoteSide.Find("Member/Head/name").GetComponent<Text>().text == name &&
+                quoteSide.Find("Contract/EndDate").GetComponent<Text>().text.Length > 0 &&
+                button("Review Transfer Terms").transform.parent == quoteSide &&
+                button("Confirm Contract Transaction").transform.parent == quoteSide &&
+                GameObject.Find("Contract Market Content") == null && PlayerName() == name &&
+                Row("Contract Candidate").GetComponentInParent<ScrollRect>() == scroll,
+                "Quoting must keep the original list and the selected player's side, without the separate compact grid.");
+            foreach (string term in new[] { "StartDate", "EndDate", "Salary", "SignFee", "TransferFee", "Penalty", "MatchBonus", "SeasonBonus" })
+            {
+                var amount = quoteSide.Find("Contract/" + term).GetComponent<Text>();
+                var caption = quoteSide.Find("Contract/Bg/" + term + "Label").GetComponent<Text>();
+                require(new[] { caption, amount }.All(t => t.text.Length > 0 &&
+                    t.cachedTextGenerator.characterCountVisible >= t.text.Length), "Render both fields of " + term);
+            }
             press("Review Transfer Terms");
             foreach (var step in Capture("TransferTerms")) yield return step;
             require(button("Accept Listed Transfer") != null && button("Close Listed Profile") != null &&
@@ -2064,6 +2079,9 @@ namespace ESportsClub.Club
                 "Keep the exact terms and purchase eligibility on return from the seller.");
             press("Cancel Transfer Review");
             yield return null;
+            require(quoteSide.gameObject.activeInHierarchy && PlayerName() == name &&
+                quoteSide.Find("Member/Head/name").GetComponent<Text>().text == name,
+                "Closing the fee review must restore the same player beside the market.");
             press("Close Contract Market");
             foreach (var step in Capture("ListReturn")) yield return step;
             require(PlayerName() == name && home.GetComponentsInChildren<Text>()

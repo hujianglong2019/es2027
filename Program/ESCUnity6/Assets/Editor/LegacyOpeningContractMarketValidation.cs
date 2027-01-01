@@ -635,7 +635,8 @@ namespace ESportsClub.Editor
             var selectedRow = home.GetComponentsInChildren<Button>().Where(button => button.name == "Contract Candidate")
                 .ElementAt(index % pageSize);
             Check(selectedRow.image.color == new Color(.08235294f, .83137256f, 1f, .2509804f) &&
-                selectedRow.GetComponentInChildren<Text>().text.StartsWith(name + " ·", StringComparison.Ordinal),
+                selectedRow.transform.Find("nickName").GetComponent<Text>().text == name &&
+                Control<RectTransform>(home, "Transfer Quote Side").Find("Member/Head/name").GetComponent<Text>().text == name,
                 "Viewing the quote keeps the original selected tint and the same row on the same page.");
             var beforeFollow = league.Balance;
             int beforePoints = league.CupPoints;
@@ -643,8 +644,8 @@ namespace ESportsClub.Editor
                 .ElementAt(index % pageSize).onClick.Invoke();
             Click(home, "Toggle Followed Listings");
             var eye = ButtonByName(home, "Follow Listed Player");
-            Check(eye.GetComponentInChildren<Text>().text == "取消关注" &&
-                eye.GetComponentsInChildren<Image>().Any(image => image.sprite != null && image.sprite.name == "eye2") &&
+            Check(eye.transform.Find("Image").gameObject.activeInHierarchy &&
+                eye.transform.Find("Image").GetComponent<Image>().sprite != null &&
                 home.GetComponentsInChildren<Button>().Count(button => button.name == "Contract Candidate") == 1 &&
                 (bool)Invoke(market, "IsFollowed", target.Id) && league.Balance == beforeFollow && league.CupPoints == beforePoints,
                 "Follow by member ID without charging for an investigation or transfer.");
@@ -804,7 +805,7 @@ namespace ESportsClub.Editor
             ValidateCandidateRelations(Control<RectTransform>(home, "Scouting Player Profile"), resumed,
                 Invoke(Read(resumed, "Scouting"), "GetSpectatorReport", target.Id, later), true);
             Click(home, "Review Scouting Profile Offer");
-            Check(ButtonByName(home, "Follow Listed Player").GetComponentInChildren<Text>().text == "Unfollow" &&
+            Check(ButtonByName(home, "Follow Listed Player").transform.Find("Image").gameObject.activeInHierarchy &&
                 !home.GetComponentsInChildren<Button>().Any(button => button.name == "Toggle Followed Listings") &&
                 Control<Text>(home, "Listed Scouting Report").text.Contains("6 days left") &&
                 Control<Text>(home, "Listed Transfer Filter Result").text.Contains("Filters not applied") &&
@@ -1043,11 +1044,13 @@ namespace ESportsClub.Editor
             long cash = league.Balance;
             int points = league.CupPoints;
             var view = Read(home, "contractMarketView");
-            var mark = ButtonByName(home, "Toggle Followed Listings").transform.Find("Background/Checkmark");
+            var mark = ButtonByName(home, "Toggle Followed Listings").transform.Find("Checkmark");
             var highlight = ButtonByName(home, "Listed Players Tab").transform.parent.Find("Btn_Select");
             Button[] Rows() => home.GetComponentsInChildren<Button>().Where(button => button.name == "Contract Candidate").ToArray();
-            Check(mark.gameObject.activeInHierarchy && !highlight.gameObject.activeSelf && Rows().Length == 1,
-                "The original favourites check replaces the two source highlights.");
+            Check(mark.gameObject.activeInHierarchy && highlight.gameObject.activeInHierarchy && Rows().Length == 1 &&
+                !ButtonByName(home, "Only Listed Players").transform.Find("Checkmark").gameObject.activeSelf &&
+                !ButtonByName(home, "All Transfer Players").transform.Find("Checkmark").gameObject.activeSelf,
+                "The original transfer tab must keep only its Favourites filter checked.");
             Click(home, "Open Listed Transfer Filters");
             Check(Control<Text>(home, "Filter Heading").text == "筛选已关注的选手",
                 "The filters apply to both kinds of followed offer.");
@@ -1067,7 +1070,7 @@ namespace ESportsClub.Editor
             Click(home, "Toggle Followed Listings");
             Check(Read(view, "listing") == direct && (bool)Read(view, "directOffers") && (int)Read(view, "purchaseSlot") == 2 &&
                 Rows().Single(button => button.image.color == new Color(.08235294f, .83137256f, 1f, .2509804f))
-                    .GetComponentInChildren<Text>().text.StartsWith(((Member)Read(direct, "Player")).Draft.PlayerIdentity.Nickname + " ·"),
+                    .transform.Find("nickName").GetComponent<Text>().text == ((Member)Read(direct, "Player")).Draft.PlayerIdentity.Nickname,
                 "Clearing favourites locates the selected unlisted player on the correct page with the unpaid plan.");
             Click(home, "Toggle Followed Listings");
             Click(home, "Follow Listed Player");
@@ -1321,7 +1324,8 @@ namespace ESportsClub.Editor
             Click(home, "Unlisted Players Tab");
             Click(home, "Toggle Followed Listings");
             Check(Read(Read(home, "contractMarketView"), "listing") == quote &&
-                Control<Text>(home, "Contract Market Heading").text.Contains("Followed players") &&
+                ButtonByName(home, "Toggle Followed Listings").transform.Find("Checkmark").gameObject.activeInHierarchy &&
+                  ButtonByName(home, "Toggle Followed Listings").transform.parent.Find("Label").GetComponent<Text>().text == "Favourites" &&
                 Control<Text>(home, "Listed Transfer Filter Result").text == "Players found: 1",
                 "From a report, resume the live offer through the English favourites list after a day change.");
             long fee = (long)Read(Invoke(live, "FeeFor", quote, later), "Cash");
@@ -1337,9 +1341,14 @@ namespace ESportsClub.Editor
                 form.Find("Contract/SignFee").GetComponent<Text>().text.Contains("0") &&
                 resumed.Balance == balance && resumed.CupPoints == points, "Reviewing a direct transfer is free.");
             Click(home, "Accept Listed Transfer");
-            Check(Control<Text>(home, "Listed Transfer Filter Result").text == "Players found: 0" &&
-                !home.GetComponentsInChildren<Button>().Any(button => button.name == "Confirm Contract Transaction"),
-                "A completed transfer leaves the followed offers without a second payable quote.");
+            // Favourites includes squad members. Keep the follow, retire the offer and keep the receipt.
+            var own = Control<Button>(home, "Own Player Transfer");
+            Check(Control<Text>(home, "Listed Transfer Filter Result").text == "Players found: 1" &&
+                (bool)Invoke(live, "IsFollowed", id) && !own.IsInteractable() &&
+                own.GetComponentInChildren<Text>().text == "My player" &&
+                Control<RectTransform>(home, "Transfer Quote Side").Find("Title/Text").GetComponent<Text>().text == "Transfer receipt" &&
+                !home.GetComponentsInChildren<Button>().Any(button => button.name is "Confirm Contract Transaction" or "Negotiate Transfer"),
+                "Only the signed player remains in Favourites, marked as ours with no second payable quote.");
             var updated = resumed.Teams.Single(team => team.Id == seller.Id);
             int replacement = updated.Members[seat].Id;
             Check(replacement != id && updated.Members.Count == seller.Members.Count &&
@@ -2159,8 +2168,9 @@ namespace ESportsClub.Editor
                     Check(ButtonByName(home, "Sort Listings Age").GetComponentInChildren<Text>().text == "年龄",
                         "The Chinese listing header identifies age.");
                     Invoke(view, "FocusScoutedListing", quote);
-                    Check(!home.GetComponentsInChildren<Button>().Any(b => b.name == "Sort Listings Name"),
-                        "A single scouted quote has no listing sort controls.");
+                    Check(!ButtonByName(home, "Sort Listings Name").IsInteractable() &&
+                        !home.GetComponentsInChildren<Button>().Any(b => b.name == "Open Listed Transfer Filters"),
+                        "A direct scout lookup must not allow sorting or filtering away the single target.");
                     return;
                 }
                 Button[] Candidates() => home.GetComponentsInChildren<Button>().Where(b => b.name == "Contract Candidate").ToArray();
@@ -2231,7 +2241,10 @@ namespace ESportsClub.Editor
             var panel = Control<RectTransform>(home, "Contract Market Panel");
             var listedTab = ButtonByName(home, "Listed Players Tab");
             var highlight = (RectTransform)panel.Find("TabsBg/Btn_Select");
-            Check(listedTab.GetComponentInChildren<Text>().text == "挂牌转会" &&
+            Check(listedTab.GetComponentInChildren<Text>().text == "转会市场" &&
+                Control<Text>(home, "Contract Market Heading").text.Contains("球探报告") &&
+                ButtonByName(home, "Inspect Transfer Target").IsInteractable() &&
+                !home.GetComponentsInChildren<Button>().Any(button => button.name == "Toggle Followed Listings") &&
                 highlight.anchoredPosition == ((RectTransform)listedTab.transform).anchoredPosition &&
                 !highlight.GetComponent<Image>().raycastTarget && panel.Find("Bg").gameObject.activeInHierarchy,
                 "Listed transfers use the third UICenter tab without intercepting pointer input.");
@@ -2331,7 +2344,7 @@ namespace ESportsClub.Editor
             Click(home, "Sort Listings Follow");
             Check((bool)Invoke(market, "IsFollowed", target.Id) && Read(sortedView, "listing") == quote &&
                 (int)Read(sortedView, "purchaseSlot") == 1 && (int)Read(sortedView, "page") == 0 &&
-                ButtonByName(home, "Contract Candidate").GetComponentInChildren<Text>().text.StartsWith(target.Draft.PlayerIdentity.Nickname + " ·", StringComparison.Ordinal),
+                ButtonByName(home, "Contract Candidate").transform.Find("nickName").GetComponent<Text>().text == target.Draft.PlayerIdentity.Nickname,
                 "Follow sorting tracks the selected player across pages without losing the planned starter.");
             var submit = ButtonByName(home, confirm);
             Check(submit.GetComponentInChildren<Text>().text == "Sign and start", "The button must disclose the lineup change.");
@@ -2678,7 +2691,8 @@ namespace ESportsClub.Editor
             Click(home, "scouting");
             Click(home, "Browse Rival Clubs");
             var row = ButtonByName(home, "Free Agent Investigation");
-            Check(Mathf.Approximately(((RectTransform)row.transform.Find("ProgressBg/Progress")).anchorMax.x, 1f / days) &&
+            var progress = (RectTransform)row.transform.Find("ProgressBg/Progress");
+            Check(Mathf.Approximately(progress.anchorMax.x, 1f / days) && Mathf.Approximately(progress.localScale.x, 1f) &&
                 row.transform.Find("Left").GetComponent<Text>().text.Contains((days - 1) + " days left") &&
                 row.transform.Find("Name").GetComponent<Text>().text.Contains("Free agent"),
                 "The free agent row shows elapsed progress and remaining days after reload.");

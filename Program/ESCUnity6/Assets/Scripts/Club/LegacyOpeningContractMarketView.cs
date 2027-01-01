@@ -125,7 +125,7 @@ namespace ESportsClub.Club
             MarketProfile.FitLabels(panel);
             var body = marketBody = Rect("Contract Market Content", panel, 0, 0, 1, .93f);
             heading = Label("Contract Market Heading", body, "", 27, 0.025f, 0.90f, 0.70f, 0.985f);
-            backLabel = Button("Close Contract Market", body, "返回市场", () =>
+            backLabel = ContractAction("Close Contract Market", body, "返回市场", () =>
             {
                 if (HasMarketList)
                     Select(null, null);
@@ -162,16 +162,16 @@ namespace ESportsClub.Club
             pages = Label("Contract Pages", body, "", 17, 0.145f, 0.067f, 0.29f, 0.126f, TextAnchor.MiddleCenter);
             details = Label("Contract Details", body, "", 21, 0.44f, 0.70f, 0.975f, 0.88f);
             reportDetails = Label("Listed Scouting Report", body, "", 17, 0.44f, 0.515f, 0.80f, 0.695f);
-            compareListed = Button("Compare Listed Player", body, "", OpenListedProfile, .81f, .535f, .975f, .675f);
-            scoutPlayer = Button("Scout Listed Player", body, "", ScoutSelected, 0.44f, 0.415f, 0.70f, 0.50f);
-            planPurchase = Button("Plan Transfer Lineup", body, "", PlanPurchase, 0.715f, 0.415f, 0.975f, 0.50f);
-            startPurchase = Button("Choose Purchased Slot", body, "", ChoosePurchasedSlot, 0.44f, 0.415f, 0.975f, 0.50f);
+            compareListed = ContractAction("Compare Listed Player", body, "", OpenListedProfile, .81f, .535f, .975f, .675f);
+            scoutPlayer = ContractAction("Scout Listed Player", body, "", ScoutSelected, 0.44f, 0.415f, 0.70f, 0.50f);
+            planPurchase = ContractAction("Plan Transfer Lineup", body, "", PlanPurchase, 0.715f, 0.415f, 0.975f, 0.50f);
+            startPurchase = ContractAction("Choose Purchased Slot", body, "", ChoosePurchasedSlot, 0.44f, 0.415f, 0.975f, 0.50f);
             costs = Label("Contract Costs", body, "", 17, 0.44f, 0.265f, 0.975f, 0.39f);
             feedback = Label("Contract Status", body, "", 17, 0.44f, 0.055f, 0.975f, 0.18f);
             offer = ContractAction("Submit Renewal Offer", body, "续约谈判", () => BeginRenewal(false), 0.44f, 0.18f, 0.68f, 0.255f, primary: true);
-            reviewPurchase = Button("Review Transfer Terms", body, "", () => OpenTransferReview(returnToMarket: false),
+            reviewPurchase = ContractAction("Review Transfer Terms", body, "", () => OpenTransferReview(returnToMarket: false),
                 .44f, .18f, .68f, .255f);
-            confirm = Button("Confirm Contract Transaction", body, "确认", Confirm, 0.705f, 0.18f, 0.975f, 0.255f);
+            confirm = ContractAction("Confirm Contract Transaction", body, "确认", Confirm, 0.705f, 0.18f, 0.975f, 0.255f, primary: true);
 
             sale = ContractAction("Manage Player Listing", body, "挂牌出售", OpenListing,
                 0.44f, 0.39f, 0.68f, 0.44f);
@@ -370,7 +370,7 @@ namespace ESportsClub.Club
                 Select(null, null);
                 feedback.text = OfferUnavailable(quote);
             }
-            else if (!market.MatchesFilters(quote, date))
+            else if (squadRequester == null && !market.MatchesFilters(quote, date))
             {
                 // A scout lookup ignores saved filters. Never leave an invisible quote payable.
                 Select(null, null);
@@ -695,35 +695,7 @@ namespace ESportsClub.Club
             panel.gameObject.SetActive(false);
 
             Text Field(string path) => form.Find(path).GetComponent<Text>();
-            void Term(string key, string title, string value)
-            {
-                Field("Contract/Bg/" + key + "Label").text = title;
-                Field("Contract/" + key).text = value;
-            }
-            Field("Contract/Bg/Title").text = quote.Direct ? Localize("未挂牌 · 原合同与费用", "Unlisted · Contract and fees")
-                : Localize("原合同与本次费用", "Contract and fees");
-            Term("StartDate", Localize("合同开始", "Start date"), FormatDate(terms.StartDate));
-            Term("EndDate", Localize("合同到期", "End date"), FormatDate(terms.EndDate));
-            Term("Salary", Localize("月薪", "Monthly salary"), Money(terms.MonthlySalary));
-            // Terms has no historical signing fee. A transfer charges only cash and cup points.
-            Term("SignFee", Localize("本次签字费", "Signing fee now"), Money(0));
-            Term("TransferFee", Localize("本次转会费", "Transfer fee now"), Money(fee.Cash));
-            Term("Penalty", Localize("违约金", "Release fee"), Money(terms.Penalty));
-            Term("MatchBonus", Localize("胜场奖金", "Win bonus"), Money(terms.MatchBonus));
-            Term("SeasonBonus", Localize("联赛冠军奖", "League title bonus"), Money(terms.SeasonBonus));
-
-            var identity = member.Draft.PlayerIdentity;
-            var head = form.Find("Member/Head");
-            head.GetComponent<LegacyRosterFaceView>().Show(identity.Figure, identity.CustomFigure ?? "");
-            Field("Member/Head/name").text = identity.Nickname;
-            Field("Member/Head/Position").text = PositionLabel(member.Draft.Positions[0]);
-            var stars = head.Find("overall").GetComponent<LegacyRosterStars>();
-            stars.gameObject.SetActive(league.Scouting.GetSpectatorReport(member.Id, date).FullKnowledge);
-            if (stars.gameObject.activeSelf)
-            {
-                var draft = market.PlayerAfterAgingOn(member, date).Draft;
-                stars.Show(draft.GetPotentialRating(league.RatingMagnification), draft.GetOverallRating(league.RatingMagnification));
-            }
+            FillTransferTerms(form, quote, fee.Cash);
             LegacyClubBadgeView.BindOriginal(form.Find("Team/clubicon")).ShowNamedBadge(
                 quote.Seller.Name, quote.Seller.BadgeFigure, league.IdentityEditConfig.Colors);
             var attitude = form.Find("Team/attitude/Image").GetComponent<Image>();
@@ -813,6 +785,8 @@ namespace ESportsClub.Club
             if (listing == null || !planPurchase.isActiveAndEnabled || !planPurchase.interactable)
                 return;
             var quote = listing;
+            if (quoteSide != null && quoteSide.gameObject.activeSelf)
+                quoteTerms.gameObject.SetActive(false);
             details.gameObject.SetActive(false);
             reportDetails.gameObject.SetActive(false);
             compareListed.gameObject.SetActive(false);
@@ -826,7 +800,7 @@ namespace ESportsClub.Club
             void Option(string key, int row, string text, Action choose)
             {
                 float top = 1f - row / 7f;
-                Button(key, swaps, text, () =>
+                ContractAction(key, swaps, text, () =>
                 {
                     if (listing != quote || !swaps.gameObject.activeInHierarchy)
                         return;
@@ -1593,6 +1567,8 @@ namespace ESportsClub.Club
             if (InMarketList)
             {
                 DrawMarket(rows);
+                if (listing != null || purchasedPlayer != null)
+                    ShowQuoteSide();
                 return rows.Length;
             }
             var starters = renewing ? league.PlayerTeam.Members.ToArray() : null;
@@ -1660,6 +1636,7 @@ namespace ESportsClub.Club
 
         private void Refresh()
         {
+            CloseQuoteSide();
             CloseLineupComparison();
             var market = league.ContractMarket;
             swaps.gameObject.SetActive(false);
@@ -1697,16 +1674,6 @@ namespace ESportsClub.Club
                     : Localize("未挂牌转会", "Unlisted players");
             heading.rectTransform.anchorMax = new Vector2(renewing ? 0.35f : 0.69f, 0.985f);
             int resultCount = RefreshCandidates(due, listing != null);
-            if (squadRequester != null)
-            {
-                var target = market.TeammateProgress(squadClaim);
-                string name = squadRequester.Draft.PlayerIdentity.Nickname;
-                string position = PositionLabel(target.Role);
-                heading.fontSize = heading.resizeTextMaxSize = 21;
-                heading.text += Localize($"\n{name} · 主位置 {position} · 至少 {target.Stars} 星 · 已有 {target.Have}/{target.Required} 人",
-                    $"\n{name} · Primary role: {position} · Min. stars: {target.Stars} · Players: {target.Have}/{target.Required}");
-            }
-
             startPurchase.gameObject.SetActive(false);
             compareListed.gameObject.SetActive(!renewing && member != null);
             compareListed.GetComponentInChildren<Text>(true).text = Localize("资料与对比", "View & compare");
@@ -1767,6 +1734,9 @@ namespace ESportsClub.Club
                 $"{member.Draft.PlayerIdentity.Nickname}  ·  {date.Year - member.Draft.PlayerIdentity.BirthDate.Year} {Localize("岁", "years old")} · {listing.Division.LeagueDisplayName}\n{role} · {ListedOrigin()}\n{contract}";
             if (!renewing)
             {
+                if (InMarketList)
+                    details.text = date.Year - member.Draft.PlayerIdentity.BirthDate.Year +
+                        Localize(" 岁", " years old") + "\n" + ListedOrigin() + "\n" + listing.Division.LeagueDisplayName;
                 ShowScoutingReport();
                 int points = market.CupPointsFor(listing, date);
                 var fee = market.FeeFor(listing, date);
