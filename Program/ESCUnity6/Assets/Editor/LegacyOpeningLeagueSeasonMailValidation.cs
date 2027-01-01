@@ -45,6 +45,12 @@ namespace ESportsClub.Editor
                 "The optional summary must use resolved promotion and actual match statistics without affecting funds.");
 
             (league, _) = Reload(league, delivery);
+            string samples = Environment.GetEnvironmentVariable("ES2027_SEASON_MAIL_SAMPLES");
+            if (!string.IsNullOrEmpty(samples))
+            {
+                System.IO.Directory.CreateDirectory(samples);
+                WriteFinanceSample(samples, league, "SeasonSummary", delivery);
+            }
             const string languageKey = "ESC2027.Language";
             bool hadLanguage = PlayerPrefs.HasKey(languageKey);
             int previousLanguage = PlayerPrefs.GetInt(languageKey);
@@ -131,6 +137,8 @@ namespace ESportsClub.Editor
                 DateTime claimedOn = teamDelivery.AddDays(1);
                 InvokeRegionalCup(league, "AdvanceLeagueResultMail", claimedOn);
                 (league, _) = Reload(league, claimedOn);
+                if (!string.IsNullOrEmpty(samples))
+                    WriteFinanceSample(samples, league, "TeamPrizeDue", claimedOn);
                 mailbox.Show(league, claimedOn);
                 yield return null;
                 var teamPaper = mailbox.GetComponentsInChildren<RectTransform>().Single(item => item.name == "Content_ThisSeasonResultTeam");
@@ -155,6 +163,8 @@ namespace ESportsClub.Editor
                 (league, _) = Reload(league, afterExpiry);
                 Require(ReadTeamSeasonMail(league, afterExpiry).Length == 0 && league.Balance == funds + prize,
                     "An expired visible row must preserve the prize in the save journal.");
+                if (!string.IsNullOrEmpty(samples))
+                    WriteFinanceSample(samples, league, "TeamPrizeArchive", afterExpiry);
 
                 var legacy = CreateLeague();
                 SettleControlledRegularSeason(legacy, runnerUp: false);
