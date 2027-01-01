@@ -59,6 +59,24 @@ namespace ESportsClub.Editor
                 for (int i = 0; i < 5; i++) Click("Advance Player Career Story");
                 Require(Stage() == "morning3:plan" && Cash() == paid && Xp() == gained &&
                     (int)ReadRegionalCup(Active(), "Stamina") == 90, "Reach the first real training plan with full stamina.");
+                // Capture the released route before the compatibility fixture replaces this slot.
+                Click("Confirm Player Career Training Plan");
+                Click("Select Player Career Training Hero 28");
+                Click("Confirm Player Career Training Hero");
+                for (int i = 0; i < 4; i++) Click("Advance Player Career Story");
+                Click("Confirm Player Career Training Result");
+                Click("Advance Player Career Story");
+                Click("Advance Player Career Story");
+                InvokeRegionalCup(view, "AdvancePracticeMatch", 2f);
+                Require(Stage() == "noon3:start" && Visible("Original Career Qualifier Subtitles") &&
+                    !Visible("Career Story Summary") && (int)ReadRegionalCup(Active(), "Stamina") == 50,
+                    "The released route must enter the April 10 coach dialogue in the training room.");
+                string samples = Environment.GetEnvironmentVariable("ES2027_EXPLORATION_SAMPLES");
+                if (!string.IsNullOrWhiteSpace(samples))
+                {
+                    Directory.CreateDirectory(samples);
+                    File.Copy(path, Path.Combine(samples, "AprilCoach.json"), overwrite: false);
+                }
                 Debug.Log("Released April 9 friendly and April 10 briefing passed.");
                 File.WriteAllText(path, LegacyCareerPracticeMatchValidation.PracticeFixture(1, playerBenched: false));
                 InvokeRegionalCup(view, "Show");
@@ -172,7 +190,10 @@ namespace ESportsClub.Editor
                     host.GetComponentsInChildren<Text>().Any(item => item.text == "现在是自由时间，可以去做你想做的事情了。"),
                     "Noon must resume the real coach dialogue on the same date without resetting the morning action points.");
                 Click("Advance Player Career Story");
-                Require(host.GetComponentsInChildren<Text>().Any(item => item.text.Contains("卢明想你了")),
+                Reopen();
+                Require(Stage() == "noon3:4" && Visible("Original Career Qualifier Subtitles") &&
+                    host.GetComponentInChildren<LegacyPlayerCareerDialogueReveal>().GetComponent<Text>().text ==
+                        "哦，对了，<color=#238BFF>卢明</color>想你了，你过去看看他吧，他应该有东西想给你！",
                     "The next original coach line must resolve the authored netbar owner's name.");
                 for (int line = 0; line < 3; line++)
                     Click("Advance Player Career Story");
@@ -316,6 +337,10 @@ namespace ESportsClub.Editor
                     host.GetComponentsInChildren<Text>().Any(label => label.text.Contains("新的天梯目标")),
                     "The evening animation must lead to the original coach dialogue on April 10.");
                 Click("Advance Player Career Story");
+                Reopen();
+                Require(Stage() == "evening3:4" && Visible("Original Career Qualifier Subtitles") &&
+                    host.GetComponentInChildren<LegacyPlayerCareerDialogueReveal>().GetComponent<Text>().text == "希望大家能够努力训练早日达成。",
+                    "Reload the final evening line before unlocking ladder goals and practice teams.");
                 Click("Advance Player Career Story");
                 string evening = File.ReadAllText(path);
                 Reopen();

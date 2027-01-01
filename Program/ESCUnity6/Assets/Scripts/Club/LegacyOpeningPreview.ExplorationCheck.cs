@@ -2046,6 +2046,74 @@ namespace ESportsClub.Club
                 "Fast completion must keep prior decisions and remove both timers.");
         }
 
+        private IEnumerable InspectAprilCoach(LegacyPlayerCareer career, Action<string> press, Func<string, Button> button,
+            Func<string, IEnumerable> capture, Action<bool, string> require)
+        {
+            const string advance = "Advance Player Career Story", rest = "Advance Player Career Rest";
+            int cash = career.Money, xp = career.GameExperience(0);
+            float stress = career.Stress;
+            var room = Resources.Load<Texture2D>("PlayerCareer/FreeTime/club");
+            var coach = Resources.Load<Sprite>("PlayerCareer/Coach/portrait");
+            require(career.UsesOpeningSchedule && career.Date == new DateTime(2017, 4, 10) && room != null && coach != null,
+                "Resume the released first noon with the training room and coach.");
+            IEnumerable Lines(string period, params string[] ids)
+            {
+                foreach (string id in ids)
+                {
+                    var speech = GetComponentInChildren<LegacyPlayerCareerDialogueReveal>();
+                    require(career.Node.id == id && career.Node.actor == 16 && speech != null &&
+                        career.ActiveLadderGoal == null && career.EveningOpponents.Count == 0 &&
+                        GameObject.Find("Career Story Summary") == null, $"Show the coach before unlocking activities at {id}.");
+                    if (speech.Printing) press(advance);
+                    Canvas.ForceUpdateCanvases();
+                    var subtitles = speech.transform.parent;
+                    var text = speech.GetComponent<Text>();
+                    string line = text.text.Replace("<color=#238BFF>", "").Replace("</color>", "");
+                    require(!speech.Printing && career.Node.id == id && subtitles.parent.name == "Original Career Qualifier Subtitles" &&
+                        GameObject.Find("Original Career Qualifier Scene").GetComponent<RawImage>().texture == room &&
+                        subtitles.Find("Portrait").GetComponent<Image>() is { isActiveAndEnabled: true } portrait && portrait.sprite == coach &&
+                        subtitles.Find("NameBG/Name").GetComponent<Text>() is { isActiveAndEnabled: true } name &&
+                        name.text == LegacyTitleGameSettings.Localize("赵峰", "Zhao Feng") &&
+                        line == career.Substitute(LegacyPlayerCareerView.StoryLine(id, career.Node.text)) &&
+                        line.Length > 0 && !line.Contains('{') && text.cachedTextGenerator.characterCountVisible >= line.Length &&
+                        (!LegacyTitleGameSettings.English || !line.Any(c => c >= '一' && c <= '鿿')),
+                        $"Finish the full localized coach line in its original layout without advancing {id}.");
+                    if (id is "noon3:4" or "evening3:start")
+                        foreach (var step in capture(period)) yield return step;
+                    press(advance);
+                    yield return null;
+                }
+            }
+            foreach (var step in Lines("Noon", "noon3:start", "noon3:4", "noon3:6", "noon3:8")) yield return step;
+            require(career.Node.id == "noon3:free" && GetComponentInChildren<LegacyPlayerCareerDialogueReveal>() == null,
+                "Hand control back to the first noon dorm entrance.");
+            press(advance);
+            yield return null;
+            press("Use Original Player Career Bed");
+            yield return null;
+            press("Player Career Rest Choice 0");
+            yield return null;
+            press(rest);
+            float deadline = Time.realtimeSinceStartup + 8f;
+            while (career.Node.id == "noon3:rest-stress" && Time.realtimeSinceStartup < deadline) yield return null;
+            // Wait for the new subtitle to reach the canvas before performing the next pointer hit.
+            yield return null;
+            require(career.Node.id == "noon3:rest-time", "Wait for the bedroom stress receipt before the evening transition.");
+            press(rest);
+            deadline = Time.realtimeSinceStartup + 8f;
+            while (career.Node.id == "evening3:transition" && Time.realtimeSinceStartup < deadline) yield return null;
+            yield return null;
+            foreach (var step in Lines("Evening", "evening3:start", "evening3:4")) yield return step;
+            require(career.Node.id == "evening3:free" && career.ActiveLadderGoal?.score == 2250 && career.EveningOpponents.Count == 3 &&
+                GetComponentInChildren<LegacyPlayerCareerDialogueReveal>() == null &&
+                career.Money == cash && career.GameExperience(0) == xp && career.Stamina == 50 &&
+                Mathf.Approximately(career.Stress, Mathf.Max(0, stress - LegacyPlayerCareer.BedroomStressRelief)),
+                "Unlock the first targets after both lines with just one rest and no extra training payout.");
+            press("Open Player Career Evening Coach");
+            yield return null;
+            require(button("Player Career Coach Choice 1") != null, "Continue to the evening coach menu.");
+        }
+
         private IEnumerable StartAprilTraining(LegacyPlayerCareer career, Action<string> press, Action<bool, string> require)
         {
             for (int i = 0; i < 16 && career.Node.id != "calendar:train:start00"; i++)
@@ -2376,6 +2444,11 @@ namespace ESportsClub.Club
 
             var career = playerCareer.StandaloneCareer;
             while (playerCareer.EnteringScene) yield return null;
+            if (phase == "AprilCoach")
+            {
+                foreach (var step in InspectAprilCoach(career, press, button, Capture, require)) yield return step;
+                yield break;
+            }
             if (phase is "AprilTrainingEarly" or "AprilTrainingCommon")
             {
                 foreach (var step in InspectMorningTraining(career, phase == "AprilTrainingEarly", press, Capture, require)) yield return step;

@@ -110,11 +110,16 @@ namespace ESportsClub.Club
             : experience ? LegacyTitleGameSettings.Localize("经验增加", "XP gained")
             : LegacyTitleGameSettings.Localize("压力增加", "Stress increased");
 
+        // StoryStart_002 changes to training room 2 before both coach dialogues. The room
+        // has no noon/evening overrides. Keep the free periods and dorm on their own views.
+        private static bool ThirdDayCoach(string id) => id is
+            "noon3:start" or "noon3:4" or "noon3:6" or "noon3:8" or "evening3:start" or "evening3:4";
+
         internal static bool UsesStoryDialogue(LegacyPlayerCareer career)
         {
-            if (career.InIntroduction)
-                return true;
             var node = career.Node;
+            if (career.InIntroduction || ThirdDayCoach(node.id))
+                return true;
             // The plan, hero, results and any level-up at end03 retain their own input handlers.
             if (node.id.StartsWith("calendar:train:", StringComparison.Ordinal))
                 return string.IsNullOrEmpty(node.action);
@@ -308,7 +313,7 @@ namespace ESportsClub.Club
             root.gameObject.SetActive(true);
             root.SetAsLastSibling();
             bool map = node.action == "OpenMap";
-            bool club = node.id.StartsWith("evening:", StringComparison.Ordinal) ||
+            bool club = ThirdDayCoach(node.id) || node.id.StartsWith("evening:", StringComparison.Ordinal) ||
                 node.id.StartsWith("calendar:", StringComparison.Ordinal) ||
                 node.id.StartsWith("morning3:", StringComparison.Ordinal) ||
                 node.id.StartsWith("base:", StringComparison.Ordinal) && node.id != "base:2";
