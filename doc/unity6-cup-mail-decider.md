@@ -1,5 +1,11 @@
 # 杯赛、奖励和退役表实屏复核
 
+## 1 月 1 日　报名预览及未入围的满员签表
+
+- `6007fdbd`。按 UIEmailContentCup:67 → UIEmailContentCupSignUpItem.Register → UIEmailContentCupSignUpDetail，接回问号和悬停详情。移开收起，拖动和滚轮仍给原列表，点击图标能查赛程。简英重读时保留选择，不提前报名。501 的一、二、三至四名奖金分别为 30,000、18,000、6,000。隔离 Editor 的 CupMail 输入 `81c69a25717feddb`，[12 张原尺寸图与文件](unity6-cup-mail-pointer.sha256)。
+- `6cfe4118`。原 EMGame:1622–1670、EMEmail:604–616 和 UIEmailContentCupSignUpItem:54–72 在报名信开启、赛事已满且没有资格时仍能看分组和赛程。恢复锁定行，允许空选择确认一次。未结算、未开启的世界赛和关闭邮件时不发信。旧档无该记录时不补造。
+- 第一次样本只结算 AI，缺玩家春季赛，重读被赛季校验拒绝。修正样本，保留完整校验。CupMail 在 `9901eea78e4d937f` 通过，核对 MOBA 10 队和 FPS 8 队、夏季归属、待回与确认后重载。registration-locked-moba-zh 和 registration-locked-fps-en 见[14 图及文件清单](unity6-cup-qualification-mail.sha256)。这两次为隔离编辑器 Play Mode。
+
 2026-12-29，在隔离目录对照原版运行程序和 Unity 6 Win64。根目录为 `Program/ESCUnity6/Builds/Session-20261226/`，见[逐项 SHA-256](unity6-cup-mail-decider.sha256)。截图和日志留在本机，旧存档、自建场景及原始日志不入库。下列已验限于列出的路径，尚未对外发布。
 
 ## 当天的比赛与来信

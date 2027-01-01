@@ -1,5 +1,11 @@
 # 经理训练与原版对照
 
+## 1 月 1 日　训练中查看当值教练和学员
+
+`8fd7498f`。从原版名单与教练入口（控件 153028、180784、162848）查看当值教练，或从 100440 回到对应学员。比较两名教练、改名、打开续约再返回，仍能继续编辑方案。安排两人开训并重新读取，取消解约保持原状，确认后两人都解除指导、只结算一次，基础训练计划草稿保留。
+
+Review-01-1247 与 1245 的 `24a43019c8efbb9b` 包逐文件相同。TwoCoaches、MobaTraining、FpsTraining、MobaIdentity、FpsIdentity 在简英 720p 和 1080p 的 20 段均过。TwoCoachesCoachEdited、CoachRenewal、BothAssigned、Training 可分别核对改名、续约时机、两人开训和解约后名单。[984 次指针、640 图与日志清单](unity6-training-coach.sha256)。
+
 2026-12-28　[Win64 试玩包](unity6-dec28-preview.md) · [实屏 SHA-256](unity6-training-native.sha256) · [界面记录 UI13](unity6-ui-restoration.md)
 
 ## 实际入口

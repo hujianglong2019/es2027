@@ -1,5 +1,12 @@
 # 杯赛赛程与原版页签
 
+## 1 月 1 日　首页奖杯打开冠军之路
+
+原 UIGameMain:106、148 的 Cup 按钮在 game_main.prefab:6381 仍存在。恢复该入口和 UIChampionshipJourney 三列卡片，支持全部、城市、地区、洲际、世界五种筛选。从赛事进入赛程再返回，保留筛选和位置。历届最佳、最近名次与最佳名次出现次数按届次汇总。淘汰赛半决赛出局按原展示并列，奖励和账簿仍用实际名次。
+
+- `0c838e0a`，`d8eece4a565aa86e`。Review-01-1307 的 MobaDraw、FpsDraw 双语双尺寸八段，以及 CupPlacement、CupEditions 两个编辑器验证通过。包含跨届青年赛双冠和第三、四名的差异。[第一轮清单](unity6-cup-journey.sha256)。复查截图发现英文标题只显示 Championship，首轮没有覆盖标题实际生成字数。
+- `27a90d52`，`c8864b071c8823f3`。标题底图随文字扩展，补足 Intercontinental 的间距，长赛事名在卡片内适配。逐行检查双项目 78 项名称、标题、筛选和底图。Review-01-1323 八段全过，复查 720p 的 Journey、JourneyWorld，标题已完整。[416 次指针、240 图](unity6-cup-journey-full-title.sha256)。
+
 2026-12-29，源码 `4820571`。[文件哈希](unity6-cup-schedule.sha256) 相对 `Program/ESCUnity6/Builds/Session-20261226`。原图、比赛中间存档和日志只留在本机。
 
 ## UI09 和 A11

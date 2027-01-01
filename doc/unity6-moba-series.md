@@ -1,5 +1,11 @@
 # MOBA 系列赛、局间换人和手动交锋
 
+## 1 月 1 日　下指令前在兵线定位交锋
+
+`b3ab8452`。按 UITeamDetailsDynamicManager.ShowBattleCO:269–284 的 GetLaneCreepPosition 和 MobaGame.prefab 的 Gantanhao、Te-xiao_1，恢复手动经理交锋的地图警示。先停表，在进攻方兵线前沿按 Warning.anim 显示一秒，随后进入对应交锋。自动、录像及读档时已在等指令的交锋直接继续。
+
+Review-01-1303，`7e0e1214f117a85c`。MobaBattle 简英 720p 和 1080p 四段全过，四倍速时仍按实际时间显示。Approach 和 Prompt 可对照地图位置、参战双方和待选行动。[267 次指针、134 图与复查文件](unity6-moba-battle-warning.sha256)。
+
 ## 12 月 29 日的验收范围
 
 - [15:55 阶段包](unity6-dec29-preview.md)用 BO3 第二局读档检查替补转首发、换人前后奖金、手选和自动选人。换回第一局时，原首发记录与第二局独立。这个包尚未包含下面的动画。

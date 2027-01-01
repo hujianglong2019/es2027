@@ -1,5 +1,13 @@
 # 生涯战棋表现与参战资料
 
+## 1 月 1 日　十人行动条和前后排选取
+
+普通包 12:43 的 LG 手动决胜局发现三处操作问题。Desktop-01-1243/screens 下 lg81-ready8 同侧英雄挤在一起，lg104-basic 的普攻文字遮挡目标，lg105-t18 指到前排头像上沿却取到后排，lg106-finish 再点下方才打中。原 EMMobaWarChessRender:174 优先判断英雄碰撞体。
+
+`a8a26f50` 只调整呈现和指针判定。按真实行动条顺序让出头像间距，保留数值。提示靠左，选中技能即收起。点选与悬停优先可见头像，移动按地格。新建手动战要等操作栏渲染后再实点。Review-01-1316 原用例同帧点移动落在棋盘，补等一帧并保留射线和攻击检查。
+
+Review-01-1318，`2f381ba1a1dc725b`。ChessFX 简英 720p 和 1080p，加 ChessFXLow 英文 720p、简中 1080p，6 段通过。ChessFrontTarget 检查从 (2,2) 到 (4,2)，点 (5,3) 头像上缘攻击。ChessCrowdedGauges、ChessHintAttack、ChessHintTalent 复查拥挤和遮挡。[390 次指针、360 图](unity6-chess-front-target.sha256)。
+
 ## 自动回合查看资料与头顶血量（2027 年 1 月 1 日）
 
 原 `EMMobaWarChessUI.ShowOperate` 第 173–193 行通过 CurrentPlayerDetail 和 UIPause 提供当前角色资料。普通自动回合可点当前卡片或英雄资料键暂停查阅，退出后继续原回合。为给 0.5 秒的卡片滑入动画留出可点时间，自动出手等待从 0.35 调至 1 秒。快速结算和录像不变。另按画面投影错开相邻棋子的血量、数值与状态图标，兼顾缩放和旋转，规则、消耗和行动顺序保持不变。

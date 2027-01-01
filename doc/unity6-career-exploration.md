@@ -1,5 +1,11 @@
 # 第一章外出与选手状态
 
+## 1 月 1 日　晨练的英雄提示
+
+`9acb31c4`。原 UICareerChampionScroll:163 和 HeroSelectSlot:30 都经过 ChampionItem:101–102 走 ChampionHint:15。英雄池与已选格接回同一份 `hero_hint`。选中前后名称、射程、移动、定位与能力一致。提示不拦指针，移开、打开详情或撤下英雄会收起，不写存档。
+
+Review-01-1251，`c48d5b370c89db72`。MentorTrain 简英各两档，PlanTrain 英文 720p、简中 1080p，6 段均过。PoolHint 与 SlotHint 能看到同一英雄和 1.5 格射程。[192 次指针、72 图](unity6-mentor-champion-hint.sha256)。
+
 2026-12-28 · [离线清单 A08、A17](unity6-offline-checklist.md) · [Win64 预览](unity6-dec28-preview.md) · [证据清单](unity6-career-exploration.sha256)
 
 第一章日历进入「外出」后先到训练室。Q 退到基地，再退到城市。按时段显示能去的地点。Esc 打开状态菜单，可以查本人、战队、英雄、关系、背包或设置。取消设置和逐层返回保留出发地点。右下另保留回日程入口。
