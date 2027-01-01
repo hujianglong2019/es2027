@@ -540,7 +540,7 @@ namespace ESportsClub.Editor
                 Count(packedLeague, member, 4, 2) == 0, "Cancelling either dialog must preserve the materials and reward.");
             Click("Claim FPS Map Research");
             var single = home.GetComponentsInChildren<Button>().Single(button => button.name.StartsWith("FPS Replacement Row ") &&
-                button.GetComponentInChildren<Text>().text.EndsWith("× 1"));
+                button.transform.Find("Name").GetComponent<Text>().text == "Mirage");
             Click(single.name);
             Click("Apply FPS Replacement");
             Click("Confirm FPS Research Action");
@@ -633,7 +633,7 @@ namespace ESportsClub.Editor
                 Click("Next Replacement Page");
                 Click("FPS Replacement Row 0");
                 Click("Previous Replacement Page");
-                Require(CareerButton(home, "FPS Replacement Row 1").GetComponentInChildren<Text>().text.StartsWith("Forget × 1") &&
+                Require(CareerButton(home, "FPS Replacement Row 1").transform.Find("Select").gameObject.activeSelf &&
                     home.GetComponentsInChildren<Text>().Single(t => t.name == "Capacity Preview").text.Contains(
                         $"{capacity} + 3 − 4 = {capacity - 1} / {capacity}"), "The selection must persist between pages.");
                 Click("Apply FPS Replacement");

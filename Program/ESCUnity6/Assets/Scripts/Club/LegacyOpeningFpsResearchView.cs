@@ -1,6 +1,5 @@
 using System;
 using System.Linq;
-using System.Collections.Generic;
 using ESportsClub.Simulation;
 using UnityEngine;
 using UnityEngine.Events;
@@ -316,78 +315,96 @@ namespace ESportsClub.Club
             int member = project.memberId;
             bool skills = project.IsSkill;
             var snapshot = skills ? model.Learned(member).ToArray() : Array.Empty<Research.LearnedSkill>();
-            var entries = skills
-                ? snapshot.Select(s => (Map: s.mapId, Level: Research.SkillLevel(s.skillId), Count: 1, Skill: s.skillId)).ToArray()
-                : LegacyFpsBattlefield.AvailableMaps.SelectMany(map => Enumerable.Range(1, 5)
-                    .Select(tier => (Map: map.MapId, Level: tier, Count: model.Count(member, map.MapId, tier), Skill: 0)))
-                    .Where(entry => entry.Count > 0).ToArray();
             long used = skills ? model.UsedSkillCapacity(member) : model.KnowledgeCount(member);
+            bool stacks = !skills && used > Research.Capacity;
+            var entries = skills
+                ? snapshot.Select(s => (Map: s.mapId, Level: Research.SkillLevel(s.skillId), Count: 1)).ToArray()
+                : (stacks ? model.MapMaterials(member) : MaterialCards(member))
+                    .Select(m => (Map: m.mapId, Level: m.level, Count: m.count)).ToArray();
             int limit = skills ? model.SkillCapacity(member) : Research.Capacity;
             int cost = skills ? Research.SkillCost(project.level) : 1;
             var selected = new int[entries.Length];
             int page = 0;
-            const int pageSize = 6;
+            int pageSize = skills ? 6 : Research.Capacity;
             int pages = Math.Max(1, (entries.Length + pageSize - 1) / pageSize);
             var overlay = Rect("FPS Research Replacement", root, Vector2.zero, Vector2.one);
             picker = overlay.gameObject;
-            picker.AddComponent<Image>().color = new Color(0, 0, 0, .85f);
+            picker.AddComponent<Image>().color = new Color(0, 0, 0, .20f);
+            LegacyOpeningModalBackdrop.Show(overlay, .68f);
             var font = details.font;
             void Return() => LegacyOpeningResearchForm.Dismiss(overlay.gameObject);
-            var frame = CreateCenter(overlay, font, Localize("腾出容量", "Free up space"), "Close FPS Replacement", Return);
-            FitCenter(frame);
-            var panel = frame.Find("Bg");
-            Label("Reward", panel, font, project.memberName + " · " + ProjectName(project), 24,
-                new Vector2(.08f, .88f), new Vector2(.92f, .97f));
-            var summary = Label("Capacity Preview", panel, font, "", 20, new Vector2(.06f, .76f), new Vector2(.94f, .88f));
-            var counter = Label("Page", panel, font, "", 18, new Vector2(.43f, .135f), new Vector2(.57f, .195f));
-            var rows = new Button[pageSize];
-            var icons = new Image[pageSize];
-            var sprites = skills ? Resources.LoadAll<Sprite>("UI/fps").ToDictionary(sprite => sprite.name) : null;
-            Button back = null, forward = null, accept = null;
-            back = AddButton("Previous Replacement Page", panel, font, Localize("上一页", "Previous"),
-                new Vector2(.25f, .135f), new Vector2(.42f, .195f), () => { page--; Draw(); });
-            forward = AddButton("Next Replacement Page", panel, font, Localize("下一页", "Next"),
-                new Vector2(.58f, .135f), new Vector2(.75f, .195f), () => { page++; Draw(); });
-            AddButton("Cancel FPS Replacement", panel, font, Localize("返回研发", "Back to research"),
-                new Vector2(.1f, .035f), new Vector2(.34f, .11f), Return);
             string action = Localize("遗忘并领取", "Forget and claim");
-            accept = AddButton("Apply FPS Replacement", panel, font, action,
-                new Vector2(.60f, .035f), new Vector2(.90f, .11f), Review);
-            for (int i = 0; i < rows.Length; i++)
+            var form = new LegacyOpeningResearchForm(overlay, font, "fps_skill_forget", "FPS Replacement",
+                new[] { "Player", "Map", "Konwledge", "Skill" }, Review, Return);
+            form.View.anchoredPosition = Vector2.zero;
+            FitCenter(form.View);
+            form.Begin(Localize("腾出容量", "Free up space"), Localize("领取成果", "Research result"),
+                Localize("选择要遗忘的地图理解", "Choose map knowledge to forget"), "",
+                Localize("选择要遗忘的技巧", "Choose skills to forget"));
+            form.ShowPlayers(new[] { CurrentMember() }, 0, _ => { }, null);
+            form.Players[0].GetComponent<Button>().interactable = false;
+            form.Confirm.name = "Apply FPS Replacement";
+            form.Cancel.name = "Cancel FPS Replacement";
+            SetCaption(form.Confirm, "遗忘并领取", "Forget and claim");
+            SetCaption(form.Cancel, "返回研发", "Back to research");
+            var close = form.View.Find("UICenter/Btn_Close");
+            close.gameObject.SetActive(true);
+            LegacyOpeningSocialPanel.Wire(close, "Close FPS Replacement", Return);
+
+            // As in UIFpsSkillForget, show one icon per unit. Only over-capacity
+            // inventories need stacks to avoid truncating the exchange to 45 units.
+            var section = form[skills ? 3 : 1];
+            section.Find("Toggle").gameObject.SetActive(false);
+            var grid = (section.Find("Row1") ?? section.Find("Items")).GetComponent<GridLayoutGroup>();
+            if (skills || stacks)
+                grid.cellSize += new Vector2(0, 34);
+            var reward = Label("Reward", form[0], font, project.memberName + " · " + ProjectName(project),
+                23, Vector2.zero, Vector2.one, TextAnchor.MiddleLeft);
+            Place(reward.transform, 161, 44, 870, 38);
+            var summary = Label("Capacity Preview", form[0], font, "", 20,
+                Vector2.zero, Vector2.one, TextAnchor.MiddleLeft);
+            Place(summary.transform, 161, 85, 870, 75);
+
+            Button PageButton(string name, string cn, string en, int delta, float left)
             {
-                int slot = i;
-                float top = .75f - .09f * i;
-                rows[i] = AddButton("FPS Replacement Row " + i, panel, font, "",
-                    new Vector2(.14f, top - .077f), new Vector2(.90f, top), () =>
-                    {
-                        int index = page * pageSize + slot;
-                        if (selected[index] > 0)
-                            selected[index] = 0;
-                        else if (skills)
-                            selected[index] = 1;
-                        else
-                            selected[index] = (int)Math.Min(entries[index].Count, Math.Max(0L, After() - limit));
-                        Draw();
-                    });
-                if (skills)
-                {
-                    var icon = Rect("Skill", panel, new Vector2(.075f, top - .077f), new Vector2(.135f, top));
-                    icons[i] = icon.gameObject.AddComponent<Image>();
-                    icons[i].preserveAspect = true;
-                    icons[i].raycastTarget = false;
-                }
+                var node = UnityEngine.Object.Instantiate(form.Cancel.transform, section, false);
+                var button = LegacyOpeningSocialPanel.Wire(node, name, () => { page += delta; Draw(); });
+                SetCaption(button, cn, en);
+                Place(node, left, 0, 158, 36);
+                return button;
             }
+
+            Button back = null, forward = null;
+            var counter = Label("Page", section, font, "", 20, Vector2.zero, Vector2.one);
+            back = PageButton("Previous Replacement Page", "上一页", "Previous", -1, 303);
+            forward = PageButton("Next Replacement Page", "下一页", "Next", 1, 593);
+            foreach (var item in new[] { back.transform, forward.transform, counter.transform })
+                item.gameObject.SetActive(pages > 1);
             Draw();
 
             int Weight(int index) => skills ? Research.SkillCost(entries[index].Level) : 1;
             long After() => used + cost - selected.Select((count, i) => (long)count * Weight(i)).Sum();
 
+            void Toggle(int index)
+            {
+                if (selected[index] > 0)
+                    selected[index] = 0;
+                else if (!stacks)
+                {
+                    if (!skills)
+                        Array.Clear(selected, 0, selected.Length);
+                    selected[index] = 1;
+                }
+                else
+                    selected[index] = (int)Math.Min(entries[index].Count, Math.Max(0L, After() - limit));
+                Draw();
+            }
+
             void Draw()
             {
                 long after = After();
                 string usage = $"{used} + {cost} − {used + cost - after} = {after} / {limit}";
-                summary.text = Localize("选择要遗忘的项目 · 领取后用量 ", "Select what to forget · Usage after claim ") + usage +
-                    (after > limit ? Localize($"\n还需腾出 {after - limit} 容量", $"\nFree {after - limit} more to claim") : "");
+                summary.text = Localize("领取后用量 ", "Usage after claim ") + usage;
                 if (skills)
                 {
                     int before = Mathf.RoundToInt(model.Ak47CriticalBonus(member) * 100);
@@ -396,31 +413,54 @@ namespace ESportsClub.Club
                     summary.text += Localize($"\nAK47 爆头加成合计 +{before} → +{projected} 个百分点",
                         $"\nTotal AK47 headshot bonus +{before} → +{projected} percentage points");
                 }
-                accept.interactable = after <= limit;
+                long count = selected.Sum(n => (long)n);
+                form.Note.text = after > limit
+                    ? Localize($"已选 {count} 项，还需腾出 {after - limit} 点容量", $"Selected: {count} · Free {after - limit} more to claim")
+                    : Localize($"已选 {count} 项，领取后剩余 {limit - after} 点容量", $"Selected: {count} · Free after claim: {limit - after}");
+                form.Confirm.interactable = after <= limit;
                 back.interactable = page > 0;
                 forward.interactable = page + 1 < pages;
                 counter.text = $"{page + 1} / {pages}";
-                for (int i = 0; i < rows.Length; i++)
+                int visible = Math.Min(pageSize, entries.Length - page * pageSize);
+                Grid(section, visible, (card, slot) =>
                 {
-                    int index = page * pageSize + i;
-                    bool visible = index < entries.Length;
-                    rows[i].gameObject.SetActive(visible);
-                    if (skills)
-                        icons[i].gameObject.SetActive(visible);
-                    if (!visible)
-                        continue;
+                    int index = page * pageSize + slot;
                     var item = entries[index];
-                    if (skills)
-                        icons[i].sprite = sprites.GetValueOrDefault(Research.SkillIcon(item.Skill));
                     bool chosen = selected[index] > 0;
-                    rows[i].image.color = chosen ? new Color(.08f, .48f, .42f) : new Color(.21f, .32f, .44f);
-                    rows[i].interactable = chosen || after > limit;
-                    string name = $"{Research.MapName(item.Map)} · {Tier(item.Level)} · " +
-                        (skills ? Research.SkillName(item.Skill) + Localize($" · 占用 {Weight(index)}", $" · Cost {Weight(index)}")
-                            : Localize($"地图理解 × {item.Count}", $"Map knowledge × {item.Count}"));
-                    rows[i].GetComponentInChildren<Text>().text = chosen
-                        ? Localize($"将遗忘 × {selected[index]} · ", $"Forget × {selected[index]} · ") + name : name;
+                    var row = LegacyOpeningSocialPanel.Wire(card, "FPS Replacement Row " + slot, () => Toggle(index));
+                    row.interactable = (!skills && !stacks) || chosen || after > limit;
+                    if (skills)
+                    {
+                        DrawSkill(card, snapshot[index]);
+                        card.Find("Select").gameObject.SetActive(chosen);
+                        // Keep the original art at its 70-pixel height above the extra cost line.
+                        Place(card.Find("Icon"), 7, 5, 56, 56);
+                        Place(card.Find("Map"), 207, 5, 56, 56);
+                        Place(card.Find("Name"), 68, 0, 134, 35);
+                    }
+                    else
+                    {
+                        SelectableIcon(card, planImages[item.Map], Research.MapName(item.Map), chosen, item.Level);
+                        if (!stacks)
+                            return;
+                        Place(card.Find("value (1)"), (grid.cellSize.x - 113) * .5f, 113, 113, 23);
+                    }
+                    var detail = card.Find("Replacement Count")?.GetComponent<Text>() ??
+                        Label("Replacement Count", card, font, "", 18, Vector2.zero, Vector2.one);
+                    Place(detail.transform, 0, grid.cellSize.y - 32, grid.cellSize.x, 32);
+                    detail.text = skills
+                        ? $"{Research.MapName(item.Map)} · {Tier(item.Level)} · " + Localize($"占用 {Weight(index)}", $"Cost {Weight(index)}")
+                        : chosen ? $"−{selected[index]} / {item.Count}" : $"× {item.Count}";
+                });
+                int height = Rows(section, visible);
+                if (pages > 1)
+                {
+                    Place(back.transform, 303, height, 158, 36);
+                    Place(forward.transform, 593, height, 158, 36);
+                    Place(counter.transform, 461, height, 132, 36);
+                    height += 50;
                 }
+                form.SetRows(skills ? 0 : height, 0, skills ? height : 0);
             }
 
             void Review()

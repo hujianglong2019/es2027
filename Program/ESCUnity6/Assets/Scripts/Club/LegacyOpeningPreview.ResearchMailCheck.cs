@@ -144,6 +144,94 @@ namespace ESportsClub.Club
             return day;
         }
 
+        private IEnumerable InspectFpsExchanges(LegacyOpeningMailbox mail, Action<string> press, Func<string, Button> button,
+            Func<string, IEnumerable> capture, Action<bool, string> require)
+        {
+            // The mail's own replacement form is covered by FpsResult. Take the other route here.
+            foreach (int id in new[] { 2, 3 })
+            {
+                bool skills = id == 3;
+                var row = mail.ResultRow(true, id);
+                ScrollTo(row);
+                yield return null;
+                ClickStandalone(row.GetComponent<Button>());
+                yield return null;
+                press("View FPS Research From Mail");
+                yield return null;
+                string card = "Inspect FPS Project " + id;
+                ScrollTo((RectTransform)button(card).transform);
+                yield return null;
+                press(card);
+                yield return null;
+                string claim = skills ? "Claim FPS Skill Research" : "Claim FPS Map Research";
+                press(claim);
+                foreach (var step in capture("Replacement" + id)) yield return step;
+                var tile = button("FPS Replacement Row 0").transform;
+                require(tile.Find(skills ? "Map" : "Icon/Icon").GetComponent<Image>().sprite != null &&
+                    !tile.Find("Select").gameObject.activeSelf && !button("Apply FPS Replacement").interactable &&
+                    (skills || home.GetComponentsInChildren<Button>().Count(b =>
+                        b.name.StartsWith("FPS Replacement Row ", StringComparison.Ordinal)) == Fps.Capacity),
+                    "Show the original inventory tile with its map, amount and idle state.");
+                if (skills)
+                {
+                    press("Next Replacement Page");
+                    yield return null;
+                    press("FPS Replacement Row 1");
+                    yield return null;
+                    press("Previous Replacement Page");
+                    yield return null;
+                    require(!button("FPS Replacement Row 1").transform.Find("Select").gameObject.activeSelf &&
+                        button("Apply FPS Replacement").interactable, "A choice belongs to its page.");
+                    press("Next Replacement Page");
+                    yield return null;
+                }
+                else
+                {
+                    press("FPS Replacement Row 0");
+                    yield return null;
+                    press("FPS Replacement Row 1");
+                    yield return null;
+                    require(!tile.Find("Select").gameObject.activeSelf &&
+                        button("FPS Replacement Row 1").transform.Find("Select").gameObject.activeSelf,
+                        "Change the single material choice without an extra deselect action.");
+                    press("Close FPS Replacement");
+                    yield return null;
+                    require(league.FpsResearch.KnowledgeCount(league.FpsResearch.Find(id).memberId) == Fps.Capacity,
+                        "Closing a draft must retain map knowledge.");
+                    press(claim);
+                    yield return null;
+                    require(!button("Apply FPS Replacement").interactable, "Reopen with no stale selection.");
+                    press("FPS Replacement Row 0");
+                }
+                foreach (var step in capture("Selected" + id)) yield return step;
+                var pick = button(skills ? "FPS Replacement Row 1" : "FPS Replacement Row 0").transform;
+                var preview = home.GetComponentsInChildren<Text>().Single(t => t.name == "Capacity Preview");
+                require(pick.Find("Select").gameObject.activeSelf &&
+                    preview.cachedTextGenerator.characterCountVisible >= preview.text.Length &&
+                    preview.text.Contains(skills ? " + 2 − 2 " : "45 + 1 − 1 = 45 / 45"),
+                    "Preview the selected quantity and the resulting capacity before exchange.");
+                press("Apply FPS Replacement");
+                foreach (var step in capture("Confirm" + id)) yield return step;
+                press("Cancel FPS Research Action");
+                yield return null;
+                require(league.FpsResearch.Find(id).state == Fps.State.Ready && pick.Find("Select").gameObject.activeInHierarchy,
+                    "Cancelling the warning keeps this draft and pending reward.");
+                press("Apply FPS Replacement");
+                yield return null;
+                press("Confirm FPS Research Action");
+                foreach (var step in capture("Claimed" + id)) yield return step;
+                var restored = recoverySave.Load().Restore().League.FpsResearch;
+                int owner = restored.Find(id).memberId;
+                require(restored.Find(id).state == Fps.State.Claimed && !restored.TryClaim(id) &&
+                    (skills ? restored.Learned(owner).Count(skill => skill.mapId == 4) == 1 &&
+                        restored.UsedSkillCapacity(owner) <= restored.SkillCapacity(owner) :
+                        restored.Count(owner, 4, 1) == Fps.Capacity - 1 && restored.Count(owner, 4, 2) == 1),
+                    "Persist only the selected exchange once.");
+                press("Close FPS Map Research");
+                yield return null;
+            }
+        }
+
         private IEnumerator InspectResearchLetters(string phase, Action<string> press, Func<string, Button> button,
             Func<string, string> snapshot, Action<bool, string> require)
         {
@@ -400,6 +488,8 @@ namespace ESportsClub.Club
                             restored.MobaResearch.Projects[0].Status == Moba.State.Discarded &&
                                 !restored.MobaResearch.TryLearn(id, out _) && !restored.MobaResearch.TryDiscard(id),
                             "A discarded result cannot be claimed or discarded again after reload.");
+                        if (fps)
+                            foreach (var step in InspectFpsExchanges(mail, press, button, Capture, require)) yield return step;
                         press("Close Mailbox");
                         yield break;
                     }
