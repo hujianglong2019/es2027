@@ -351,6 +351,7 @@ namespace ESportsClub.Editor
             if (string.IsNullOrEmpty(folder))
                 throw new InvalidOperationException("Supply a separate folder for the desktop sponsor samples.");
             System.IO.Directory.CreateDirectory(folder);
+            ExportOpeningSigning(folder);
             VerifyFpsPlayoffBonus(folder);
             var (league, offer, _) = TwoSeasonSponsorClub(false);
             var march = new DateTime(league.OpeningDate.Year, 3, 1);
@@ -368,6 +369,23 @@ namespace ESportsClub.Editor
             InvokeRegionalCup(league, "AdvanceLeagueSponsors", winter);
             WriteSponsorSample(folder, league, "MobaRenewalPair", winter.AddDays(1));
             Debug.Log("Exported FPS league result and sponsor payment samples.");
+        }
+
+        private static void ExportOpeningSigning(string folder)
+        {
+            // Reproduce the first receipt with an actual offer, without editing the ledger or seeding a payment.
+            const int key = 8003;
+            var (club, offer, _) = FindSponsorClub(false, quote => (int)ReadRegionalCup(quote, "Key") == key);
+            var day = new DateTime(club.OpeningDate.Year, 1, 23);
+            var sponsors = ReadRegionalCup(club, "LeagueSponsors");
+            long before = club.Balance;
+            Require((int)ReadRegionalCup(offer, "SponsorId") == 20 && (int)ReadRegionalCup(offer, "Months") == 6 &&
+                (long)InvokeRegionalCup(sponsors, "SigningAmount", offer) == 50000, "Check the six-month opening quote.");
+            WriteSponsorSample(folder, club, "MobaOpeningOffer", day);
+            Require((bool)InvokeRegionalCup(sponsors, "TrySign", key, day) &&
+                !(bool)InvokeRegionalCup(sponsors, "TrySign", key, day) && club.Balance == before + 50000,
+                "The first signing pays once and leaves no second transfer.");
+            WriteSponsorSample(folder, club, "MobaOpeningSigning", day);
         }
 
         private static void WriteSponsorSample(string folder, LegacyOpeningLeague club, string name, DateTime day)

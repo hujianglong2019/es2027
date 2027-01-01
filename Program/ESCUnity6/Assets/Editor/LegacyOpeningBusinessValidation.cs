@@ -22,7 +22,11 @@ namespace ESportsClub.Editor
         }
 
         private static (LegacyOpeningLeague League, object Offer, Func<LegacyOpeningLeague> Restart)
-            TwoSeasonSponsorClub(bool fromMail)
+            TwoSeasonSponsorClub(bool fromMail) => FindSponsorClub(fromMail, offer =>
+                (int)ReadRegionalCup(offer, "Months") == 12 && (int)ReadRegionalCup(offer, "PromotionBonus") > 0);
+
+        private static (LegacyOpeningLeague League, object Offer, Func<LegacyOpeningLeague> Restart)
+            FindSponsorClub(bool fromMail, Func<object, bool> matches)
         {
             var config = LegacyOpeningConfig.Load("CHN", LegacyOpeningConfig.Game.MOBA, 2,
                 fromMail ? LegacyOpeningConfig.Finance.Rich : LegacyOpeningConfig.Finance.Normal);
@@ -47,10 +51,9 @@ namespace ESportsClub.Editor
                     league.OpeningDate.AddDays(1));
                 var candidates = RegionalCupItems(offers).ToArray();
                 if (!fromMail || candidates.Length == 3)
-                    chosen = candidates.FirstOrDefault(offer => (int)ReadRegionalCup(offer, "Months") == 12 &&
-                        (int)ReadRegionalCup(offer, "PromotionBonus") > 0);
+                    chosen = candidates.FirstOrDefault(matches);
             }
-            Require(chosen != null, "The original sponsor pool must offer a two-season contract with a promotion bonus.");
+            Require(chosen != null, "The original sponsor pool must offer the requested terms.");
             return (league, chosen, () => OpenClub(chosenSeed));
         }
 
