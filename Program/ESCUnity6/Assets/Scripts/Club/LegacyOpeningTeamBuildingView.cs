@@ -366,8 +366,9 @@ namespace ESportsClub.Club
                 bool busy = model.IsBusy(member.Id);
                 bool rowLocked = !organizer && !hasOrganizer;
                 bool unavailable = !rowLocked && model.ParticipantBlock(activity.Id, member.Id, organizer, first).Length != 0;
-                card.GetComponent<Button>().interactable = !rowLocked && !unavailable &&
-                    (organizer || picked || selected.Count < activity.MaxMembers);
+                // Player2/Bg calls ShowUITeamMember even when Select refuses another guest at the limit.
+                // SelectMember enforces the cap while leaving eligible portraits available for inspection.
+                card.GetComponent<Button>().interactable = !rowLocked && !unavailable;
                 card.Find("select").gameObject.SetActive(picked);
                 card.Find("busy").gameObject.SetActive(busy);
                 card.Find("waring").gameObject.SetActive(unavailable && !busy);

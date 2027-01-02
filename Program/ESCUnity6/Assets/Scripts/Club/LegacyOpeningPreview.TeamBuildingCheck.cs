@@ -743,8 +743,42 @@ namespace ESportsClub.Club
             require(Mathf.Approximately(planner.content.sizeDelta.y, 1147) && planner.verticalNormalizedPosition > .99f &&
                 !button("Start Team Activity").IsInteractable() && state.TeamRelations.ActivePlans.Count == 0,
                 "Reopening mid-animation must restore the catalog and discard the unconfirmed plan.");
+            // The second initial activity (6) accepts all relationships and has four seats including its organizer.
+            long balance = state.Balance;
+            pick("Team Activity 1");
+            yield return null;
+            pick("Team Activity Organizer " + last);
+            yield return null;
+            for (int slot = 0; slot < 3; slot++)
+            {
+                pick("Team Activity Member " + slot);
+                yield return null;
+            }
+            var summary = planner.content.Find("Summary/Content").GetComponent<Text>();
+            string originalParty = summary.text;
+            bool Picked(int slot) => button("Team Activity Member " + slot).transform.Find("select").gameObject.activeInHierarchy;
+            require(button("Start Team Activity").IsInteractable() && button("Team Activity Member 3").IsInteractable() &&
+                Picked(0) && Picked(1) && Picked(2) && !Picked(3), "A full group must still allow inspecting eligible players.");
+            pick("Team Activity Member 3");
+            foreach (var step in capture("FullPartyInspect")) yield return step;
+            require(fixture.GetComponentsInChildren<Text>().Single(t => t.name == "Relation Member Name").text ==
+                LegacyOpeningCommunicationView.MemberName(roster[3]) && summary.text == originalParty &&
+                Picked(0) && Picked(1) && Picked(2) && !Picked(3) && button("Start Team Activity").IsInteractable(),
+                "Inspecting a fifth player must not displace a guest or overbook the group.");
+            press("Close Relation Sidebar");
+            yield return null;
+            require(summary.text == originalParty && button("Team Activity Organizer " + last)
+                .transform.Find("select").gameObject.activeInHierarchy, "Closing the inspection must preserve the draft.");
+            pick("Team Activity Member 0");
+            yield return null;
+            pick("Team Activity Member 3");
+            foreach (var step in capture("FullPartySwap")) yield return step;
+            require(!Picked(0) && Picked(1) && Picked(2) && Picked(3) && summary.text != originalParty &&
+                button("Start Team Activity").IsInteractable(), "Fill the seat only after explicitly freeing it.");
             press("Cancel Team Building");
             yield return null;
+            require(state.TeamRelations.ActivePlans.Count == 0 && state.Balance == balance &&
+                button("Close Relation Sidebar") == null, "Cancelling the new group must close the profile and book nothing.");
             press("Close Team Relations");
             yield return null;
             // The opening coach need not unlock activities 11 or 12. Use a separate
