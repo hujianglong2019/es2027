@@ -4,6 +4,7 @@ using System.Collections;
 using System.IO;
 using System.Linq;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace ESportsClub.Club
@@ -33,6 +34,15 @@ namespace ESportsClub.Club
                 entry.appearancePromise = lineupDays[i] > 0;
                 entry.waitingUntilTicks = lineupDays[i] > 0 ? day.AddDays(lineupDays[i]).Ticks : 0;
                 entry.discontentUntilTicks = day.AddDays(60).Ticks;
+                if (i == 2)
+                {
+                    // This is the advice card opened below. Preserve both conversations above three timed effects.
+                    entry.promotionMoodUntilTicks = day.AddDays(3).Ticks;
+                    entry.matchMood = -1;
+                    entry.matchMoodUntilTicks = day.AddDays(1).Ticks;
+                    entry.emotion = LegacyOpeningTeamRelations.EmotionState.Low;
+                    entry.moodUntilTicks = day.AddDays(4).Ticks;
+                }
                 players[id] = entry;
                 saved.salaryConcerns[i] = new LegacyOpeningTeamRelations.SalaryConcern
                 {
@@ -67,6 +77,47 @@ namespace ESportsClub.Club
             foreach (var step in capture("Relations")) yield return step;
             require(button("Discuss Player Salary Again") != null && button("Discuss Player Lineup Again") != null,
                 "Both waiting events must remain accessible.");
+            const string toggle = "Toggle Player Salary Emotion";
+            var scroll = button(toggle).transform.parent.Find("Items").GetComponent<ScrollRect>();
+            Transform[] Rows() => scroll.content.Cast<Transform>().Where(t => t.gameObject.activeInHierarchy).ToArray();
+            var rows = Rows();
+            require(rows.Length == 5 && rows.Skip(2).Select(t => t.name).SequenceEqual(new[]
+                { "Promotion Emotion Item", "Match Emotion Item", "Personal Emotion Item" }) &&
+                rows.Skip(2).All(t => !t.GetComponentInChildren<Button>().IsInteractable()) &&
+                rows[3].Find("Content/Time").GetComponent<Text>().text == LegacyTitleGameSettings.Localize("1 天", "1 day") &&
+                button("Discuss Player Salary Again").IsInteractable() && scroll.isActiveAndEnabled,
+                "List both concerns first and keep the three timed effects read-only, including a last-day loss.");
+            var viewport = scroll.viewport;
+            var pointer = new PointerEventData(EventSystem.current)
+            {
+                position = RectTransformUtility.WorldToScreenPoint(scroll.GetComponentInParent<Canvas>().worldCamera,
+                    viewport.TransformPoint(viewport.rect.center)),
+                scrollDelta = Vector2.down * 12
+            };
+            var hits = new System.Collections.Generic.List<RaycastResult>();
+            EventSystem.current.RaycastAll(pointer, hits);
+            require(hits.Count > 0 && ExecuteEvents.ExecuteHierarchy(hits[0].gameObject, pointer, ExecuteEvents.scrollHandler)
+                == scroll.gameObject, "Scroll the visible mood panel without zooming the relationship graph.");
+            foreach (var step in capture("MoodEffects")) yield return step;
+            var last = rows[4].Find("Content");
+            require(scroll.verticalNormalizedPosition < .01f && viewport.rect.Contains(viewport.InverseTransformPoint(last.position)) &&
+                last.GetComponent<Text>().text == LegacyTitleGameSettings.Localize("代言让我心情不佳。", "Feeling low after an endorsement.") &&
+                last.Find("Time").GetComponent<Text>().text == LegacyTitleGameSettings.Localize("4 天", "4 days"),
+                "Reach the endorsement at the bottom with its own deadline.");
+            press(toggle);
+            yield return null;
+            require(Rows().Length == 0 && button("Discuss Player Salary Again") == null, "Fold the entire emotion list.");
+            press(toggle);
+            yield return null;
+            require(Rows().SequenceEqual(rows) && scroll.content.anchoredPosition.y < .01f,
+                "Expanding must reuse each row once and return to the conversations.");
+            press("Team Relation Member 0");
+            yield return null;
+            require(Rows().Length == 2, "Changing focus must clear all three effects.");
+            press("Team Relation Member 2");
+            yield return null;
+            require(Rows().SequenceEqual(rows) && button("Discuss Player Salary Again").IsInteractable(),
+                "Re-selecting the player must restore the same effects and salary conversation.");
             press("Close Team Relations");
             yield return null;
             press("Advice Dialogue " + ids[4]);

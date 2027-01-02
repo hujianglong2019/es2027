@@ -2538,25 +2538,30 @@ namespace ESportsClub.Editor
             Require(Mood() == "Excited" && Math.Abs(Modifier() - 1f) < 0.0001f &&
                 ((string)Invoke(relations, "MatchMoodSummary", id)).Contains("3"),
                 "The independent three-day match effect must survive serialization.");
-            void CheckEffect(int language, DateTime day, string expected)
+            void CheckEffect(int language, DateTime day, string reason, string mood, string remaining)
             {
                 PlayerPrefs.SetInt("ESC2027.Language", language);
                 Invoke(home, "Show", league, day);
                 Invoke(home, "OpenTeamRelationsForPlayer", id);
-                Require(home.GetComponentsInChildren<Text>().Single(label => label.name == "Match Mood Effect").text == expected,
-                    "The selected player must show the source and remaining duration separately from total mood.");
+                var row = home.GetComponentsInChildren<Transform>().SingleOrDefault(t => t.name == "Match Emotion Item");
+                var body = row?.Find("Content");
+                Require(reason == null ? row == null : body != null && body.GetComponent<Text>().text == reason &&
+                    body.Find("Status").GetComponent<Text>().text == mood && body.Find("Time").GetComponent<Text>().text == remaining &&
+                    !body.GetComponentInChildren<Button>().IsInteractable(),
+                    "The match row must show its own reason, mood and time without starting a dialogue, then expire.");
                 FindButton(home, "Close Team Relations").onClick.Invoke();
             }
-            CheckEffect(0, Semi, "比赛影响：兴奋，剩余3天");
-            CheckEffect(1, Semi, "Match effect: Excited (3 days left)");
+            CheckEffect(0, Semi, "赢得比赛，非常兴奋。", "兴奋", "3 天");
+            CheckEffect(1, Semi, "Won the match. Very excited.", "Excited", "3 days");
             Invoke(relations, "AdvanceThrough", Semi.AddDays(2));
             Require(Mood() == "Excited" && ((string)Invoke(relations, "MatchMoodSummary", id)).Contains("1"),
                 "The match effect includes the second day after the fixture.");
-            CheckEffect(1, Semi.AddDays(2), "Match effect: Excited (1 day left)");
+            CheckEffect(1, Semi.AddDays(2), "Won the match. Very excited.", "Excited", "1 day");
             Invoke(relations, "AdvanceThrough", Semi.AddDays(3));
             Require(Mood() == "Calm" && (string)Invoke(relations, "MatchMoodSummary", id) == "",
                 "An expired match effect must leave the team screen and the ability calculation.");
             var day = Semi.AddDays(3);
+            CheckEffect(1, day, null, null, null);
             var costType = relations.GetType().GetMethod("ApplyEndorsementCost", Internal).GetParameters()[1].ParameterType;
             Invoke(relations, "ApplyEndorsementCost", id, Enum.Parse(costType, "CostLowEmotion"), 4, day);
             Invoke(relations, "ApplyMatchMood", id, day, true, 0f, 1f);

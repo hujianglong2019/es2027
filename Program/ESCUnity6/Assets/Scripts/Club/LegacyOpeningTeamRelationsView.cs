@@ -28,7 +28,7 @@ namespace ESportsClub.Club
         private readonly LegacyOpeningTrainingSidebar profile;
         private LegacyOpeningContractMarketView profileContract;
         private readonly Text[] activeRows = new Text[LegacyOpeningRecruitment.RosterLimit];
-        private readonly Text date, relationTitle, relationStatus, matchMood;
+        private readonly Text date, relationTitle, relationStatus;
 
         private LegacyOpeningLeague league;
         private LegacyOpeningTeamRelations model;
@@ -102,8 +102,6 @@ namespace ESportsClub.Club
             relationTitle.name = "Selected Relation Member";
             Place(relationTitle.transform, 12, 0, 178, 34);
             relationTitle.alignment = TextAnchor.MiddleLeft;
-            matchMood = Label("Match Mood Effect", relationshipPanel, font, "", 17, Vector2.zero, Vector2.one,
-                TextAnchor.MiddleCenter);
             relationStatus = Label("Selected Relation Status", relationshipPanel, font, "", 18, Vector2.zero, Vector2.one,
                 TextAnchor.MiddleLeft);
             Place(relationStatus.transform, 12, 34, 214, 50);
@@ -293,7 +291,7 @@ namespace ESportsClub.Club
                 graph.content.gameObject.SetActive(false);
                 findTeammate.gameObject.SetActive(false);
                 relationTitle.text = Localize("暂无队员", "No players");
-                matchMood.text = relationStatus.text = "";
+                relationStatus.text = "";
                 concerns?.Show(model, 0);
                 return;
             }
@@ -315,8 +313,6 @@ namespace ESportsClub.Club
                 findTeammate.GetComponentInChildren<Text>().text = Localize(
                     $"按要求补强 · 已有 {target.Have}/{target.Required} 人", $"Find teammates · {target.Have}/{target.Required}");
             }
-            matchMood.text = model.MatchMoodSummary(focusedMember);
-            Place(matchMood.transform, 190, 1, claim > 0 ? 270 : 524, 34);
             string morale = LegacyOpeningTeamRelations.MoraleName(model.GetMoraleState(focusedMember));
             string emotion = LegacyOpeningTeamRelations.MoodName(model.GetEmotion(focusedMember));
             string concern = model.RenewalConcernSummary(focusedMember);

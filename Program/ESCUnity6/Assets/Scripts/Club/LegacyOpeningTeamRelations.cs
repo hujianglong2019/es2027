@@ -253,18 +253,29 @@ namespace ESportsClub.Club
             };
         }
 
-        internal string MatchMoodSummary(int memberId)
+        internal (int PromotionDays, EmotionState Match, int MatchDays, EmotionState Personal, int PersonalDays)
+            MoodEffects(int memberId)
         {
             if (!players.TryGetValue(memberId, out var player))
-                return "";
-            int promotionDays = (int)((player.promotionMoodUntilTicks - through.Ticks) / TimeSpan.TicksPerDay);
+                return default;
+            int Days(long expiry) => expiry > through.Ticks ? (int)((expiry - through.Ticks) / TimeSpan.TicksPerDay) : 0;
+            var match = player.matchMood switch
+            {
+                2 => EmotionState.Excited, -1 => EmotionState.Low, -2 => EmotionState.Sad, _ => EmotionState.Calm
+            };
+            return (Days(player.promotionMoodUntilTicks), match, Days(player.matchMoodUntilTicks),
+                player.emotion, Days(player.moodUntilTicks));
+        }
+
+        internal string MatchMoodSummary(int memberId)
+        {
+            var (promotionDays, effect, days, _, _) = MoodEffects(memberId);
             string promotion = promotionDays > 0 ? Localize($"联赛晋级：兴奋，剩余{promotionDays}天",
                 $"Promotion: Excited ({promotionDays} {(promotionDays == 1 ? "day" : "days")} left)") : "";
-            if (player.matchMoodUntilTicks <= through.Ticks)
+            if (days <= 0)
                 return promotion;
-            int days = (int)((player.matchMoodUntilTicks - through.Ticks) / TimeSpan.TicksPerDay);
-            string mood = MoodName(player.matchMood > 0 ? EmotionState.Excited : EmotionState.Low);
-            string match = player.matchMood == -2
+            string mood = MoodName(effect);
+            string match = effect == EmotionState.Sad
                 ? Localize($"好友离队：悲伤，剩余{days}天", $"Friend left: Sad ({days} {(days == 1 ? "day" : "days")} left)")
                 : Localize($"比赛影响：{mood}，剩余{days}天", $"Match effect: {mood} ({days} {(days == 1 ? "day" : "days")} left)");
             return promotionDays > 0 ? promotion + "\n" + match : match;
