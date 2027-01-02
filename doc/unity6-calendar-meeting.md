@@ -1,5 +1,12 @@
 # 经理日历的交锋记录
 
+## 1 月 2 日　从日期进入联赛或同日对局
+
+4f41f11a 对照 UICalenderDay.ShowMatch、UICompetitionIcon、UITMPTextSelector。原日历的简称关联赛事，对手名称关联球队。常规赛单场现可分别点简称、对手和日期，空日与多赛日不抢点击。工具栏的待赛入口沿用 game_main/Btn_Next，移到导航与继续游戏之间。页签复用 UICenter/TabsBg 的图和文字，叠加入口沿用迁移版功能。
+
+- [原版日历](../Program/ESCUnity6/Builds/Session-20261226/NativeUI/Test/ChineseCalendarB31/Calendar.png) · [原版联赛赛程](../Program/ESCUnity6/Builds/Session-20261226/NativeUI/Test/ChineseLeagueDesk31/LeagueSchedule.png)。同日其他场次为扩展入口，用 league_competition 的原赛程行显示时间、队徽、队名、排名和比分，两边均能下钻到选手后返回。FPS 只存胜负的多图后台赛不推测分数。
+- 输入 `978ff50e07319cef`。MOBA、FPS 各简中 720p 和英文 1080p，4 段 378 次输入、242 图。先查已赛五场，再查未来同日五场，旧分数已清且没有提前生成比赛结果。另有早期输入 `7a26701fa1715b63` 的 FpsCalendar 编辑器通过。[普通版复走](unity6-jan02-preview.md) · [底栏](../Program/ESCUnity6/Builds/Session-20261226/Review-02-1408/Standalone/Screens/MobaTableCalendarBack-zh-1280x720.png) · [联赛](../Program/ESCUnity6/Builds/Session-20261226/Review-02-1408/Standalone/Screens/FpsTableCalendarLeague-en-1920x1080.png) · [同日](../Program/ESCUnity6/Builds/Session-20261226/Review-02-1408/Standalone/Screens/MobaTableOtherMatches-zh-1280x720.png) · [未赛](../Program/ESCUnity6/Builds/Session-20261226/Review-02-1408/Standalone/Screens/FpsTableUpcoming-en-1920x1080.png) · [259 项校验](unity6-jan02-calendar-links.sha256)。
+
 2026-12-29 · [界面清单 UI08](unity6-ui-restoration.md) · [本机证据摘要](unity6-calendar-meeting.sha256)
 
 悬停单场比赛时，卡片下半区显示这个对手的已完赛交锋。原版 `UICalenderDayMatchItem` 对应 `UICalendar` 的 `detail/bg/fighthistory/Scroll View/Item`。用 `convert_club_panels.py --calendar-meeting` 单独转换这一行的 8 个对象，沿用赛事图、分隔线、双方队名和分色比分。每页两行，滚轮换页。新增日期、BO 和空历史提示。保留迁移字体和滚轮分页，未复刻原生拖动惯性。

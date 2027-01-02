@@ -1,5 +1,11 @@
 # 杯赛赛程与原版页签
 
+## 1 月 2 日　独木桥杯同日三轮即时榜
+
+3d28bac6 对照 UICupRoundRobin.Show、OnRankingUpdate 和 UICupRoundRobinTeamItem。抽签前仍预览奖金位置，单阶段循环赛一旦开打，全组赛完前不标最终名次。同胜场先排少赛者，场数相同沿用平均评分顺序。仅调整即时榜，不提前改变晋级或结算。
+
+输入 `82f6a42212c0a5a6`。CupMail 走三场实际 BO1，第一场可查战报并返回，终场只标两个获奖名次。[首战后](../Program/ESCUnity6/Builds/Session-20261226/Staff/CupMail-82f6a42212c0a5a6/plank-live-zh.png) · [全部完赛](../Program/ESCUnity6/Builds/Session-20261226/Staff/CupMail-82f6a42212c0a5a6/plank-final-en.png)。Win64 另用同日其他三场先完的可控情景，两项目简英 4 段 324 次输入，180 图。[MOBA](../Program/ESCUnity6/Builds/Session-20261226/Review-02-1407/Standalone/Screens/MobaDrawPlankLive-zh-1280x720.png) · [FPS](../Program/ESCUnity6/Builds/Session-20261226/Review-02-1407/Standalone/Screens/FpsDrawPlankLive-en-1920x1080.png) · [210 项校验](unity6-jan02-plank-places.sha256)。其他届次仍按实际参赛记录统计。
+
 ## 1 月 2 日　从赛前查看未抽签的轮次
 
 `cf6b1509`。01:24 普通版英文 en11–14 暴露两个问题。对阵页仍有通用文本行和矩形翻页，透过杯赛窗口还能看到赛前标题和阵容。详情、报名、翻页分别借用 UIPerGame 的详情、UIEmailContentCupSignUp 的报名操作和 UIFinance 的左右箭头。原版没有这一组扩展返回路径，沿用现有路径。签表未知队标取自 cup_schedule。未抽签也用 cup_record_item 展示轮次、日期、BO 局制与两侧待定，不预设胜者，禁用战报，回收行时清除上一局的点击。回到冠军之路保留该届筛选。

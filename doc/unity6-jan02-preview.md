@@ -1,5 +1,15 @@
 # 1 月 2 日 Win64 阶段试玩
 
+## 14:12 版
+
+[普通程序](../Program/ESCUnity6/Builds/Preview-20270102-1412/Win64/ESportsClub.exe) · [完整 ZIP](../Program/ESCUnity6/Builds/Preview-20270102-1412/ESportsClub-Preview-20270102-1412-Win64.zip) · [桌面和包体 31 项校验](unity6-jan02-desktop-1412.sha256)
+
+`4f41f11a`，隔离输入 `978ff50e07319cef` 共 4,561 项。ZIP 153,032,144 字节，SHA-256 `e35ff053179ef196aaa97826883e95eef6b4af4d0db06ab5943f71928269ad78`，干净解压逐项比对 150 份文件。
+
+- 普通程序读取 2 月 15 日独立的半决赛局间样本。放弃未应用的战术编辑后回到[原日历](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-1412R/screens/m09.jpg)，点 17 日简称查看[积分榜](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-1412R/screens/m10.jpg)，再查 3 日的[五场比分](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-1412R/screens/m12.jpg)和[对手成员](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-1412R/screens/m14.jpg)。返回[原比分](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-1412R/screens/m16.jpg)及[日历](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-1412R/screens/m17.jpg)，底栏进入[第二局](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-1412R/screens/m18.jpg)。完全退出后[重启](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-1412R/screens/r04.jpg)仍为 0 比 1，保留 MightyPole 与首局战报。两次进程返回 0，22 张小窗实屏。新建单独的继续游戏文件，原手动槽、设置文件不变。进程、游戏三项均为零音量，未听音。
+- 包含[日历](unity6-calendar-meeting.md)、[即时报名和名次](unity6-cup-schedule.md)、[签约核费](unity6-transfer-screens.md)、[分析师满员](unity6-free-agent-scout.md)、[禁选士气](unity6-manager-draft-detail.md)、[FPS 研发换图](unity6-fps-research-native.md)、[首薪之前的故事副本](unity6-story-free-time.md)和 13:14 后的其他主线提交。
+- 项目卡查选手与教练、赛季流水科目修订均在此包之后。本包未做最终放行。工作树其他分支的俱乐部场景试作不在上述构建中。
+
 ## 13:14 版
 
 [普通程序](../Program/ESCUnity6/Builds/Preview-20270102-1314/Win64/ESportsClub.exe) · [完整 ZIP](../Program/ESCUnity6/Builds/Preview-20270102-1314/ESportsClub-Preview-20270102-1314-Win64.zip) · [桌面 21 项](unity6-jan02-desktop-1314.sha256) · [包体与专项 315 项](unity6-jan02-preview-1314.sha256)

@@ -1,5 +1,12 @@
 # 经理禁选的双方资料与英雄技巧
 
+## 1 月 2 日　禁选两侧士气与已治疗的次局上场
+
+7ea3c87d 依原 UIBanPickNew、UIMoraleHint 及 UIMoraleDetail 接回两侧士气提示。本队可看原因，对手只显示档位。移开即关闭，建议和选手资料仍可点。[本队](../Program/ESCUnity6/Builds/Session-20261226/Review-02-1343/Standalone/Screens/MobaBenchNextDraftMorale-zh-1280x720.png) · [对手](../Program/ESCUnity6/Builds/Session-20261226/Review-02-1343/Standalone/Screens/MobaBenchNextRivalMorale-en-1920x1080.png)。
+
+- `0a57ae1857698cfd` 的 InjuryLineup 通过实际 BO1、受控 BO3 的诊断、付款一次、换人及撤回。Win64 的次局路径使用**已付治疗的构造进度**，从禁选打完次局。原 2 月 15 日样本没有康复项目，不能据此声称自然触发了治疗。原版 beTreated 不阻断上场，心理减半数值仍须另分来源核对。
+- 次局四组简英与 720p、1080p 交叉，另有两项目的常规续约及关系续约各两组。合计 12 段 568 次输入、346 图，[366 项校验](unity6-jan02-bp-morale-renew.sha256)。7ab31e15 将禁用详情检查与 UIHeroBanPickDetail 对齐，点已禁英雄不丢待定候选，关闭再开才清空。
+
 ## 1 月 2 日　局间换人与士气建议
 
 `c03f9b16` 按 UIHeroBanPickMemberDialog 处理换人后的同路建议，士气极差保留分路提示并明确不能使用技巧，较差时显示降低的熟练度。[替补警示](../Program/ESCUnity6/Builds/Session-20261226/Review-02-1310/Standalone/Screens/MobaBenchNextReserveBad-zh-1280x720.png)、[熟练度](../Program/ESCUnity6/Builds/Session-20261226/Review-02-1310/Standalone/Screens/MobaBenchNextSkilledPoor-en-1920x1080.png)。MobaBenchNext 简英各 720p 和 1080p 通过。[清单](unity6-jan02-preview-1314.sha256)

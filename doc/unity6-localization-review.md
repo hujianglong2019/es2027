@@ -2858,6 +2858,10 @@ Player Register 改为 Player Registration，增加与同屏其他未开放服�
 
 中文原混有 1st、Kills/场、Assists/场，改用“第 1 名”“场均击杀”“场均助攻”。英语使用 Kills per match、Assists per match，按出场数选择 match 或 matches。MVP 分值按赛季总击杀加 0.3 倍总助攻、除以至少为一的总死亡数计算，改称“赛季评分”，不再写作逐场平均。只修显示和文字适配，原赛果与计算保留。[双语实屏与名次](unity6-league-competition.md)。
 
+## L250　日历同日赛程与完赛数（2027 年 1 月 2 日）
+
+旧标题“AI 对局 / AI matches”、格内“AI 5/5”只说明后台模拟方式。实际入口可查当日其他俱乐部，分子是已结算场数。修订为“同日赛程 / Other matches”和“其他 5/5 / Other 5/5”。待赛不显示猜测比分。路径为经理日历 → 日期内右侧计数 → 对手 → 返回。[简中](../Program/ESCUnity6/Builds/Session-20261226/Review-02-1408/Standalone/Screens/MobaTableOtherMatches-zh-1280x720.png)、[英文](../Program/ESCUnity6/Builds/Session-20261226/Review-02-1408/Standalone/Screens/FpsTableCalendarBack-en-1920x1080.png)，4f41f11a 已过两项目两语言，详见[日历](unity6-calendar-meeting.md)。
+
 ## L249　赞助星级按显示值区分英文单复数（2027 年 1 月 2 日）
 
 `8b21cd3a`。原[1.00 stars](../Program/ESCUnity6/Builds/Session-20261226/Review-02-0812/Standalone/Screens/SponsorBrandsCupAppealStars-en-1280x720.png)在显示值恰为 1.00 时改用 [1.00 star](../Program/ESCUnity6/Builds/Session-20261226/Review-02-0822/Standalone/Screens/SponsorBrandsCupAppealStars-en-1280x720.png)。核对 [2.00 stars](../Program/ESCUnity6/Builds/Session-20261226/Review-02-0822/Standalone/Screens/SponsorBrandsLeagueAppealStars-en-1280x720.png)与 [1.80 stars](../Program/ESCUnity6/Builds/Session-20261226/Review-02-0822/Standalone/Screens/BusinessDetailsLeagueContractStars-en-1920x1080.png)，保留两位小数。简中仍显示“星”，不改星数、报价或收益。[普通程序双语](unity6-sponsor-brands.md)。

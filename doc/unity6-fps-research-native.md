@@ -1,5 +1,11 @@
 # 经理 FPS 研发 · 12 月 28 日
 
+## 1 月 2 日　研发换图及项目中途查人
+
+5522cbec 按 UIFPSMapKnowledgeResearch、UIFPSSkillResearch、UITeamTacticsDevelopSkillFps 的点击顺序恢复换图回二星、换材料重选首项技巧和可用教练、切人清地图筛选。材料不够时隐藏失效教练和摘要，研发中不能再次派工。简英存读 3 段 113 次输入、24 图，输入 `24752706da4d98a7`。[不足时的空状态](../Program/ESCUnity6/Builds/Session-20261226/Review-02-1351/Standalone/Screens/FpsResearchSkillShortfall-zh-1280x720.png) · [34 项校验](unity6-jan02-research-switch.sha256)。此部分已入 14:12 普通版。
+
+5acebaa2 后续接回 UITeamTacticsDevelopFps 的 Item/Doing/Member 和 Coach。点头像或姓名开资料，点卡片中部仍开项目。教练续约返回不改左侧选人。地图项目没有教练，到期待领时查人不自动领取。原赛后材料掉落只在编辑器打开，本次未引入。[选手](../Program/ESCUnity6/Builds/Session-20261226/Review-02-1412/Standalone/Screens/FpsResearchProjectPlayer-zh-1280x720.png) · [教练](../Program/ESCUnity6/Builds/Session-20261226/Review-02-1412/Standalone/Screens/FpsResearchProjectCoach-en-1920x1080.png) · [到期待领](../Program/ESCUnity6/Builds/Session-20261226/Review-02-1412/Standalone/Screens/FpsResearchProjectReady-zh-1280x720.png)。输入 `7adce1cc1d42efe2` 独立保存和简英重载 3 段 143 次输入、30 图，[40 项校验](unity6-jan02-research-projects.sha256)。查看项目成员晚于 14:12 包。
+
 ## 1 月 2 日　从完成信批量腾出地图容量
 
 `78b4206d` 补回满容量从邮件领取时的多选与全选，确认前核对库存，取消不扣，单项对比仍只替换一个。45/45 时全选后取消，再[选两份确认](../Program/ESCUnity6/Builds/Session-20261226/Review-02-1315/Standalone/Screens/FpsResultConfirmMapPair-zh-1280x720.png)并领取一份，读回一级 43 份、二级 1 份，共 44/45，原信不能再领。

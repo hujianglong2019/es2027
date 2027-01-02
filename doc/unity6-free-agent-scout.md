@@ -1,5 +1,11 @@
 # 自由选手身价栏考察
 
+## 1 月 2 日　考察满员时继续点击安排
+
+39bc93db 对照 UITransferObserverInvestigatePlayer 和 EMStaff。每人三项的限制保留，点击已满的分析师会弹出原单按钮提示，关闭保留目标。还有空位时引导换人，全满时提示取消或等候。原有任务可撤，不能安排第四项。
+
+输入 `ccbf9ea0ef81a5fd` 的隔离五人情景依次验前三人满、换第四人、全员满、取消、补满及写入次数。MOBA、FPS 各简中 720p 与英文 1080p，共 4 段 294 次输入、156 图。[单人已满](../Program/ESCUnity6/Builds/Session-20261226/Review-02-1401/Standalone/Screens/MobaFreeScoutInvestigatorFull-zh-1280x720.png) · [全员已满](../Program/ESCUnity6/Builds/Session-20261226/Review-02-1401/Standalone/Screens/FpsFreeScoutAllInvestigatorsFull-en-1920x1080.png) · [167 项校验](unity6-jan02-investigator.sha256)。
+
 2026-12-30，A12、UI73。代码 `68a3b59`，输入 `db0a1c11e89d5630`。可在 05:30 版试用。
 
 ## 从列表派单

@@ -1,5 +1,12 @@
 # 转会中心与自由市场还原
 
+## 1 月 2 日　自由签约前核费及取消后再谈
+
+原 UIContractPlayerNew.Transfer、SignPlayer 调出 UIFinanceExpense。EMDataFunction 与 EMTeamMemberContract 的再谈判断以第 15 日为界。现在直接接触、球探信入口都先核实签字费和为零的转会费。取消不扣钱、不扣耐心，原操作编号 0–4 不变，5 记录放弃本次签约。第 14 日仍不可谈，第 15 日再按实际资格开放。原选手如已签走，仍会拒绝。
+
+- 8f76a03a 在输入 `0a57ae1857698cfd` 通过 MOBA、FPS 两条报价和两条球探信，简中 720p、英文 1080p。8 段共 504 次输入、286 图。[核对 2,769](../Program/ESCUnity6/Builds/Session-20261226/Review-02-1342/Standalone/Screens/PlayerTermsPayment-zh-1280x720.png) · [1 月 24 日取消](../Program/ESCUnity6/Builds/Session-20261226/Review-02-1342/Standalone/Screens/PlayerTermsPausedSigning-zh-1280x720.png) · [球探推荐签入](../Program/ESCUnity6/Builds/Session-20261226/Review-02-1342/Standalone/Screens/MobaScoutMailSigned-en-1920x1080.png) · [301 项校验](unity6-jan02-free-sign.sha256)。
+- 同一确认层另过球员续约及关系触发的续约，见[禁选与续约清单](unity6-jan02-bp-morale-renew.sha256)。普通版未逐个复走上述报价。
+
 ## 1 月 2 日　自由签约和续约的报价反馈
 
 `01a207f0` 按 UIContractPlayerNew.ShowSmilePosition 还原七项条款历史反馈。悬停说明图标查看[中文说明](../Program/ESCUnity6/Builds/Session-20261226/Review-02-1149/Standalone/Screens/PlayerTermsContractHelp-zh-1280x720.png)或[英文说明](../Program/ESCUnity6/Builds/Session-20261226/Review-02-1149/Standalone/Screens/FpsRenewContractHelp-en-1920x1080.png)。拒绝后[当前报价](../Program/ESCUnity6/Builds/Session-20261226/Review-02-1149/Standalone/Screens/PlayerTermsOpinions-zh-1280x720.png)和[下拉列表](../Program/ESCUnity6/Builds/Session-20261226/Review-02-1149/Standalone/Screens/FpsRenewField1Option3-en-1920x1080.png)仅为已报过的选项显示表情，换到未尝试的选项不借用原评价。结算逻辑沿用原流程。
