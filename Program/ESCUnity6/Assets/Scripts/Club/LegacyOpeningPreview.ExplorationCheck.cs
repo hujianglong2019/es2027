@@ -3294,6 +3294,9 @@ namespace ESportsClub.Club
             press("Career Map Site 2");
             yield return null;
             require(Location() == start, "Could not return to the training room.");
+            var sceneImage = GetComponentsInChildren<RawImage>().Single(i => i.name == "Scene Artwork");
+            var roomTexture = sceneImage.texture;
+            var roomFrame = sceneImage.uvRect;
             press("Exit Career Free Time");
             yield return null;
             require(button("Open Player Career Free Time") != null && File.ReadAllText(save) == original,
@@ -3310,7 +3313,13 @@ namespace ESportsClub.Club
             yield return null;
             press("Open Player Career Social");
             yield return new WaitForSecondsRealtime(.45f);
+            var phoneArt = GetComponentsInChildren<RawImage>().Single(i => i.name == "Career Phone Location");
+            require(roomTexture != null && phoneArt.texture == roomTexture && phoneArt.uvRect == roomFrame &&
+                !phoneArt.raycastTarget && button("Open Career Schedule Squad") == null &&
+                button("Open Free Time Social") == null, "Phone must show the uncropped room without schedule controls.");
+            foreach (var step in Capture("ScheduleSocial")) yield return step;
             press("Close Player Career Social");
+            require(!phoneArt.gameObject.activeInHierarchy && phoneArt.texture == null, "Phone kept stale scene art.");
             foreach (var step in Capture("ScheduleBack")) yield return step;
             require(button("Open Career Schedule Squad") != null && File.ReadAllText(save) == original,
                 "The schedule and both linked views must return without charging a period or writing the slot.");

@@ -10,6 +10,7 @@ namespace ESportsClub.Club
     {
         private readonly RectTransform root, info;
         private readonly Image shade;
+        private RawImage location;
         private readonly Button back;
         private readonly Text pay, empty;
         private readonly ScrollRect scroll;
@@ -23,7 +24,6 @@ namespace ESportsClub.Club
         {
             root = Rect("Player Career Social", parent, Vector2.zero, Vector2.one);
             shade = root.gameObject.AddComponent<Image>();
-            shade.color = new Color(.025f, .04f, .057f, .92f);
             Hide();
             slide = root.gameObject.AddComponent<LegacyPlayerCareerSocialSlide>();
             var window = Object.Instantiate(Resources.Load<GameObject>("PlayerCareer/FreeTime/UICareerSNSPhone"),
@@ -59,7 +59,27 @@ namespace ESportsClub.Club
 
         internal void BindStory(RectTransform panel) => story = panel;
         internal bool IsOpen => root.gameObject.activeInHierarchy;
-        internal void Show(LegacyPlayerCareer career) => Display(career, true);
+        internal void Show(LegacyPlayerCareer career, RawImage artwork)
+        {
+            // The schedule owns a blurred crop. The phone uses the original scene without its controls.
+            if (artwork != null && artwork.texture != null)
+            {
+                if (location == null)
+                {
+                    var frame = Rect("Career Phone Location", root, Vector2.zero, Vector2.one);
+                    frame.SetAsFirstSibling();
+                    location = frame.gameObject.AddComponent<RawImage>();
+                    location.raycastTarget = false;
+                    frame.gameObject.AddComponent<AspectRatioFitter>().aspectMode = AspectRatioFitter.AspectMode.FitInParent;
+                }
+                location.texture = artwork.texture;
+                location.uvRect = artwork.uvRect;
+                location.GetComponent<AspectRatioFitter>().aspectRatio = artwork.GetComponent<AspectRatioFitter>().aspectRatio;
+                location.gameObject.SetActive(true);
+                shade.color = Color.black;
+            }
+            Display(career, true);
+        }
         internal void ShowOnScene(LegacyPlayerCareer career, Transform artwork)
         {
             if (IsOpen)
@@ -168,6 +188,12 @@ namespace ESportsClub.Club
         internal void Hide()
         {
             root.gameObject.SetActive(false);
+            if (location != null)
+            {
+                location.texture = null;
+                location.gameObject.SetActive(false);
+            }
+            shade.color = new Color(.025f, .04f, .057f, .92f);
             if (covered == null)
                 return;
             foreach (var view in covered)

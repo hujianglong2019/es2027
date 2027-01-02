@@ -135,7 +135,8 @@ namespace ESportsClub.Club
                 {
                     social ??= new LegacyPlayerCareerSocialView(root, font);
                     social.BindStory(story);
-                    social.Show(career);
+                    social.Show(career, schedule != null && schedule.gameObject.activeInHierarchy
+                        ? freeTime.ScheduleArtwork : null);
                 });
             chaptersButton = AddButton("Return to Player Career Chapters", summary, font, "主菜单", new Vector2(.82f, .86f), new Vector2(.92f, .92f), Show);
 
