@@ -15,21 +15,31 @@ namespace ESportsClub.Club
         internal bool IsNoonFreeTime => Node.id == "calendar:noon:free" && !InQuiz;
 
         // Match concrete locations only. Districts are map folders, not saveable rooms.
-        private static FreeTimeLocation FreeTimeSite(int scene, int slot) => scene < 1 ? null :
+        private static FreeTimeLocation FreeTimeSite(int scene, int slot, DateTime? date = null) => scene < 1 ? null :
             FreeTime.locations.FirstOrDefault(place => place.id == scene && !string.IsNullOrEmpty(place.image) &&
-                place.slots.Contains(slot));
+                place.OpenAt(slot, date));
 
-        private static bool ValidFreeTimeScene(Checkpoint save) => save.freeTimeScene == 0 ||
-            save.node == "calendar:noon:free" && FreeTimeSite(save.freeTimeScene, 1) != null ||
-            (save.node is "evening3:free" or FriendlyCloseNode) && FreeTimeSite(save.freeTimeScene, 2) != null;
+        private static bool ValidFreeTimeScene(Checkpoint save)
+        {
+            if (save.freeTimeScene == 0)
+                return true;
+            int slot = save.node switch
+            {
+                "calendar:noon:free" => 1,
+                "evening3:free" or FriendlyCloseNode => 2,
+                _ => 0
+            };
+            return slot > 0 && save.calendar.dayOffset <= FinalDay &&
+                FreeTimeSite(save.freeTimeScene, slot, CareerDateFor(save)) != null;
+        }
 
         internal FreeTimeLocation SavedFreeTimeLocation => CanVisitFreeTime
-            ? FreeTimeSite(current.freeTimeScene, IsNoonFreeTime ? 1 : 2) : null;
+            ? FreeTimeSite(current.freeTimeScene, IsNoonFreeTime ? 1 : 2, Date) : null;
 
         // Navigation alone is read-only. A subsequent save in this period captures the location.
         internal void RememberFreeTimeLocation(int scene)
         {
-            if (CanVisitFreeTime && FreeTimeSite(scene, IsNoonFreeTime ? 1 : 2) != null)
+            if (CanVisitFreeTime && FreeTimeSite(scene, IsNoonFreeTime ? 1 : 2, Date) != null)
                 current.freeTimeScene = scene;
         }
 
@@ -43,6 +53,12 @@ namespace ESportsClub.Club
             public string mapIcon, mapBackground;
             public int[] slots;
             internal string DisplayName => FreeTimeCopy(label);
+
+            // A scheduled visitor can open an otherwise closed room (Lu Ming at the café).
+            // Keep the pin and the saved location valid while the visitor is speaking too.
+            internal bool OpenAt(int slot, DateTime? date) => slots.Contains(slot) ||
+                date.HasValue && OriginalNpcCatalog.Value.actors.Any(actor =>
+                    actor.visits.Any(visit => visit.At(id, slot, date.Value)));
         }
 
         [Serializable]

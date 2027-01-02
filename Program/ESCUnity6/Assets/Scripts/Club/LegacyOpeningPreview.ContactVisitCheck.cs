@@ -35,25 +35,30 @@ namespace ESportsClub.Club
     public sealed partial class LegacyOpeningPreview
     {
         private static bool CheckCoachCall => Environment.GetCommandLineArgs().Contains("-checkCoachCall");
+        private static bool CheckNetbarVisit => Environment.GetCommandLineArgs().Contains("-checkNetbarVisit");
 
         private static void PrepareContactQueue(string path)
         {
             var input = JsonUtility.FromJson<LegacyPlayerCareer.Checkpoint>(File.ReadAllText(path));
             if (!LegacyPlayerCareer.CanResume(input))
                 throw new InvalidDataException("The base appointment checkpoint must load.");
-            if (CheckCoachCall)
+            if (CheckCoachCall || CheckNetbarVisit)
             {
-                // Only the isolated PhoneVisit copy is changed. June 13 has both coach shifts.
-                bool evening = Environment.GetCommandLineArgs().Contains("-checkCoachEvening");
+                // Only the isolated PhoneVisit copy is changed. June 21 has Lu Ming's evening shift.
+                bool netbar = CheckNetbarVisit;
+                bool evening = netbar || Environment.GetCommandLineArgs().Contains("-checkCoachEvening");
                 input.node = evening ? "evening3:free" : "calendar:noon:free";
-                input.imported.day = input.calendar.dayOffset = 64;
+                input.imported.day = input.calendar.dayOffset = netbar ? 72 : 64;
                 input.imported.startAtNoon = !evening;
                 input.thirdEvening.juneUnlocked = true;
                 input.calendar.npcRelations = Array.Empty<LegacyPlayerCareer.NpcRelation>();
-                input.calendar.coach = new LegacyPlayerCareer.CoachProgress { relationLevel = 1, relationValue = 100 };
+                input.calendar.coach = netbar ? default :
+                    new LegacyPlayerCareer.CoachProgress { relationLevel = 1, relationValue = 100 };
+                if (netbar)
+                    input.imported.traits = new[] { 180, 0, 0, 0, 0 };
                 input.freeTimeScene = 5;
                 if (!LegacyPlayerCareer.CanResume(input))
-                    throw new InvalidDataException("The coach invitation must start from a valid June dorm checkpoint.");
+                    throw new InvalidDataException("The contact check must start from a valid June dorm checkpoint.");
                 File.WriteAllText(path, JsonUtility.ToJson(input));
                 return;
             }
@@ -108,16 +113,66 @@ namespace ESportsClub.Club
             Action<string> press, Func<string, Button> button, Func<string, IEnumerable> capture, Action<bool, string> require)
         {
             string Location() => GetComponentsInChildren<Text>().Single(t => t.name == "Free Time Location").text;
+            LegacyPlayerCareer Reload()
+            {
+                var slot = LegacyPlayerCareerStore.Discover(Application.persistentDataPath)
+                    .Single(entry => entry.Store.FileName == Path.GetFileName(path));
+                return new LegacyPlayerCareer(slot.Store, slot.Store.Load());
+            }
+            if (CheckNetbarVisit)
+            {
+                bool AtCafe() => Location() == LegacyPlayerCareer.FreeTimeCopy("网吧") &&
+                    button("Talk to Career NPC 0")?.GetComponentInChildren<Text>().text == career.NpcName(13);
+                string before = File.ReadAllText(path);
+                if (!restart)
+                {
+                    for (int step = 0; step < 2; step++)
+                    {
+                        press("Back to Free Time Map");
+                        yield return new WaitForSecondsRealtime(1.05f);
+                    }
+                    foreach (var step in capture("NetbarCity")) yield return step;
+                    press("Career Map Site 6");
+                    foreach (var step in capture("NetbarVisit")) yield return step;
+                    require(AtCafe() && File.ReadAllText(path) == before,
+                        "The café must open on Lu Ming's evening without saving mere travel.");
+                    press("Talk to Career NPC 0");
+                    for (int line = 0; line < 8 && button("Advance Free Time Dialogue") != null; line++)
+                    {
+                        yield return null;
+                        press("Advance Free Time Dialogue");
+                    }
+                    foreach (var step in capture("NetbarChoice")) yield return step;
+                    var pending = Reload();
+                    require(pending.InNpcDialogue && pending.SavedFreeTimeLocation?.id == 6 &&
+                        pending.ActiveNpcLine.choices is { Length: 2 } &&
+                        button("Career Outing Choice 1")?.GetComponentInChildren<Text>().text ==
+                            LegacyTitleGameSettings.Localize("还好吧，我还不是很累。", "I'm fine. I'm not that tired yet."),
+                        "Both choices and the evening café must survive a reload.");
+                    press("Career Outing Choice 1");
+                    yield return null;
+                    press("Advance Free Time Dialogue");
+                }
+                else
+                {
+                    foreach (var step in capture("NetbarReload")) yield return step;
+                    require(AtCafe(), "Continue must return to Lu Ming at the café.");
+                    press("Exit Career Free Time");
+                    yield return null;
+                    press("Open Player Career Free Time");
+                }
+                foreach (var step in capture("NetbarReturn")) yield return step;
+                var saved = Reload();
+                require(AtCafe() && !saved.InNpcDialogue && saved.SavedFreeTimeLocation?.id == 6 &&
+                    saved.Date == new DateTime(2017, 6, 21) && !saved.IsNoonFreeTime &&
+                    (!restart || File.ReadAllText(path) == before),
+                    "Declining and opening the schedule must keep the same evening and visitor.");
+                yield break;
+            }
             if (CheckCoachCall)
             {
                 bool accept = !Environment.GetCommandLineArgs().Contains("-checkCoachDecline");
                 int venue = career.IsNoonFreeTime ? 4 : 2;
-                LegacyPlayerCareer Reload()
-                {
-                    var slot = LegacyPlayerCareerStore.Discover(Application.persistentDataPath)
-                        .Single(entry => entry.Store.FileName == Path.GetFileName(path));
-                    return new LegacyPlayerCareer(slot.Store, slot.Store.Load());
-                }
                 if (!restart)
                 {
                     require(career.InNpcAppointment && career.NpcDialogueScene == 5 &&

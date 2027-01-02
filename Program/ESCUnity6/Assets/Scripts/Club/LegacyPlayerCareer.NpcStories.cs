@@ -50,6 +50,9 @@ namespace ESportsClub.Club
         {
             public int earliest, weekday, slot, scene;
             public string dialogue;
+
+            internal bool At(int site, int period, DateTime date) => scene == site && slot == period &&
+                weekday == (int)date.DayOfWeek && earliest <= NpcDateKey(date);
         }
 
         [Serializable]
@@ -153,8 +156,7 @@ namespace ESportsClub.Club
                 VisitFor(NpcActors.Value[npc], scene.id) != null);
 
         private NpcVisit VisitFor(NpcActor actor, int scene) =>
-            actor.visits.FirstOrDefault(visit => visit.scene == scene && visit.weekday == (int)Date.DayOfWeek &&
-                visit.slot == (IsNoonFreeTime ? 1 : 2) && visit.earliest <= NpcDateKey(Date));
+            actor.visits.FirstOrDefault(visit => visit.At(scene, IsNoonFreeTime ? 1 : 2, Date));
 
         internal int NpcArrival { get; private set; }
 
@@ -228,6 +230,7 @@ namespace ESportsClub.Club
         private bool BeginNpcVisit(int scene, int id, NpcVisit visit)
         {
             var next = current;
+            next.freeTimeScene = scene;
             next.calendar.npcDialogue = new NpcDialogueProgress { npc = id, scene = scene };
             return RunNpcDialogue(next, NpcDialogues.Value[visit.dialogue].entry);
         }
@@ -335,7 +338,7 @@ namespace ESportsClub.Club
             int arrival = next.calendar.npcDialogue.appointment ? next.calendar.npcDialogue.scene : 0;
             // Save the accepted room together with the reply. Merely showing the room
             // later leaves a restart between acceptance and the first conversation at the wrong site.
-            if (arrival > 0 && FreeTimeSite(arrival, IsNoonFreeTime ? 1 : 2) != null)
+            if (arrival > 0 && FreeTimeSite(arrival, IsNoonFreeTime ? 1 : 2, Date) != null)
                 next.freeTimeScene = arrival;
             next.calendar.npcDialogue = default;
             Commit(next, Node.id);

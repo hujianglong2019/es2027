@@ -568,7 +568,7 @@ namespace ESportsClub.Club
             up.gameObject.SetActive(true);
             int slot = career.IsNoonFreeTime ? 1 : 2;
             var locations = LegacyPlayerCareer.FreeTime.locations.Where(scene => scene.parent == parent &&
-                (scene.slots.Contains(slot) || startNpc != null && career.NpcsAt(scene.id).Any())).ToArray();
+                scene.OpenAt(slot, startNpc == null ? null : career.Date)).ToArray();
             if (destination != null)
             {
                 Select(destination);
