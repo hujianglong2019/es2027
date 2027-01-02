@@ -34,12 +34,6 @@ namespace ESportsClub.Club
                 File.SetLastWriteTimeUtc(path, DateTime.UtcNow.AddMinutes(-minutes));
                 return path;
             }
-            var snow = Add("Snow", 1);
-            var river = Add("River", 2);
-            string active = File.ReadAllText(snow);
-            string other = File.ReadAllText(river);
-            string backup = river + ".bak";
-            File.WriteAllText(backup, other);
             IEnumerable Capture(string stage)
             {
                 yield return null;
@@ -61,8 +55,62 @@ namespace ESportsClub.Club
             }
             press("Enter Career Game");
             yield return null;
+            var originalDirectory = Directory.CreateDirectory(Path.Combine(folder, "OriginalCopies"));
+            careerMenu.BindOriginalCopies(() => LegacyOriginalSavePreview.Copies(folder));
+            File.WriteAllText(Path.Combine(originalDirectory.FullName, "Other.sav"), "manager");
             press("Open Career Story Mode");
             yield return null;
+            const string resume = "Continue Latest Player Career";
+            require(!button(enter).IsInteractable() && !button(resume).IsInteractable(),
+                "Manager copies alone cannot enable story mode load or continue.");
+            string bad = Path.Combine(originalDirectory.FullName, "Broken.SAVCAREER");
+            File.WriteAllText(bad, "incomplete");
+            careerMenu.RefreshStorySaves();
+            require(button(enter).IsInteractable() && !button(resume).IsInteractable(),
+                "A copy on a fresh profile enables story load, never continue.");
+            press(enter);
+            yield return null;
+            press(row + "0");
+            require(button(delete) == null, "Original story files cannot be deleted.");
+            press("Confirm Player Career Title Load");
+            foreach (var step in Capture("CopyError")) yield return step;
+            require(button("Import Selected Player Career") == null && button(cancel) != null,
+                "An unreadable copy must only offer a return action.");
+            press(cancel);
+            yield return null;
+            press(close);
+            yield return null;
+            require(File.ReadAllText(bad) == "incomplete" && LegacyPlayerCareerStore.Discover(folder).Count == 0,
+                "Inspecting a copy must not modify it or create a save.");
+            string sample = Path.Combine(Application.dataPath, "..", "Samples", "April10Room.savCareer");
+            if (File.Exists(sample))
+            {
+                string path = Path.Combine(originalDirectory.FullName, "April10Room.savCareer");
+                File.Copy(sample, path);
+                careerMenu.RefreshStorySaves();
+                press(enter);
+                foreach (var step in Capture("Copy")) yield return step;
+                require(button(row + "0").transform.Find("Panel/Text (3)").GetComponent<Text>().text == "Lake" &&
+                    button(delete) == null && !button(row + "2").IsInteractable(),
+                    "Expected one importable original, one unreadable copy and no manager cards.");
+                press("Confirm Player Career Title Load");
+                foreach (var step in Capture("CopyPrompt")) yield return step;
+                require(button("Import Selected Player Career") != null, "Missing import confirmation.");
+                press(cancel);
+                yield return null;
+                press(close);
+                yield return null;
+                require(File.ReadAllBytes(path).SequenceEqual(File.ReadAllBytes(sample)) &&
+                    LegacyPlayerCareerStore.Discover(folder).Count == 0, "Cancel wrote a story save or changed the source.");
+            }
+            careerMenu.BindOriginalCopies(() => Array.Empty<string>());
+            var snow = Add("Snow", 1);
+            var river = Add("River", 2);
+            string active = File.ReadAllText(snow);
+            string other = File.ReadAllText(river);
+            string backup = river + ".bak";
+            File.WriteAllText(backup, other);
+            careerMenu.RefreshStorySaves();
             press(enter);
             foreach (var step in Capture("First")) yield return step;
             require(button(close).transform.position.x > button(delete).transform.position.x &&

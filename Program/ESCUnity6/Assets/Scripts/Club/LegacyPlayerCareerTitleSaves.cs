@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
@@ -26,6 +27,16 @@ namespace ESportsClub.Club
         private readonly List<Button> rows = new();
         private IReadOnlyList<Entry> entries, discovered;
         private Action<Entry> open;
+        private Action<string, string> import;
+        private string[] sourcePaths;
+        // Read-only cards never become manual destinations or deletion targets.
+        private readonly Dictionary<int, OriginalCard> originals = new();
+        private sealed class OriginalCard
+        {
+            internal string Path, Reason;
+            internal LegacyPlayerCareer.Checkpoint? Data;
+            internal DateTime Modified;
+        }
         private int selected;
         private readonly bool saving;
         private readonly Text funds, date, destinationTitle;
@@ -120,13 +131,16 @@ namespace ESportsClub.Club
             callback?.Invoke();
         }
 
-        internal void Show(IReadOnlyList<Entry> slots, Action<Entry> openSlot, Action cancel = null, string currentFile = null)
+        internal void Show(IReadOnlyList<Entry> slots, Action<Entry> openSlot, Action cancel = null,
+            string currentFile = null, string[] originals = null, Action<string, string> importCopy = null)
         {
             // The running career can be reloaded, but must not be deleted while it is still open.
             activeFile = currentFile;
             cancelled = cancel;
             refreshCaptions();
             open = openSlot;
+            import = importCopy;
+            sourcePaths = !saving && currentFile == null && importCopy != null ? originals : null;
             root.transform.SetAsLastSibling();
             confirmation.Dismiss();
             root.SetActive(true);
@@ -134,12 +148,33 @@ namespace ESportsClub.Club
             LegacyOpeningModalBackdrop.Show(root.transform, .93f);
         }
 
+        private IEnumerable<OriginalCard> ReadOriginals(IReadOnlyList<Entry> slots)
+        {
+            if (sourcePaths == null) yield break;
+            var known = new HashSet<string>(slots.Select(entry => entry.Checkpoint?.originalCopyId));
+            foreach (string path in sourcePaths)
+            {
+                var card = new OriginalCard { Path = path };
+                if (LegacyPlayerCareer.TryConvertOriginal(path, out var save, out card.Reason))
+                {
+                    // An imported and progressed career always takes precedence over its source.
+                    if (!known.Add(save.originalCopyId)) continue;
+                    card.Data = save;
+                    try { card.Modified = File.GetLastWriteTimeUtc(path); }
+                    catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
+                }
+                yield return card;
+            }
+        }
+
         private void Populate(IReadOnlyList<Entry> slots)
         {
             discovered = slots;
+            originals.Clear();
+            var copies = ReadOriginals(slots).ToArray();
             // Reserve manual destinations before placing older saves in discovery order. Keep every
             // file visible, including duplicate slot claims from copies and libraries over 20 files.
-            int count = Math.Max(OriginalSlotCount, slots.Count + (saving ? 1 : 0));
+            int count = Math.Max(OriginalSlotCount, slots.Count + copies.Length + (saving ? 1 : 0));
             var ordered = new Entry[count];
             var unnumbered = new List<Entry>();
             Entry newest = null;
@@ -160,6 +195,12 @@ namespace ESportsClub.Club
             }
             entries = ordered;
             int initial = saving ? Array.IndexOf(ordered, null) : newest == null ? -1 : Array.IndexOf(ordered, newest);
+            foreach (var copy in copies)
+            {
+                while (ordered[free] != null) free++;
+                if (initial < 0 && copy.Data.HasValue) initial = free;
+                originals.Add(free++, copy);
+            }
             for (int index = 0; index < count; index++)
             {
                 if (index == rows.Count)
@@ -183,6 +224,9 @@ namespace ESportsClub.Club
             confirmation.Dismiss();
             root.SetActive(false);
             open = null;
+            import = null;
+            sourcePaths = null;
+            originals.Clear();
             cancelled = null;
         }
 
@@ -209,7 +253,8 @@ namespace ESportsClub.Club
 
         private void BindRow(Button row, Entry entry, int index)
         {
-            var data = entry?.Checkpoint;
+            originals.TryGetValue(index, out var copy);
+            var data = entry?.Checkpoint ?? copy?.Data;
             var card = row.transform.Find("Panel");
             card.gameObject.SetActive(data.HasValue);
             row.transform.Find("No").gameObject.SetActive(!data.HasValue);
@@ -221,11 +266,12 @@ namespace ESportsClub.Club
             var colors = row.colors;
             colors.disabledColor = current ? prototype.colors.normalColor : prototype.colors.disabledColor;
             row.colors = colors;
-            row.interactable = (saving && entry == null) || (data.HasValue && !current);
+            row.interactable = copy != null || (saving && entry == null) || (data.HasValue && !current);
             row.gameObject.SetActive(true);
             if (data is not { } save)
             {
                 row.transform.Find("No/Text").GetComponent<Text>().text =
+                    copy != null ? Localize("原版副本 · 查看原因", "Original · Details") :
                     saving && entry == null ? Localize("新建存档", "New save") :
                     entry == null ? Localize("\u65e0\u5b58\u6863", "Empty") : Localize("\u65e0\u6cd5\u8bfb\u53d6", "Unreadable");
                 return;
@@ -237,7 +283,8 @@ namespace ESportsClub.Club
             Set("Text (2)", LegacyPlayerCareer.TimeLabel(day, save.node));
             Set("Text (3)", save.nickname);
             Set("Text (4)", $"LV {LegacyPlayerCareer.CheckpointMemberLevel(save, 0)}");
-            Set("Text (5)/Text (6)", FormatDate(entry.Modified.ToLocalTime(), true));
+            DateTime modified = copy?.Modified ?? entry.Modified;
+            Set("Text (5)/Text (6)", modified == default ? "" : FormatDate(modified.ToLocalTime(), true));
             // Preserve the original two-line card and use its spare annotation for the saved activity.
             string node = save.node ?? "";
             bool dorm = node is "noon3:room" or "calendar:noon:room" ||
@@ -248,7 +295,8 @@ namespace ESportsClub.Club
             activity.color = current ? new Color32(20, 28, 42, 255) :
                 prototype.transform.Find("Panel/Mod").GetComponent<Text>().color;
             activity.fontStyle = current ? FontStyle.Bold : FontStyle.Normal;
-            activity.text = current ? Localize("当前存档", "Current save") :
+            activity.text = copy != null ? Localize("原版副本", "Original") :
+                current ? Localize("当前存档", "Current save") :
                 save.ladder.attempt.hero != 0 ? LegacyPlayerCareerView.LadderStage(save) :
                 dorm ? Localize("宿舍", "Dorm") + " · " + entry.Modified.ToLocalTime().ToString("HH:mm:ss") : "";
             activity.gameObject.SetActive(activity.text.Length > 0);
@@ -350,6 +398,23 @@ namespace ESportsClub.Club
         {
             if (selected < 0 || confirmation.Open)
                 return;
+            if (originals.TryGetValue(selected, out var copy))
+            {
+                if (copy.Data is not { } data)
+                {
+                    confirmation.Show(copy.Reason, "Unavailable Original Career", null, FocusCareerSlot);
+                    return;
+                }
+                confirmation.Show(Localize($"将 {data.nickname} 导入独立存档？原版副本会保留。",
+                        $"Import {data.nickname} into a separate slot? The original copy will be kept."),
+                    "Import Selected Player Career", () =>
+                    {
+                        var load = import;
+                        Hide();
+                        load(copy.Path, data.originalCopyId);
+                    }, FocusCareerSlot);
+                return;
+            }
             string prompt = !saving ? Localize("是否载入游戏？", "Load this save?") :
                 entries[selected] == null ?
                     Localize($"在第 {selected + 1} 个位置新建独立存档？", $"Create a separate save in slot {selected + 1}?") :

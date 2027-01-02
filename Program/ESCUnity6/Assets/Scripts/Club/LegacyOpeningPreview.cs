@@ -227,7 +227,7 @@ namespace ESportsClub.Club
             careerMenu = new LegacyOpeningCareerMenu(transform, status.font, ReopenForm, LoadCareer, OpenPlayerCareer,
                 OpenTitleSettings, () => playerCareer.LatestTitleSave(),
                 () => OpenFromStoryTitle(playerCareer.ContinueFromTitle),
-                () => playerCareer.LoadFromTitle(careerMenu.Root, OpenFromStoryTitle));
+                () => playerCareer.LoadFromTitle(careerMenu.Root, OpenFromStoryTitle, careerMenu.OriginalStories()));
             careerMenu.BindFileManagement(ReadCareerEntries, DeleteCareerSlot, BrowseCareerDirectory);
             careerMenu.BindOriginalCopies(careerLibrary.OriginalCopies);
             careerMenu.BindManagerImport(ImportManagerCopy);

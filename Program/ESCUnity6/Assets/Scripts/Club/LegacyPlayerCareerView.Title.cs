@@ -54,7 +54,7 @@ namespace ESportsClub.Club
                 OpenSlot(latest);
         }
 
-        internal void LoadFromTitle(Transform menuRoot, Action<Action> openSelected)
+        internal void LoadFromTitle(Transform menuRoot, Action<Action> openSelected, string[] originals)
         {
             IReadOnlyList<LegacyPlayerCareerStore.Entry> saves;
             try
@@ -76,7 +76,8 @@ namespace ESportsClub.Club
             {
                 Show();
                 OpenSlot(entry);
-            }), refreshStorySaves);
+            }), refreshStorySaves, originals: originals,
+                importCopy: (path, identity) => openSelected(() => ImportStoryCopy(path, identity)));
         }
     }
 }
