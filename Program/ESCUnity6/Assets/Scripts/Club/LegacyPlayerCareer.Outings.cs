@@ -750,6 +750,14 @@ namespace ESportsClub.Club
             return true;
         }
 
+        private static (int Min, int Max) OutingAmountRange(OutingNode node)
+        {
+            if (!node.randomAmount)
+                return (node.amount, node.amount);
+            int low = (int)(node.amount * .91f), high = (int)(node.amount * 1.09f);
+            return (Math.Min(low, high), Math.Max(low, high));
+        }
+
         private static bool ValidOutingReceipt(Checkpoint save, OutingReceipt receipt, OutingNode node)
         {
             if (IsStressEffect(node.operation))
@@ -761,9 +769,8 @@ namespace ESportsClub.Club
                 return receipt.amount == node.amount;
             if (node.operation is not (OutingEffect.Trait or OutingEffect.BattleAbility or OutingEffect.Fans))
                 return false;
-            float maximum = node.randomAmount ? (int)(node.amount * 1.09f) : node.amount;
-            float minimum = node.randomAmount ? (int)(node.amount * .91f) : node.amount;
-            return receipt.amount >= Math.Min(0, Math.Min(minimum, maximum)) && receipt.amount <= Math.Max(0, Math.Max(minimum, maximum));
+            var range = OutingAmountRange(node);
+            return receipt.amount >= Math.Min(0, range.Min) && receipt.amount <= Math.Max(0, range.Max);
         }
     }
 }

@@ -180,6 +180,29 @@ namespace ESportsClub.Editor
             throw new InvalidOperationException("Did not reach " + target);
         }
 
+        private static DateTime ExerciseImportedFeed(object career, Func<object> reload, string path)
+        {
+            void Verify(object state)
+            {
+                var posts = ((IEnumerable)ReadRegionalCup(state, "CareerSocialHistory")).Cast<object>().ToArray();
+                int[] Fields(string key) => posts.Select(post => (int)ReadRegionalCup(post, key)).ToArray();
+                Require(Fields("level").SequenceEqual(new[] { 0, 3, 0, 2, 0, 3 }) &&
+                    Fields("change").SequenceEqual(new[] { 0, 1, 200, -1, -200, 1 }) &&
+                    Fields("day").SequenceEqual(new[] { 6, 4, 4, 3, 3, 2 }) &&
+                    (string)ReadRegionalCup(posts[2], "post") == "在经常去的网吧忙了一天，充实！" &&
+                    (int)ReadRegionalCup(state, "CareerFans") == 500,
+                    "Keep authored posts and rank changes newest first without applying fan rewards again.");
+            }
+            Verify(career);
+            var payday = new DateTime(2017, 4, 18);
+            LegacyPlayerCareerAprilValidation.Reach(career, payday, "CalendarNoonFree", path);
+            var paid = reload();
+            Verify(paid);
+            Require((int)ReadRegionalCup(paid, "Money") == 6700, "Pay once for the imported fan balance.");
+            Debug.Log("Social copy: 3 original posts, 2 promotions, 1 demotion, 500 fans after save and reload.");
+            return payday;
+        }
+
         // Four isolated Unity 5 SaveData fixtures carry 500 fans and 2,000 G. The original GetSalary adds 4,700.
         private static DateTime ExerciseFirstWeekend(object career, Func<object> reload, string input, string path)
         {
@@ -456,6 +479,10 @@ namespace ESportsClub.Editor
                 string afternoons = Environment.GetEnvironmentVariable("ES2027_STORY_AFTERNOONS");
                 var noonPlaces = string.IsNullOrEmpty(afternoons) ? Array.Empty<string>() :
                     new[] { 2, 4, 5, 6, 7, 10, 11, 12, 14, 15, 16 }.Select(id => Path.Combine(afternoons, $"Noon{id}.savCareer")).ToArray();
+                string feed = Environment.GetEnvironmentVariable("ES2027_STORY_SOCIAL_COPIES");
+                var feedSlots = string.IsNullOrEmpty(feed) ? Array.Empty<string>() :
+                    new[] { "Social", "FuturePost", "InvalidAmount", "Unknown" }
+                        .Select(label => Path.Combine(feed, label + ".savCareer")).ToArray();
                 string weekend = Environment.GetEnvironmentVariable("ES2027_STORY_FIRST_WEEKEND");
                 var weekendSlots = string.IsNullOrEmpty(weekend) ? Array.Empty<string>() :
                     new[] { "April16Noon", "April16Evening", "April17Noon", "April17Evening" }
@@ -464,7 +491,8 @@ namespace ESportsClub.Editor
                 string Meal(string label) => string.IsNullOrEmpty(mealCopies) ? null : Path.Combine(mealCopies, label + ".savCareer");
                 string noodles = Meal("Noodles"), diner = Meal("Diner"), invalidMeal = Meal("Invalid");
                 var extra = new[] { trade, orders, invite, phone, queue, mentor, high, low, noodles, diner, invalidMeal }
-                    .Where(file => !string.IsNullOrEmpty(file)).Concat(places).Concat(noonPlaces).Concat(weekendSlots).ToArray();
+                    .Where(file => !string.IsNullOrEmpty(file)).Concat(places).Concat(noonPlaces)
+                    .Concat(weekendSlots).Concat(feedSlots).ToArray();
                 var originals = Directory.EnumerateFiles(fixtures, "*.savCareer").OrderBy(path => path).Concat(extra);
                 foreach (string original in originals)
                 {
@@ -483,6 +511,13 @@ namespace ESportsClub.Editor
                     object slot = Preview();
                     Require(ReadRegionalCup(slot, "Delete") == null && ReadRegionalCup(slot, "Overwrite") == null &&
                         Slots().Length == count, "Preview may not create, overwrite or delete a game.");
+                    if (feedSlots.Contains(original) && original != feedSlots[0])
+                    {
+                        Require(ReadRegionalCup(slot, "Open") == null && before.SequenceEqual(File.ReadAllBytes(path)),
+                            "A future post, unknown caption or mismatched fan reward must not create a playable slot.");
+                        unsupported++;
+                        continue;
+                    }
                     if (original == invalidMeal)
                     {
                         Require(ReadRegionalCup(slot, "Open") == null && before.SequenceEqual(File.ReadAllBytes(path)),
@@ -504,7 +539,12 @@ namespace ESportsClub.Editor
                     Require(date == (DateTime)ReadRegionalCup(slot, "Day") && Slots().Length == count + 1 &&
                         ((IEnumerable)InvokeRegionalCup(resumed, "TeamMembers")).Cast<int>().Count() == 6,
                         "Imported story must reopen in a new slot at the original date with a full roster.");
-                    if (weekendSlots.Contains(original))
+                    if (feedSlots.Contains(original))
+                    {
+                        string file = Path.Combine(profile, (string)ReadRegionalCup(ReadRegionalCup(entry, "Store"), "FileName"));
+                        date = ExerciseImportedFeed(resumed, () => Resume(entry), file);
+                    }
+                    else if (weekendSlots.Contains(original))
                     {
                         string file = Path.Combine(profile, (string)ReadRegionalCup(ReadRegionalCup(entry, "Store"), "FileName"));
                         date = ExerciseFirstWeekend(resumed, () => Resume(entry), original, file);

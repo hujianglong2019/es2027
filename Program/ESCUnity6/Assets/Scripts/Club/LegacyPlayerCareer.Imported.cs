@@ -192,14 +192,29 @@ namespace ESportsClub.Club
             var notices = new List<CareerSocialNotice>();
             foreach (object item in game.List("_SNSNotices", CareerSocialHistoryLimit))
             {
-                if (item is not Row notice || notice.Integer("_type") != 1 || notice.Value("_date") is not long ticks)
+                if (item is not Row notice || notice.Type != "EMCareerSNSNotice" || notice.Value("_date") is not long ticks)
                     return false;
                 var posted = new DateTime(ticks & 0x3fffffffffffffffL);
-                notices.Add(new CareerSocialNotice
+                var entry = new CareerSocialNotice
                 {
                     day = (posted.Date - Original.Starts).Days - 2, second = (int)posted.TimeOfDay.TotalSeconds,
-                    level = notice.Integer("_level"), change = 1
-                });
+                    level = notice.Integer("_level")
+                };
+                // EMCareerActionManager records the authored post before FansChange can append a rank change.
+                // The balance already includes the reward. Keep the two events in their original order.
+                int kind = notice.Integer("_type");
+                if (kind == 0)
+                {
+                    entry.post = notice.Text("_content");
+                    entry.change = notice.Integer("_fansChange");
+                    if (entry.level != 0 || !OriginalPostMatches(entry.post, entry.change))
+                        return false;
+                }
+                else if (kind is 1 or 2 && entry.level > 0)
+                    entry.change = kind == 1 ? 1 : -1;
+                else
+                    return false;
+                notices.Add(entry);
             }
             next.calendar.socialNotices = notices.ToArray();
             var goals = LadderGoals(next.thirdEvening);
@@ -235,6 +250,21 @@ namespace ESportsClub.Club
                 members = lineup.Select(id => ReadMember(id, id == 0 ? player : contacts[id], customSkills)).ToArray()
             };
             return ReadImportedGoods(game, next.imported);
+        }
+
+        private static bool OriginalPostMatches(string post, int change)
+        {
+            if (string.IsNullOrEmpty(post))
+                return false;
+            foreach (var node in OutingNodesById.Value.Values)
+            {
+                if (node.operation != OutingEffect.Fans || node.notice != post)
+                    continue;
+                var range = OutingAmountRange(node);
+                if (change >= range.Min && change <= range.Max)
+                    return true;
+            }
+            return false;
         }
 
         // DT_NoodleStore and DT_FastfoodStore each leave one daily multiplier on the player.
