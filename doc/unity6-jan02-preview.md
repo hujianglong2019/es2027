@@ -1,5 +1,23 @@
 # 1 月 2 日 Win64 阶段试玩
 
+## 12:02 版
+
+[普通程序](../Program/ESCUnity6/Builds/Preview-20270102-1202/Win64/ESportsClub.exe) · [完整 ZIP](../Program/ESCUnity6/Builds/Preview-20270102-1202/ESportsClub-Preview-20270102-1202-Win64.zip) · [桌面 14 项](unity6-jan02-desktop-1202.sha256) · [FPS 和包体 180 项](unity6-jan02-preview-1202.sha256)
+
+`1e2313fe`，冻结输入 `62c57af14d830286` 共 4,561 项，较 09:35 更动 17 份脚本。ZIP 153,025,144 字节，SHA-256 `1ce6a854761041d31f06aecd11364d90098ea7c80bccdc8112cb7b1e5ac393cd`，150 项干净解压一致。
+
+- `5418078c` 调整原“继续游戏”按钮里存档行的字号、对比度与边界，两种模式都保留原存档名和日期。对照[09:35](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0935R/screens/m03.jpg)与[12:02](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-1202R/screens/m03a.jpg)。简中经理[读回第二局](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-1202R/screens/m04.jpg)，英文选手[显示日期和时段](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-1202R/screens/f03.jpg)并[读回 4 月 17 日晚间](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-1202R/screens/f04.jpg)。独立测试窗口 D3D11 退出码均为 0，10 张实屏。手动槽和设置未变。总音量、音乐、音效和两个进程音量均为零，未验听感。
+- 包含[签约反馈](unity6-transfer-screens.md)、[电话与回复](unity6-story-appointments.md)、[双侧独立看英雄](unity6-manager-draft-detail.md)、[从战报进入俱乐部](unity6-fps-match-day.md)。[合同与来信](unity6-jan02-contract-career.sha256)合计 16 段，[禁选和标题](unity6-jan02-draft-title.sha256)合计 6 段，其中标题专项 `4d2b608766de28e2` 4 段 137 次指针、75 图。以上分批核对，FPS 决胜局简英两段与普通版同输入。未含独立俱乐部美术、后续战棋和工资单，未作全包验收。
+
+## 09:35 版
+
+[普通程序](../Program/ESCUnity6/Builds/Preview-20270102-0935/Win64/ESportsClub.exe) · [完整 ZIP](../Program/ESCUnity6/Builds/Preview-20270102-0935/ESportsClub-Preview-20270102-0935-Win64.zip) · [桌面 32 项](unity6-jan02-desktop-0935.sha256) · [专项和包体 339 项](unity6-jan02-preview-0935.sha256)
+
+`2eb7e821`，输入 `f6cbf5483142d3db` 共 4,561 项。ZIP 153,023,300 字节，SHA-256 `9bf74bf616d24a8aa1935a0a35e1fc6e804a0e681851832743e5f610e485f25b`。干净解压的 150 个文件全部一致。
+
+- 普通版修复[局间页透出阵容文字](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0935R/screens/m04.jpg)，完成[赛中指令暂停重开](unity6-manager-tactics.md)及[两列伤害重开](unity6-moba-charts.md)。D3D11 简中 4 次退出码 0，26 张实屏，手动档及设置逐字节未变。小窗口的继续游戏摘要偏暗，待后续包复核。
+- 同输入 Win64 专项 11 段共 480 次点击，316 张图。简英各验次局替补、草稿及手动交锋，另验杯赛、暂停、统计、经济及跨局图表。测试独立档的总音量、音乐、音效和每个测试进程音量均为零。未含独立俱乐部美术，未验听感及同版全量回归。
+
 ## 09:21 版
 
 [普通程序](../Program/ESCUnity6/Builds/Preview-20270102-0921/Win64/ESportsClub.exe) · [完整 ZIP](../Program/ESCUnity6/Builds/Preview-20270102-0921/ESportsClub-Preview-20270102-0921-Win64.zip) · [桌面 65 项](unity6-jan02-desktop-0921.sha256) · [同输入和解压 301 项](unity6-jan02-preview-0921.sha256)

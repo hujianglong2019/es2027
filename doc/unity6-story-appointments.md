@@ -1,5 +1,11 @@
 # 第一章　自由活动的手机邀约
 
+## 1 月 2 日　收到来信后的电话动画与普通按键
+
+`6c711e94` 对照 UICareerNPCAppointment.Show 和 UICareerDialogueCustomItem。来信打开后手机用一秒滑入，期间重复输入不跳过字幕。普通按键先补完全句，再按才前进，遇到[回复选项](../Program/ESCUnity6/Builds/Session-20261226/Review-02-1150/Standalone/Screens/ContactQueueReply-zh-1280x720.png)停下，不替玩家作选择。[重开到场](../Program/ESCUnity6/Builds/Session-20261226/Review-02-1150/Standalone/Screens/ContactReloadTalk-en-1920x1080.png)沿用原有预约。
+
+`fe7ce32e4d47e812`，Win64 ContactQueue、ContactReload、PhoneVisit 简中 720p 和英文 1080p，另有简中 MentorTrain、英文 BarVisit。8 段共 106 次点击、75 图。测试按键通过游戏的处理方法触发，未模拟系统键盘。[与合同专项共 293 项](unity6-jan02-contract-career.sha256)。
+
 ## 1 月 1 日　来信和邀约的键盘操作
 
 `20b9482a`。对照 UICareerDialogue.cs:621–637，空格或回车推进消息，上下键切换答复，确认时只处理当前一项。关闭关系回执的按键不连带跳过刚打开的第一句，收起时清掉旧焦点。

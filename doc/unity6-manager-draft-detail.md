@@ -1,5 +1,11 @@
 # 经理禁选的双方资料与英雄技巧
 
+## 1 月 2 日　独立切换首发和同路对比
+
+`0ef2e06f`。原 UIBanPickDetail 的十个首发按钮使用 UIHeroBanPickDetail.OnMemberClick，只重绘选中侧并更新中间对位。完成禁选后[左射手、右辅助](../Program/ESCUnity6/Builds/Session-20261226/Review-02-1154/Standalone/Screens/MobaCupDraftSplit-zh-1280x720.png)可同时保留，选择一人不清空对方的英雄资料、禁用英雄或定位筛选。主动点击“查看双方本局技巧”才[回到同路](../Program/ESCUnity6/Builds/Session-20261226/Review-02-1154/Standalone/Screens/MobaCupDraftTarget-en-1920x1080.png)。期间不卸下本局技巧。
+
+输入 `9f89aaee7c34210a`。MobaSpectate 通过，含双方首发、定位筛选和悬停禁用英雄切换。MobaCup 简中 720p 和英文 1080p 共 264 次指针、198 图。[与标题检查合计 292 项](unity6-jan02-draft-title.sha256)。
+
 ## 1 月 2 日　读档恢复选人与查看资料
 
 `b37c6b5e`。MobaSpectate 首次复跑在旧断言“查看对手禁用英雄后清空待选”失败。原版 UIHeroBanPickDetail.OnHeroClick 先换资料，再对已用英雄提前返回。保留原实现。测试现在确认对手禁用和己方已选均不改变待选头像及待选提示，实际选用前存档仍未写入该位置。关闭详情后重开应清空临时选择，再次查看对手禁用后点击确认只落原打野的目标英雄。复跑[同一套两种语言的完整检查](unity6-moba-meetings.sha256)通过。

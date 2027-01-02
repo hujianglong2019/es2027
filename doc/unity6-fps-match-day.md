@@ -1,5 +1,11 @@
 # FPS 赛前准备、阵容和选图
 
+## 1 月 2 日　从历史分图查看双方当前阵容
+
+`1e2313fe`。SimUIGameEndResult.Show 通过 UIClubIcon.ShowIcon 写入 ai_club 链接，原 GameEndResult 两处文字的 m_RaycastTarget 为 0。这里按原链接用途接通，尚无原版可直接点击的实屏证据。沿用原表头，点击[本方](../Program/ESCUnity6/Builds/Session-20261226/Review-02-1201/Standalone/Screens/FpsReportOwnTeam-zh-1280x720.png)和[对方](../Program/ESCUnity6/Builds/Session-20261226/Review-02-1201/Standalone/Screens/FpsReportRivalTeam-en-1920x1080.png)队名，队名按该场记录，阵容按今天的俱乐部。返回保留当前分图、命中显示单位和焦点。俱乐部打开期间不接受战报完成和切图操作。
+
+[本次两段 Win64 决胜局和编辑器记录](unity6-jan02-preview-1202.sha256)。简中 720p、英文 1080p 共 330 次指针，164 图，输入 `62c57af14d830286`。编辑器首次在回放烟雾定位失败，旧检查断言不显示粒子，与 `903242f6` 增加的选中落点预览冲突。仅更新编辑器断言至 `a6dcb6bb`，核对精确时刻、停表、唯一可见的烟雾、位置、无声音重放及提前播放后清空。同帧四枚的正常播放检查仍保留。FpsPresentation 输入 `6806a87da6fccf14` 已通过，逐项比对与普通包只差这一份编辑器脚本。
+
 ## 1 月 1 日　上一图成长与下一图换人
 
 对照统计行、原头像、体力和经验条。回看旧图固定出场数据，换人仅更新下一图。[实机证据和仍待核对的范围](unity6-ui-secondary-pages.md)。

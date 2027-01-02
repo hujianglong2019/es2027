@@ -1,5 +1,12 @@
 # MOBA 局间战术、换人和 BP 资料
 
+## 1 月 2 日　UI29、UI30 普通版修复及重启
+
+[09:35 证据](unity6-jan02-desktop-0935.sha256)。手动档分别取自 MobaOrdersResume 和 09:21 次局那份副本。均以普通程序从标题进入，测试音量为零。
+
+- 使用同一个次局草稿对照 [09:21](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0921/screens/b04.jpg) 和修复后[编辑](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0935R/screens/m04.jpg)、[放弃确认](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0935R/screens/m05.jpg)、[丢弃后返回](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0935R/screens/m06.jpg)。编辑器隐藏底层阵容，确认期间不再混入编辑文字，放弃后的指令未改变。
+- 01:18 [保留旧稿](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0935R/screens/o05.jpg)，[加选中路](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0935R/screens/o06.jpg)，在[放弃确认](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0935R/screens/o07.jpg)直接关窗。恢复副本的 liveTick 为 26，laneMask 从 1 到 65。重开仍停在[确认页](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0935R/screens/r04.jpg)。[保留两路](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0935R/screens/r05.jpg)并[应用一次](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0935R/screens/r06.jpg)，01:48 可见发布和冷却。03:57 再暂停时无未决确认，草稿掩码为 0。后续统计见[伤害筛选](unity6-moba-charts.md)。尚缺两队伤病、士气和换人组合。
+
 ## 1 月 2 日　UI30 普通版次局草稿
 
 09:21 普通版用同输入 Win64 MobaBenchNext 实际另存的第二局手动档，首发 126、122、123、124、125。[未应用草稿](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0921/screens/b04.jpg) → [放弃确认](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0921/screens/b05.jpg)，关窗。重新从标题继续[保留弹窗](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0921/screens/c04.jpg)，继续编辑、点窗口关闭叉[再问](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0921/screens/c06.jpg)，回到编辑并[应用](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0921/screens/c08.jpg)。第二次重启[同一局、同一首发](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0921/screens/d04.jpg)。再[改分路](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0921/screens/d06.jpg)、[放弃](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0921/screens/d07.jpg)、[回原方案](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0921/screens/d09.jpg)。

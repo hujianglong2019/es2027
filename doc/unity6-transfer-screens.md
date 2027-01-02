@@ -1,5 +1,11 @@
 # 转会中心与自由市场还原
 
+## 1 月 2 日　自由签约和续约的报价反馈
+
+`01a207f0` 按 UIContractPlayerNew.ShowSmilePosition 还原七项条款历史反馈。悬停说明图标查看[中文说明](../Program/ESCUnity6/Builds/Session-20261226/Review-02-1149/Standalone/Screens/PlayerTermsContractHelp-zh-1280x720.png)或[英文说明](../Program/ESCUnity6/Builds/Session-20261226/Review-02-1149/Standalone/Screens/FpsRenewContractHelp-en-1920x1080.png)。拒绝后[当前报价](../Program/ESCUnity6/Builds/Session-20261226/Review-02-1149/Standalone/Screens/PlayerTermsOpinions-zh-1280x720.png)和[下拉列表](../Program/ESCUnity6/Builds/Session-20261226/Review-02-1149/Standalone/Screens/FpsRenewField1Option3-en-1920x1080.png)仅为已报过的选项显示表情，换到未尝试的选项不借用原评价。结算逻辑沿用原流程。
+
+`d2313f0c9c8aaecc`，Win64 PlayerTerms、PlayerRenew、FpsTerms、FpsRenew 各跑简中 720p 和英文 1080p，8 段共 410 次点击、190 图。[与手机专项共 293 项](unity6-jan02-contract-career.sha256)。同一档重开后复核工资、跨季和球探回报仍在 A12。
+
 ## 1 月 2 日　自由市场的位置标签与查看对手后返回
 
 `ce4edbae`。原 UITeamMemberItemBaseinfo 第 209–227 行用 UIMultilayerTag 展开擅长位置。原来只显示第一项并关闭其余标签。现在列表和报告共用位置绑定，FPS 悬停可查看职责，点击进资料，移出关闭。源配置的常规球员是单位置，本组没有把合成的多位置列表当作自然样本。
