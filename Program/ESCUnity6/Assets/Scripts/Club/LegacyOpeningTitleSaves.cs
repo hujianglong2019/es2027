@@ -631,7 +631,7 @@ namespace ESportsClub.Club
 
         private const float RowHeight = 50f;
         private readonly Action refreshCaptions;
-        private readonly GameObject root, dialog;
+        private readonly GameObject root, dialog, detailPanel;
         private readonly RectTransform content;
         private readonly ScrollRect scroll, previewScroll;
         private readonly LegacyOpeningSaveCard card;
@@ -645,7 +645,7 @@ namespace ESportsClub.Club
         private Func<string, bool> create;
         internal Action<Func<bool>, Action<bool>> SaveWithProgress { get; set; }
         private Action confirmed;
-        private bool needsLoadConfirmation;
+        private bool needsLoadConfirmation, restoreDetails;
         private int selected = -1;
 
         internal LegacyOpeningTitleSaves(Transform parent, Font font, string title, string rowName,
@@ -658,7 +658,8 @@ namespace ESportsClub.Club
             var panel = root.transform.Find("Animation");
             panel.localScale = Vector3.one;
             heading = panel.Find("Title/Text_Name").GetComponent<Text>();
-            card = new LegacyOpeningSaveCard(panel.Find("Info"), font);
+            detailPanel = panel.Find("Info").gameObject;
+            card = new LegacyOpeningSaveCard(detailPanel.transform, font);
             Bind(panel, "Buttons/Button_Cloud", "Unavailable Career Cloud Saves", null);
             openDirectory = Bind(panel, "Buttons/Button_LocalOpen", "Open Manager Local Save Folder", null);
             panel.Find("Info/cloud").gameObject.SetActive(false);
@@ -675,7 +676,7 @@ namespace ESportsClub.Club
             save = Bind(panel, "Button_Save", "Save Manager Career As", SaveSelected);
             delete = Bind(panel, "Button_Delete", "Delete Manager Save", () => DeleteSlot(selected));
 
-            var info = panel.Find("Info/info");
+            var info = detailPanel.transform.Find("info");
             var area = LegacyOpeningScheduleView.Rect("Career Save Details", info, new Vector2(.06f, .06f), new Vector2(.94f, .94f));
             previewScroll = area.gameObject.AddComponent<ScrollRect>();
             var viewport = LegacyOpeningScheduleView.Rect("Viewport", area, Vector2.zero, Vector2.one);
@@ -999,6 +1000,9 @@ namespace ESportsClub.Club
             confirmed = action;
             dialogTitle.text = title;
             dialogContent.text = detail;
+            // The original confirmation extends over the right-hand card. Keep its selection and scroll.
+            restoreDetails = detailPanel.activeSelf;
+            detailPanel.SetActive(false);
             dialog.SetActive(true);
         }
 
@@ -1006,6 +1010,9 @@ namespace ESportsClub.Club
         {
             confirmed = null;
             dialog.SetActive(false);
+            if (restoreDetails)
+                detailPanel.SetActive(true);
+            restoreDetails = false;
         }
     }
 }
