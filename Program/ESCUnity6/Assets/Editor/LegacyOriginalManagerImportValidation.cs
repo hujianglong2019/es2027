@@ -79,6 +79,7 @@ namespace ESportsClub.Editor
             object Rooms(LegacyOpeningLeague club) => ReadRegionalCup(club, "Construction");
             int Level(object works, string room) => (int)InvokeRegionalCup(works, "GetLevel", room);
             var original = Open(source);
+            VerifySavedCourses(source, original, day);
             var natural = Rooms(original);
             var levels = (int[])ReadRegionalCup(source, "rooms");
             var restored = Rooms(Reload(original, day).League);
@@ -387,6 +388,58 @@ namespace ESportsClub.Editor
             }
             Require(loaded.Balance == imported.Balance && members.SequenceEqual(MemberIds(loaded)),
                 "Treatment and recovery must preserve the club balance and lineup.");
+        }
+
+        // Use the actual training rows on disk. Stopping and finishing are different
+        // continuations of the same unmodified, already paid original plan.
+        private static void VerifySavedCourses(object source, LegacyOpeningLeague league, DateTime day)
+        {
+            var rows = RegionalCupItems(ReadRegionalCup(source, "squad"));
+            int first = (int)ReadRegionalCup(league, "firstPlayerMemberId");
+            for (int i = 0; i < rows.Length; i++)
+            {
+                var row = rows[i];
+                var state = ReadRegionalCup(row, "development");
+                int plan = (int)ReadRegionalCup(state, "course");
+                if (plan == 0) continue;
+                int id = first + i;
+                var started = new DateTime((long)ReadRegionalCup(state, "courseStarted"));
+                var finish = started.AddDays((int)ReadRegionalCup(state, "courseDays"));
+                var before = ((float[])ReadRegionalCup(state, "courseBefore")).Take(5).ToArray();
+                object Active(object training) => InvokeRegionalCup(training, "GetActive", id);
+                object Training(LegacyOpeningLeague club) => ReadRegionalCup(club, "Training");
+                void Check(LegacyOpeningLeague club)
+                {
+                    var player = RegionalCupItems(ReadRegionalCup(club, "AllPlayerMembers"))
+                        .Cast<LegacyOpeningLeague.LeagueMember>().Single(member => member.Id == id);
+                    var entry = Active(Training(club));
+                    Require(player.Experience == (float)ReadRegionalCup(row, "experience") &&
+                        player.Draft.Endurance == (int)ReadRegionalCup(row, "endurance") &&
+                        (int)ReadRegionalCup(entry, "PlanId") == plan &&
+                        (DateTime)ReadRegionalCup(entry, "Started") == started &&
+                        (DateTime)ReadRegionalCup(entry, "EndsOn") == finish &&
+                        RegionalCupItems(ReadRegionalCup(entry, "Before")).Cast<float>().SequenceEqual(before),
+                        "A saved course must keep its payment, original baseline and start date.");
+                }
+                Check(league);
+                var stop = Reload(league, day).League;
+                Check(stop);
+                Require((bool)InvokeRegionalCup(Training(stop), "TryStop", id, day) &&
+                    Active(Training(Reload(stop, day).League)) == null, "A stopped original course restarted.");
+                var live = Training(Reload(league, day).League);
+                InvokeRegionalCup(live, "AdvanceThrough", finish.AddDays(-1));
+                Require(Active(live) != null, "The original course ended a day early.");
+                InvokeRegionalCup(live, "AdvanceThrough", finish);
+                InvokeRegionalCup(live, "AdvanceThrough", finish);
+                var report = RegionalCupItems(InvokeRegionalCup(live, "RecentResults", id, finish))
+                    .Single(item => (DateTime)ReadRegionalCup(item, "Day") == finish);
+                var result = RegionalCupItems(ReadRegionalCup(report, "Completions")).Single();
+                Require(Active(live) == null && (int)ReadRegionalCup(result, "PlanId") == plan &&
+                    (DateTime)ReadRegionalCup(result, "Started") == started &&
+                    RegionalCupItems(ReadRegionalCup(result, "Before")).Cast<float>().SequenceEqual(before),
+                    "The native course must finish once using its saved baseline.");
+                Debug.Log($"Native training {league.GameType} {plan} stopped or completed {finish:yyyy-MM-dd}.");
+            }
         }
 
         private static void VerifyOriginalTrainingImport(object source, DateTime day)
