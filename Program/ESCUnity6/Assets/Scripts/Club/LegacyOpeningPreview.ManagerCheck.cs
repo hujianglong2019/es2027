@@ -371,10 +371,27 @@ namespace ESportsClub.Club
                 foreach (var step in set(i, improved.Option(i))) yield return step;
             CheckPlayerReactions(menu, require, low);
             foreach (var step in capture("Terms")) yield return step;
+            var sidebar = button("Renewal Player Ability").GetComponentInParent<ScrollRect>();
+            var club = sidebar.content.Find("contract/contractSelf/clubicon/Name").GetComponent<Graphic>();
+            ScrollTo(club.rectTransform);
+            yield return null;
+            float position = sidebar.verticalNormalizedPosition;
+            foreach (var step in InspectClubLink(club, league.PlayerTeam.Id, press, button, capture, require, "RenewalClub"))
+                yield return step;
+            foreach (var step in capture("RenewalClubReturn")) yield return step;
+            require(Mathf.Abs(sidebar.verticalNormalizedPosition - position) < .01f &&
+                Enumerable.Range(0, 7).All(i => menu(i).value == improved.Option(i)) &&
+                market.PatienceRemaining(reserve, day) == attempts - 1 && !market.PendingContract(reserve, day).HasValue &&
+                league.Balance == cash && button("Send Player Terms").IsInteractable(),
+                "Returning from the current club must preserve the edited offer, scroll position, patience and balance.");
+            CheckPlayerReactions(menu, require, low);
             press("Send Player Terms");
             foreach (var step in capture("Accepted")) yield return step;
+            var clubLink = club.GetComponent<Button>();
+            clubLink.onClick.Invoke(); // A queued click must not replace the decision with the team page.
             require(button("Confirm Player Terms")?.IsInteractable() == true && league.Balance == cash &&
-                !market.PendingContract(reserve, day).HasValue, "An accepted renewal needs a final signature.");
+                button("Close Team Home") == null && !market.PendingContract(reserve, day).HasValue,
+                "An accepted renewal needs a final signature.");
             press("Confirm Player Terms");
             foreach (var step in capture("Payment")) yield return step;
             var pane = button("Confirm Renewal Payment").transform.parent;
@@ -383,7 +400,8 @@ namespace ESportsClub.Club
             var debit = LegacyTitleGameSettings.FormatMoney(-quote.SigningFee);
             require(league.Balance == cash && !market.PendingContract(reserve, day).HasValue &&
                 button("Confirm Player Terms") == null && !button("Cancel Player Contract").IsInteractable() &&
-                !button("Renewal Player Ability").IsInteractable() && !button("Close Contract Market").IsInteractable() &&
+                !clubLink.IsInteractable() && !button("Renewal Player Ability").IsInteractable() &&
+                !button("Close Contract Market").IsInteractable() &&
                 charges.Find("detailDouble/cost").GetComponent<Text>().text == debit &&
                 charges.Find("Renewal Transfer Fee/cost").GetComponent<Text>().text == LegacyTitleGameSettings.FormatMoney(0) &&
                 pane.Find("total/cost").GetComponent<Text>().text == debit &&

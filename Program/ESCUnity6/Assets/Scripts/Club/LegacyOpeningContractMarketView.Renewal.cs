@@ -16,6 +16,7 @@ namespace ESportsClub.Club
         private Text renewalSchedule;
         private GameObject renewalExpense, renewalCancelled;
         private Action<bool> renewalDecision;
+        private Action closeRenewalClub;
 
         // The squad manager combines UITransfers rows with UIContractPlayer's original signed terms.
         private readonly Transform contractForm = Resources.Load<GameObject>("UI/Club/player_contract").transform;
@@ -206,6 +207,25 @@ namespace ESportsClub.Club
             var body = scroll.content;
             body.Find("buttonType/Ability").name = "Renewal Player Ability";
             body.Find("buttonType/Overview").name = "Renewal Player Overview";
+            // UITeamMemberItemContractSelf links the current club on the side profile, even during negotiations.
+            var sheet = renewalSheet;
+            var name = body.Find("contract/contractSelf/clubicon").GetComponent<LegacyClubBadgeView>().ClubNameLabel;
+            name.raycastTarget = true;
+            var link = name.gameObject.AddComponent<Button>();
+            link.targetGraphic = name;
+            var colors = link.colors;
+            colors.highlightedColor = new Color32(136, 224, 255, 255);
+            link.colors = colors;
+            link.onClick.AddListener(() =>
+            {
+                if (sheet != renewalSheet || member != renewalPlayer || closeRenewalClub != null ||
+                    !link.isActiveAndEnabled || !link.IsInteractable() || sheet.Form.Find("ResultPanel").gameObject.activeSelf)
+                    return;
+                LegacyTitleSettingsView.PlayClick();
+                closeRenewalClub = LegacyOpeningCupView.OpenClubLink(link, sheet.Root, "Renewal Club", league, date,
+                    league.PlayerTeam.Id, changed, () => closeRenewalClub = null, font);
+            });
+
             var payments = Rect("Existing Contract Bonuses", body, 0, 1, 1, 1);
             payments.pivot = new Vector2(.5f, 1);
             payments.sizeDelta = new Vector2(0, 145);
@@ -407,6 +427,7 @@ namespace ESportsClub.Club
 
         private void CloseRenewalContract()
         {
+            closeRenewalClub?.Invoke();
             CloseRenewalPayment();
             if (renewalSheet == null) return;
             renewalSheet.Close();
