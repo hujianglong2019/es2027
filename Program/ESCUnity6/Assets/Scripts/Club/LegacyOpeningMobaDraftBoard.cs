@@ -73,6 +73,7 @@ namespace ESportsClub.Club
         private LegacyOpeningMobaDraftHeroHint.Panel heroHint;
         private LegacyOpeningTeamConditionHints conditionHints;
         private LegacyOpeningMobaDraftDetails draftDetails;
+        private Button detailsSource;
         private Button returnToClub;
         private Text returnLabel;
         private bool matchRunnerAvailable, matchRunning;
@@ -115,7 +116,7 @@ namespace ESportsClub.Club
             customAuto.onClick.AddListener(() => SelectMode(Mode.CustomAuto));
             pass.onClick.AddListener(PassOrStart);
             restraint.onClick.AddListener(OpenSkillGuide);
-            detail.onClick.AddListener(OpenDraftDetails);
+            detail.onClick.AddListener(() => OpenDraftDetails(detail));
             returnToClub = Instantiate(customAuto, customAuto.transform.parent, false);
             returnToClub.name = "Return To Club";
             returnLabel = returnToClub.GetComponentInChildren<Text>(true);
@@ -219,7 +220,7 @@ namespace ESportsClub.Club
             SetBoardInput(true);
         }
 
-        private void OpenDraftDetails()
+        private void OpenDraftDetails(Button source)
         {
             if (matchRunning || (!draft.IsComplete && !draft.RequiresPlayerChoice) || draftDetails?.IsOpen == true ||
                 (skillGuide != null && skillGuide.gameObject.activeSelf))
@@ -227,8 +228,35 @@ namespace ESportsClub.Club
             draftDetails ??= new LegacyOpeningMobaDraftDetails(transform, turnTip.font, lanes, levelLabels,
                 Localize, CloseDraftDetails, ChooseDetailedHero, ApplyDetailedSkill, skillHint,
                 player.Rows, opponent.Rows);
+            detailsSource = source;
             SetBoardInput(false);
             draftDetails.Show(league, draft, opposingTeam, advicePosition ?? 0);
+        }
+
+        // UIHeroBanPick opens BPDetial and HeroSkillRestraint on CanvasType.top.
+        // Leave the current turn and its timer alone when returning to the board.
+        internal bool TryDismissDraftOverlay()
+        {
+            if (!isActiveAndEnabled || matchRunning)
+                return false;
+            Button source;
+            if (skillGuide != null && skillGuide.gameObject.activeSelf)
+            {
+                CloseSkillGuide();
+                source = restraint;
+            }
+            else if (draftDetails?.IsOpen == true)
+            {
+                if (draftDetails.DismissPicker())
+                    return true;
+                CloseDraftDetails();
+                source = detailsSource;
+            }
+            else
+                return false;
+            if (source != null && source.isActiveAndEnabled && source.IsInteractable() && EventSystem.current != null)
+                source.Select();
+            return true;
         }
 
         private void CloseDraftDetails()
@@ -286,6 +314,8 @@ namespace ESportsClub.Club
 
         private void Update()
         {
+            if (Input.GetKeyDown(KeyCode.Escape))
+                TryDismissDraftOverlay();
             if (Input.GetMouseButtonDown(1))
             {
                 draftDetails?.CloseLineup();

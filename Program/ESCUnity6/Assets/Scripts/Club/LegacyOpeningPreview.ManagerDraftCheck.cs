@@ -76,9 +76,26 @@ namespace ESportsClub.Club
                 foreach (var step in CheckHeroHint(header.Find("EquipmentReq/StrongTime (1)"), "DraftGold", null, capture, require)) yield return step;
                 require(confirm.IsInteractable() && hero == DisplayedChampion(header, board),
                     "Reading the hero tags must preserve the pending ban.");
+                var memberList = right.Find("Member List").GetComponent<Button>();
+                ClickStandalone(memberList);
+                yield return null;
+                require(overlay.Find("Member List Layer") != null && board.TryDismissDraftOverlay() &&
+                    overlay.Find("Member List Layer") == null && EventSystem.current.currentSelectedGameObject == memberList.gameObject,
+                    "Escape should dismiss the lineup first and restore its button.");
+                var filter = right.Find("Role Filter").GetComponent<Dropdown>();
+                ClickStandalone(filter);
+                yield return null;
+                require(filter.transform.Find("Dropdown List") != null && board.TryDismissDraftOverlay(),
+                    "An expanded filter must consume Escape before the draft does.");
+                ExecuteEvents.ExecuteHierarchy(EventSystem.current.currentSelectedGameObject,
+                    new BaseEventData(EventSystem.current), ExecuteEvents.cancelHandler);
+                for (int i = 0; i < 60 && filter.transform.Find("Dropdown List") != null; i++) yield return null;
+                require(filter.transform.Find("Dropdown List") == null && confirm.IsInteractable() &&
+                    hero == DisplayedChampion(header, board), "Closing either picker must preserve the pending ban.");
                 ClickStandalone(frame.Find("Compare Target").GetComponent<Button>());
                 foreach (var step in capture("DraftCompare")) yield return step;
-                ClickStandalone(frame.Find("Close Details").GetComponent<Button>());
+                require(board.TryDismissDraftOverlay() && EventSystem.current.currentSelectedGameObject == entry.gameObject &&
+                    !board.TryDismissDraftOverlay(), "Escape must return to the BP button without committing or leaving the board.");
             }
             else
             {
@@ -256,6 +273,11 @@ namespace ESportsClub.Club
                 foreach (var step in capture("BrowseSkills")) yield return step;
                 require(overlay.gameObject.activeInHierarchy && confirm.IsInteractable(),
                     "The selected member's advice must open the same full skill details.");
+                require(board.TryDismissDraftOverlay() && !overlay.gameObject.activeSelf &&
+                    EventSystem.current.currentSelectedGameObject == browse.gameObject,
+                    "Escape from advice should restore the same member's Browse Skills button.");
+                ClickStandalone(browse);
+                yield return null;
                 ClickStandalone(frame.Find("Close Details").GetComponent<Button>());
                 yield return null;
                 require(!overlay.gameObject.activeSelf && board.CaptureCompletedDraft().playerSkills.SequenceEqual(equipped),
@@ -292,7 +314,11 @@ namespace ESportsClub.Club
                 longNote.verticalNormalizedPosition = 0;
                 foreach (var step in capture(label + "End")) yield return step;
             }
-            ClickStandalone(guide.transform.Find("UICenter/Btn_Close").GetComponent<Button>());
+            if (complete)
+                require(board.TryDismissDraftOverlay() && EventSystem.current.currentSelectedGameObject == open.gameObject,
+                    "Escape must return from the skill guide to the button that opened it.");
+            else
+                ClickStandalone(guide.transform.Find("UICenter/Btn_Close").GetComponent<Button>());
             foreach (var step in capture(label + "Return")) yield return step;
             require(!guide.gameObject.activeSelf && (backdrop == null || !backdrop.gameObject.activeSelf) &&
                 detail.IsInteractable() && open.IsInteractable() &&

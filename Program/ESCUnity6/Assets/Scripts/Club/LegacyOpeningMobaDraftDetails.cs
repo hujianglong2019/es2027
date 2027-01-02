@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using static ESportsClub.Club.LegacyTitleGameSettings;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 using Catalog = ESportsClub.Club.LegacyStarterDevelopmentRules.Catalog;
 using Team = ESportsClub.Club.LegacyOpeningLeague.LeagueTeam;
@@ -46,6 +47,7 @@ namespace ESportsClub.Club
         private readonly LegacyOpeningMobaDraftBoard board;
         private readonly CanvasGroup frameInput;
         private RectTransform lineupLayer;
+        private Button lineupSource;
         internal int PlayerLane => targetLane;
         internal bool IsOpen => overlay.gameObject.activeSelf;
 
@@ -166,6 +168,19 @@ namespace ESportsClub.Club
             overlay.gameObject.SetActive(false);
         }
 
+        internal bool DismissPicker()
+        {
+            if (lineupLayer != null)
+            {
+                CloseLineup();
+                if (lineupSource != null && lineupSource.IsInteractable() && EventSystem.current != null)
+                    lineupSource.Select();
+                return true;
+            }
+            // uGUI sends Cancel to the open dropdown in the same frame as Escape.
+            return overlay.GetComponentsInChildren<Dropdown>().Any(filter => filter.transform.Find("Dropdown List") != null);
+        }
+
         internal void CloseLineup()
         {
             if (lineupLayer == null)
@@ -179,10 +194,11 @@ namespace ESportsClub.Club
 
         // UIBanPickDetail/Member/AllPanel. Snapshot the visible rows only, including the
         // board's skill visibility rules. Reopen from the board after each equipment change.
-        private void OpenLineup(Side side, LegacyOpeningMobaDraftRow[] rows)
+        private void OpenLineup(Side side, LegacyOpeningMobaDraftRow[] rows, Button source)
         {
             if (!IsOpen || lineupLayer != null)
                 return;
+            lineupSource = source;
             skillHint.Hide();
             frameInput.interactable = false;
             lineupLayer = Rect(overlay, "Member List Layer", Vector2.zero, Vector2.zero);
@@ -383,7 +399,7 @@ namespace ESportsClub.Club
                 lineup.gameObject.SetActive(false);
                 activeRow = member.Find(team);
                 var open = Move(member.Find("Button"), pane, "Member List").GetComponent<Button>();
-                open.onClick.AddListener(() => view.OpenLineup(this, rows));
+                open.onClick.AddListener(() => view.OpenLineup(this, rows, open));
                 masteryLabel = member.Find("Proficiency/Text").GetComponent<Text>();
                 roleLabel = member.Find("Character/Text").GetComponent<Text>();
                 masteryFilter = Filter(member.Find("Proficiency/DropdownProficiency"), pane, "Mastery Filter");

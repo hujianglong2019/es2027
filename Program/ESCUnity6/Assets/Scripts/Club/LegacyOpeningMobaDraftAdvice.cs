@@ -24,7 +24,7 @@ namespace ESportsClub.Club
         private Button browse, browseSkills;
         private bool closing;
 
-        internal void Bind(Action<int> chooseHero, Action<int> chooseSkill, Action openDetails)
+        internal void Bind(Action<int> chooseHero, Action<int> chooseSkill, Action<Button> openDetails)
         {
             speech.resizeTextForBestFit = true;
             speech.resizeTextMaxSize = speech.fontSize;
@@ -42,7 +42,7 @@ namespace ESportsClub.Club
                 button.onClick.AddListener(() =>
                 {
                     if (!closing && button.isActiveAndEnabled && button.IsInteractable())
-                        openDetails();
+                        openDetails(button);
                 });
             }
 
