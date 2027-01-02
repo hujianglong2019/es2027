@@ -163,7 +163,13 @@ namespace ESportsClub.Club
         private static int SalaryForFans(int fans) => Original.salary +
             Array.FindLastIndex(FanSalaryThresholds, threshold => fans >= threshold) * 100;
 
-        private static int AprilSalary(Checkpoint save) => SalaryForFans(InterviewReward(save, InterviewDayOffset).Fans + NetFreeTimeFans(save, SalaryDayOffset - 1));
+        private static int AprilSalary(Checkpoint save)
+        {
+            // Weekend saves can already include the interview and fans earned before the first paycheck.
+            int fans = ImportDay(save) is > 0 and < SalaryDayOffset ? save.imported.fans : 0;
+            return SalaryForFans(fans + InterviewReward(save, InterviewDayOffset).Fans +
+                NetFreeTimeFans(save, SalaryDayOffset - 1));
+        }
 
         private static void PayScheduledSalary(ref Checkpoint next)
         {

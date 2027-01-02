@@ -289,8 +289,8 @@ namespace ESportsClub.Club
             return ValidTeamInstructions(orders, save.teamLanes);
         }
 
-        // From the first payday's free period onward the initial salary and morning training are in the snapshot.
-        private static bool CanImportFreeTime(int day, bool noon) => day >= SalaryDayOffset &&
+        // The first regular weekend starts after the qualifier. Its noon and evening saves predate payday.
+        private static bool CanImportFreeTime(int day, bool noon) => day >= QualifierWeekendOffset &&
             day < FinalDay && !IsOfficialDay(day) && (!noon || day != MayInterviewDay && day != JuneLadderDay);
 
         private static bool ValidImportedSkills(Checkpoint save, ImportedMember member)

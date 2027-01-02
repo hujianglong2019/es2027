@@ -180,6 +180,30 @@ namespace ESportsClub.Editor
             throw new InvalidOperationException("Did not reach " + target);
         }
 
+        // Four isolated Unity 5 SaveData fixtures carry 500 fans and 2,000 G. The original GetSalary adds 4,700.
+        private static DateTime ExerciseFirstWeekend(object career, Func<object> reload, string input, string path)
+        {
+            string label = Path.GetFileNameWithoutExtension(input);
+            bool noon = label.EndsWith("Noon", StringComparison.Ordinal);
+            int day = label.StartsWith("April16", StringComparison.Ordinal) ? 16 : 17;
+            var payday = new DateTime(2017, 4, 18);
+            int Money(object state) => (int)ReadRegionalCup(state, "Money");
+            int Fans(object state) => (int)ReadRegionalCup(state, "CareerFans");
+            Require((DateTime)ReadRegionalCup(career, "Date") == new DateTime(2017, 4, day) &&
+                (bool)ReadRegionalCup(career, "IsNoonFreeTime") == noon &&
+                (bool)ReadRegionalCup(career, "CanVisitFreeTime") && Money(career) == 2000 && Fans(career) == 500,
+                "Resume in the original free period without granting salary ahead of time.");
+            LegacyPlayerCareerAprilValidation.Reach(career, payday, "CalendarNoonFree", path);
+            var paid = reload();
+            Require(Fans(paid) is >= 500 and < 1000 && (day != 17 || Fans(paid) == 500) &&
+                Money(paid) == 6700 && (int)ReadRegionalCup(paid, "CareerSalary") == 4700,
+                "The first payday must include imported fans once without replaying a completed interview.");
+            LegacyPlayerCareerAprilValidation.Reach(paid, payday.AddDays(1), "CalendarNoonFree", path);
+            Require(Money(reload()) == 6700, "Reload and the next morning may not pay the same salary again.");
+            Debug.Log($"Before payday {label}: 2,000 + 4,700 G, {Fans(paid)} fans after the interview.");
+            return payday.AddDays(1);
+        }
+
         // Calendar variants of a freshly loaded April 28 QA slot. The original copy and its import stay untouched.
         private static void ExerciseImportedApril(object source, string profile)
         {
@@ -198,10 +222,11 @@ namespace ESportsClub.Editor
                 calendar.GetType().GetField("dayOffset").SetValue(calendar, day);
                 checkpoint.GetType().GetField("calendar").SetValue(checkpoint, calendar);
             }
-            foreach (int day in new[] { 7, 8, 17, 19 })
+            foreach (int day in new[] { 5, 6, 7, 8, 17, 19 })
             {
                 SetDay(day);
-                Require(Valid(checkpoint) == (day is 8 or 17), "Only free periods after payday may resume here.");
+                Require(Valid(checkpoint) == (day is 6 or 7 or 8 or 17),
+                    "Free periods start on the first weekend and must exclude official match days.");
             }
 
             // April 26 noon. Choose the player's bonus tomorrow and keep the two earlier awards in the baseline.
@@ -431,11 +456,15 @@ namespace ESportsClub.Editor
                 string afternoons = Environment.GetEnvironmentVariable("ES2027_STORY_AFTERNOONS");
                 var noonPlaces = string.IsNullOrEmpty(afternoons) ? Array.Empty<string>() :
                     new[] { 2, 4, 5, 6, 7, 10, 11, 12, 14, 15, 16 }.Select(id => Path.Combine(afternoons, $"Noon{id}.savCareer")).ToArray();
+                string weekend = Environment.GetEnvironmentVariable("ES2027_STORY_FIRST_WEEKEND");
+                var weekendSlots = string.IsNullOrEmpty(weekend) ? Array.Empty<string>() :
+                    new[] { "April16Noon", "April16Evening", "April17Noon", "April17Evening" }
+                        .Select(label => Path.Combine(weekend, label + ".savCareer")).ToArray();
                 string mealCopies = Environment.GetEnvironmentVariable("ES2027_STORY_MEAL_COPIES");
                 string Meal(string label) => string.IsNullOrEmpty(mealCopies) ? null : Path.Combine(mealCopies, label + ".savCareer");
                 string noodles = Meal("Noodles"), diner = Meal("Diner"), invalidMeal = Meal("Invalid");
                 var extra = new[] { trade, orders, invite, phone, queue, mentor, high, low, noodles, diner, invalidMeal }
-                    .Where(file => !string.IsNullOrEmpty(file)).Concat(places).Concat(noonPlaces).ToArray();
+                    .Where(file => !string.IsNullOrEmpty(file)).Concat(places).Concat(noonPlaces).Concat(weekendSlots).ToArray();
                 var originals = Directory.EnumerateFiles(fixtures, "*.savCareer").OrderBy(path => path).Concat(extra);
                 foreach (string original in originals)
                 {
@@ -475,7 +504,12 @@ namespace ESportsClub.Editor
                     Require(date == (DateTime)ReadRegionalCup(slot, "Day") && Slots().Length == count + 1 &&
                         ((IEnumerable)InvokeRegionalCup(resumed, "TeamMembers")).Cast<int>().Count() == 6,
                         "Imported story must reopen in a new slot at the original date with a full roster.");
-                    if (ReadRegionalCup(ReadRegionalCup(resumed, "Node"), "id") as string == "rest")
+                    if (weekendSlots.Contains(original))
+                    {
+                        string file = Path.Combine(profile, (string)ReadRegionalCup(ReadRegionalCup(entry, "Store"), "FileName"));
+                        date = ExerciseFirstWeekend(resumed, () => Resume(entry), original, file);
+                    }
+                    else if (ReadRegionalCup(ReadRegionalCup(resumed, "Node"), "id") as string == "rest")
                     {
                         Require((bool)InvokeRegionalCup(resumed, "Advance", 0), "Resume must reach the next morning.");
                         date = date.AddDays(1);
