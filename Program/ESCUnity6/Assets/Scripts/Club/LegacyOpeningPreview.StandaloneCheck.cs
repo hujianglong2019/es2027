@@ -920,6 +920,13 @@ namespace ESportsClub.Club
             var day = state.OpeningDate;
             var players = state.AllPlayerMembers.ToArray();
             int id = players[0].Id, other = players[1].Id;
+            var edits = players.Select(p => new LegacyOpeningLeague.PlayerEdit(p.Draft.PlayerIdentity)).ToArray();
+            var identity = edits[0];
+            var longName = LegacyTitleGameSettings.Localize("深蓝海岸战术分析师九号", "NorthernCoastReserve_2017");
+            edits[0] = new LegacyOpeningLeague.PlayerEdit(longName, identity.FirstName, identity.LastName,
+                identity.Nation, identity.CustomFigure);
+            Check(state.ApplyCurrentPlayerEdits(players, edits, out _) == LegacyOpeningLeague.PlayerEditRejection.None,
+                "name a player before starting research");
             var model = state.FpsResearch;
             model.Restore(new LegacyOpeningFpsResearch.Saved
             {
@@ -1012,6 +1019,11 @@ namespace ESportsClub.Club
             var project = model.Active(id);
             Check(project is { mapId: 1, level: 2 } && model.Count(id, 1, 1) == 1 && project.DueOn == day.AddDays(7),
                 "one charge and correct due date");
+            Transform Card(int index) => button("Inspect FPS Project " + index).transform.Find("Doing");
+            void Inspect(int index, string path) => ClickStandalone(Card(index).Find(path).GetComponent<Button>());
+            const string closePlayer = "Close Training Sidebar", closeCoach = "Close Staff Contract Profile";
+            string PlayerName() => button(closePlayer).transform.parent.Find("Title/Training Member Name").GetComponent<Text>().text;
+            Check(!Card(project.id).Find("Coach").gameObject.activeSelf, "map research has no instructor link");
             press("Inspect FPS Project " + project.id);
             yield return null;
             press("Return to FPS Overview");
@@ -1074,6 +1086,38 @@ namespace ESportsClub.Club
             Check(model.Active(other) is { mapId: 3, skillId: 7 } && model.KnowledgeCount(other) == 1 &&
                 model.Count(other, 4, 3) == 1 &&
                 model.TechniqueCount(other, 4) == 0 && model.TechniqueCount(other, 8) == 0, "skill and technique charge");
+            var skill = model.Active(other);
+            var coachProfile = state.TrainingCoach(skill.coachId);
+            Inspect(skill.id, "Coach/name");
+            var coachCard = Capture("ProjectCoach");
+            while (coachCard.MoveNext()) yield return coachCard.Current;
+            Check(button(closePlayer) == null && button(closeCoach) != null && ShowsTrainingCoach(coachProfile),
+                "the project coach name opens the assigned instructor, not the project");
+            press("Open Staff Renewal Offer");
+            yield return null;
+            press("Close Staff Contract");
+            yield return null;
+            Check(ShowsTrainingCoach(coachProfile), "return from renewal to the assigned coach");
+            Inspect(project.id, "Member/nickname");
+            var playerCard = Capture("ProjectPlayer");
+            while (playerCard.MoveNext()) yield return playerCard.Current;
+            var label = Card(project.id).Find("Member/nickname").GetComponent<Text>();
+            Check(button(closeCoach) == null && PlayerName() == longName && label.text == longName &&
+                label.preferredWidth * label.rectTransform.localScale.x <= label.rectTransform.rect.width + .5f &&
+                button("FPS Research Player 1").transform.Find("Image").gameObject.activeSelf,
+                "the long name opens the other project's player without changing the inventory owner");
+            press(closePlayer);
+            yield return null;
+            Inspect(skill.id, "Member");
+            yield return null;
+            Check(PlayerName() == skill.memberName, "the first card must follow the shorter project after sorting");
+            Inspect(skill.id, "Coach");
+            yield return null;
+            Check(button(closePlayer) == null && ShowsTrainingCoach(coachProfile), "switch profiles from the portraits");
+            press(closeCoach);
+            yield return null;
+            Check(button(closeCoach) == null && button(closePlayer) == null && button("Return to FPS Overview") == null &&
+                model.Active(id) == project && model.Active(other) == skill, "profile visits leave both projects running");
             press("FPS Research Player 0");
             yield return null;
             press("Forget FPS Materials");
@@ -1106,10 +1150,35 @@ namespace ESportsClub.Club
             while (forget.MoveNext()) yield return forget.Current;
             press("FPS Skill Removal Accept");
             yield return null;
-            var restored = state.CaptureCheckpoint(day).Restore().League.FpsResearch;
+            var loaded = state.CaptureCheckpoint(day).Restore().League;
+            var restored = loaded.FpsResearch;
             Check(restored.Count(id, 2, 3) == 1 && restored.Count(id, 1, 1) == 0 &&
                 !restored.TechniqueMaterials(id).Any() && restored.Learned(id).Single().mapId == 1 &&
                 restored.Active(other)?.skillId == 7 && restored.Active(id)?.level == 2, "group removal and reload");
+            press("Leave FPS Research");
+            yield return null;
+            press("Close Club Training");
+            yield return null;
+            loaded.Settings.SetEmailAutoConfirmed(LegacyOpeningSettings.EmailType.PlayerFpsMapResearch, false);
+            restored.AdvanceThrough(skill.DueOn);
+            home.Show(loaded, skill.DueOn);
+            yield return null;
+            if (button("Close Mailbox") != null) press("Close Mailbox");
+            yield return null;
+            ClickStandalone(home.GetComponentsInChildren<LegacyOpeningHomeNav>().Single(n => n.name == "training")
+                .GetComponentInChildren<Button>());
+            yield return null;
+            press("Open FPS Map Research");
+            yield return null;
+            Inspect(skill.id, "Coach/name");
+            yield return null;
+            Check(ShowsTrainingCoach(coachProfile), "inspect the same instructor after completion and reload");
+            press(closeCoach);
+            var readyCard = Capture("ProjectReady");
+            while (readyCard.MoveNext()) yield return readyCard.Current;
+            Check(restored.AwaitingClaim(other)?.id == skill.id && restored.Learned(other).Count() == 1 &&
+                restored.Active(id)?.id == project.id && !Card(project.id).Find("Coach").gameObject.activeSelf,
+                "profile inspection cannot collect the ready reward or start another project");
             press("Leave FPS Research");
             yield return null;
             press("Close Club Training");

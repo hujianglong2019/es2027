@@ -96,14 +96,27 @@ namespace ESportsClub.Club
         {
             coachIndex = index;
             RefreshApplication();
-            sidebar.Show(league, day, null);
-            coachSidebar ??= new LegacyOpeningStaffCenterView(original, regular, ApplicationCoachChanged, null)
-                { EmbeddedProfile = true };
-            coachSidebar.OpenProfile(league, day, staff[index].Id);
+            OpenResearchCoach(staff[index].Id);
         }
 
-        private void ApplicationCoachChanged()
+        private void OpenResearchCoach(int id)
         {
+            sidebar.Show(league, day, null);
+            coachSidebar ??= new LegacyOpeningStaffCenterView(original, regular, ResearchCoachChanged, null)
+                { EmbeddedProfile = true };
+            coachSidebar.OpenProfile(league, day, id);
+        }
+
+        private void ResearchCoachChanged()
+        {
+            if (overview.gameObject.activeInHierarchy)
+            {
+                var position = timeline.verticalNormalizedPosition;
+                RenderProjects(null);
+                timeline.verticalNormalizedPosition = position;
+                changed();
+                return;
+            }
             // An edit replaces the staff record. Dismissing a coach must not silently
             // assign the application to whoever now occupies that slot.
             int selected = staff[coachIndex].Id;

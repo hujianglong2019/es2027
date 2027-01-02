@@ -168,16 +168,21 @@ namespace ESportsClub.Club
 
         private void SelectPlayer(int i)
         {
-            if (coachSidebar?.IsOpen == true)
-                coachSidebar.Close();
             memberIndex = i;
             // UITeamTacticsDevelopSkillFps starts each player's list on all maps.
             mapFilter.SetValueWithoutNotify(0);
             mapFilter.RefreshShownValue();
-            sidebar.Show(league, day, CurrentMember());
+            OpenResearchPlayer(CurrentMember());
             for (int j = 0; j < portraitList.content.childCount; j++)
                 portraitList.content.GetChild(j).Find("Image").gameObject.SetActive(j == i);
             SelectInventory(viewingSkills);
+        }
+
+        private void OpenResearchPlayer(Member member)
+        {
+            if (coachSidebar?.IsOpen == true)
+                coachSidebar.Close();
+            sidebar.Show(league, day, member);
         }
 
         private void ShowProficiency()
@@ -337,26 +342,61 @@ namespace ESportsClub.Club
 
         private readonly List<RectTransform> projectCards = new();
 
-        private void BindProject(Transform details, Research.Project project, Member member)
+        private void BindProject(Transform details, Research.Project project, Member member, bool timelineEntry = false)
         {
             CopyText(details, "MemberText", Localize("选手", "Player"));
-            DrawPlayer(details.Find("Member"), member);
+            var player = details.Find("Member");
+            DrawPlayer(player, member);
+            if (timelineEntry)
+                BindProjectProfile(player, "nickname", () => OpenResearchPlayer(member));
             CopyText(details, "HeroText", Tier(project.level));
             Icon(details.Find("Map/Icon"), planImages[project.mapId]);
             CopyText(details, "Map/Name", Research.MapName(project.mapId));
             var staff = project.IsSkill ? league.TrainingCoach(project.coachId) : null;
-            details.Find("Coach").gameObject.SetActive(staff != null);
+            var coach = details.Find("Coach");
+            coach.gameObject.SetActive(staff != null);
             if (staff != null)
             {
-                Icon(details.Find("Coach"), LegacyRosterPortraits.ResolveStaff(staff.Portrait));
+                Icon(coach, LegacyRosterPortraits.ResolveStaff(staff.Portrait));
                 CopyText(details, "Coach/name", staff.Name);
                 CopyText(details, "Coach/CoachText", Localize("教练", "Coach"));
+                if (timelineEntry)
+                    BindProjectProfile(coach, "name", league.StaffRecruitment.StaysEmployed(staff.Id, project.StartedOn, day)
+                        ? () => OpenResearchCoach(staff.Id) : null);
             }
             float elapsed = (float)(day - project.StartedOn).TotalDays;
             int days = (project.DueOn - project.StartedOn).Days;
             ((RectTransform)details.Find("Progress/Progress")).anchorMax = new Vector2(Mathf.Clamp01(elapsed / days), 1);
             CopyText(details, "Progress/Text", project.state == Research.State.Ready ?
                 Localize("待领取", "Ready to claim") : FormatShortDate(project.DueOn));
+        }
+
+        // The original Doing/Member and Doing/Coach have their own buttons. The
+        // rest of the card still opens the project, including an unclaimed result.
+        private static void BindProjectProfile(Transform head, string namePath, Action inspect)
+        {
+            var name = head.Find(namePath).GetComponent<Text>();
+            name.rectTransform.sizeDelta = new Vector2(92, 29);
+            LegacyOpeningFpsPresentation.FitRosterName(name, name.text, 18);
+            Bind(head.GetComponent<Image>());
+            Bind(name);
+
+            void Bind(Graphic target)
+            {
+                target.raycastTarget = true;
+                var link = target.GetComponent<Button>() ?? target.gameObject.AddComponent<Button>();
+                link.targetGraphic = target;
+                link.transition = Selectable.Transition.None;
+                link.interactable = inspect != null;
+                link.onClick.RemoveAllListeners();
+                link.onClick.AddListener(() =>
+                {
+                    if (!link.isActiveAndEnabled || !link.IsInteractable())
+                        return;
+                    LegacyTitleSettingsView.PlayClick();
+                    inspect();
+                });
+            }
         }
 
         private void RenderProjects(int? focus)
@@ -368,8 +408,6 @@ namespace ESportsClub.Club
                 var card = Clone(projectTemplate, timeline.content, "FPS Research Project");
                 card.Find("Empty").gameObject.SetActive(false);
                 card.Find("Doing").gameObject.SetActive(true);
-                foreach (var child in card.GetComponentsInChildren<Button>(true))
-                    child.enabled = false;
                 projectCards.Add(card);
             }
             for (int i = 0; i < projectCards.Count; i++)
@@ -382,7 +420,7 @@ namespace ESportsClub.Club
                 Wire(card, "Inspect FPS Project " + project.id, () => InspectProject(project));
                 card.anchoredPosition = new Vector2(0, -165 * i);
                 var details = card.Find("Doing");
-                BindProject(details, project, roster[project.memberId]);
+                BindProject(details, project, roster[project.memberId], timelineEntry: true);
             }
             projectTemplate.Find("Doing").gameObject.SetActive(false);
             projectTemplate.Find("Empty").gameObject.SetActive(true);
