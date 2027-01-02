@@ -17,8 +17,20 @@ namespace ESportsClub.Club
         internal Sprite ListedSortArrow => listedSortArrow;
     }
 
+    internal enum PlayerContractAction { Renewal, Listing }
+
     internal sealed partial class LegacyOpeningContractMarketView
     {
+        internal void OpenFromProfile(Member player, PlayerContractAction action)
+        {
+            ShowProfileReturn();
+            SelectRenewalMember(player);
+            if (action == PlayerContractAction.Listing)
+                OpenSelectedListing();
+            else
+                OpenRenewalContract();
+        }
+
         private const int PageSize = 10;
         private readonly LegacyPlayerOfferBudget budget = new();
         private readonly Button budgetButton;

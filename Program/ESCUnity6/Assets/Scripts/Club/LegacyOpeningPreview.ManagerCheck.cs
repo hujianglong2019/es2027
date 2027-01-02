@@ -197,6 +197,99 @@ namespace ESportsClub.Club
             throw new InvalidOperationException("No negotiable reserve found.");
         }
 
+        private static Button PregameListingButton(Transform card) =>
+            card.GetComponentsInChildren<Button>().SingleOrDefault(b =>
+                b.name == "btnSell" && b.transform.parent.name == "contractSelf");
+
+        private IEnumerable InspectPregameListing(LegacyOpeningLeague state, DateTime negotiated,
+            Action<string> press, Func<string, Button> button, Func<string, IEnumerable> capture, Action<bool, string> require)
+        {
+            var player = state.Reserves.Single();
+            var current = state.ContractAt(player, negotiated);
+            var contract = state.ContractMarket.PendingContract(player, negotiated).Value;
+            var effective = contract.PayrollStartAfter(current);
+            var window = state.ContractMarket.WindowsInYear(effective.Year)
+                .Concat(state.ContractMarket.WindowsInYear(effective.Year + 1)).First(period => period.End >= effective);
+            var day = effective < window.Start ? window.Start : effective;
+            // Between seasons there is no FPS opponent to inspect. Use the starter's
+            // tactical card and test the renewed player in his new role.
+            if (state.GameType == LegacyOpeningConfig.Game.FPS)
+                require(state.TryStartReserve(player, 2), "Register the renewed player for the summer lineup.");
+            var sample = Instantiate(homePrefab, transform, false);
+            sample.Show(state, day);
+            yield return null;
+            if (button("Close Mailbox") != null) press("Close Mailbox");
+            yield return null;
+            if (button("Close FPS Pregame") == null && sample.GetComponentInChildren<LegacyOpeningMobaOverview>() == null)
+            {
+                var nav = sample.GetComponentsInChildren<LegacyOpeningHomeNav>().Single(n => n.name == "pergame");
+                ClickStandalone(nav.GetComponentInChildren<Button>());
+                yield return null;
+            }
+            Transform card;
+            if (state.GameType == LegacyOpeningConfig.Game.MOBA)
+            {
+                var page = sample.GetComponentInChildren<LegacyOpeningMobaOverview>();
+                ClickStandalone(page.transform.Find("UICenter/TabsBg/1 (1)").GetComponent<Button>());
+                yield return null;
+                var tactics = page.GetComponentInChildren<LegacyOpeningMobaTacticsPanel>();
+                var row = tactics.GetComponentsInChildren<LegacyOpeningMobaTacticsRow>().Last().GetComponent<Button>();
+                ScrollTo((RectTransform)row.transform);
+                yield return null;
+                ClickStandalone(row);
+                yield return null;
+                card = tactics.transform.Find("MOBA Lineup Profile");
+            }
+            else
+            {
+                press("FPS Tactic Tab");
+                yield return null;
+                press("FPS Starter Card 2");
+                yield return null;
+                card = sample.GetComponentsInChildren<Transform>().Single(t => t.name == "FPS Lineup Profile");
+            }
+            var roster = state.AllPlayerMembers.Select(m => m.Id).ToArray();
+            int changes = 0;
+            sample.CheckpointChanged += _ => changes++;
+            long balance = state.Balance;
+            var action = PregameListingButton(card);
+            require(action != null && action.IsInteractable() && state.ActiveListing(player.Id) == null,
+                "The renewed reserve can be listed when the summer window opens.");
+            ScrollTo((RectTransform)action.transform);
+            yield return null;
+            ClickStandalone(action);
+            yield return null;
+            var warning = sample.GetComponentsInChildren<Transform>().FirstOrDefault(t => t.name.StartsWith("team_member_listing_warning"));
+            if (warning != null)
+            {
+                ClickStandalone(warning.Find("Panel/btn/BtnOK").GetComponent<Button>());
+                yield return null;
+            }
+            var price = GameObject.Find("List Player For Transfer").transform.Find("Panel");
+            ClickStandalone(price.Find("content/Buttons/2").GetComponent<Button>());
+            foreach (var step in capture("PregameListing")) yield return step;
+            ClickStandalone(price.Find("btn/BtnOK").GetComponent<Button>());
+            yield return null;
+            action = PregameListingButton(card);
+            require(action != null && action.IsInteractable() && changes == 1 &&
+                state.ActiveListing(player.Id)?.price == state.OutgoingListingPrice(player, 2) &&
+                action.GetComponentInChildren<Text>().text == LegacyTitleGameSettings.Localize("撤销挂牌", "Withdraw listing"),
+                "Listing should return to the same player with the chosen price.");
+            ScrollTo((RectTransform)action.transform);
+            yield return null;
+            ClickStandalone(action);
+            foreach (var step in capture("PregameWithdrawal")) yield return step;
+            var withdraw = GameObject.Find("Withdraw Player Listing").transform;
+            ClickStandalone(withdraw.Find("Animation/btn/btnConfirm").GetComponent<Button>());
+            yield return null;
+            require(card.gameObject.activeInHierarchy && changes == 2 && state.ActiveListing(player.Id) == null &&
+                state.Balance == balance && state.AllPlayerMembers.Select(m => m.Id).SequenceEqual(roster) &&
+                state.ContractAt(player, day).Equals(contract) && !state.MobaLineupLocked,
+                "A listing and withdrawal leave the signed agreement, starting five, balance and draft untouched.");
+            Destroy(sample.gameObject);
+            yield return null;
+        }
+
         private static bool MatchesSignedTerms(Button manage, LegacyOpeningContracts.Terms agreement)
         {
             if (manage == null || !manage.IsInteractable()) return false;

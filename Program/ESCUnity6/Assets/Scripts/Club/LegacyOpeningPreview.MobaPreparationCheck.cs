@@ -67,6 +67,8 @@ namespace ESportsClub.Club
             yield return null;
             var card = tactics.transform.Find("MOBA Lineup Profile");
             var before = page.CapturePreparation();
+            require(PregameListingButton(card) is { } locked && !locked.IsInteractable(),
+                "A recently signed reserve must not be listed in April.");
             long balance = state.Balance;
             int changes = 0;
             sample.CheckpointChanged += _ => changes++;
@@ -102,6 +104,7 @@ namespace ESportsClub.Club
                 "Charge once and preserve the scheduled match, lineup and preparation page.");
             Destroy(sample.gameObject);
             yield return null;
+            foreach (var step in InspectPregameListing(state, day, press, button, capture, require)) yield return step;
         }
 
         private IEnumerable InspectCupPreparation(LegacyOpeningMobaOverview pregame, LegacyOpeningLeague.PlayerFixture fixture,

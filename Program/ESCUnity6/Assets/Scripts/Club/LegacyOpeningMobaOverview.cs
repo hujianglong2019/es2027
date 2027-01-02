@@ -441,12 +441,13 @@ namespace ESportsClub.Club
         // lives on a separate selector layer while the underlying page is already locked.
         internal void BindProfileContract(RectTransform frame, LegacyOpeningPlayerDetail detail, Action<int> restore)
         {
-            detail.BindRenewal(league.MobaLineupLocked ? null : OpenContract);
+            detail.BindPregameContracts(league.MobaLineupLocked ? null : OpenContract);
 
-            void OpenContract(Member player)
+            void OpenContract(Member player, PlayerContractAction action)
             {
                 if (!isActiveAndEnabled || !frame.gameObject.activeInHierarchy || returnFromContract != null ||
-                    league.MobaLineupLocked || player == null || !league.AllPlayerMembers.Contains(player))
+                    league.MobaLineupLocked || player == null || !league.AllPlayerMembers.Contains(player) ||
+                    (action == PlayerContractAction.Listing && league.OutgoingListingBlock(player, lineupDay).Length != 0))
                     return;
                 var layer = frame.IsChildOf(transform) ? transform : frame.parent;
                 var input = layer.GetComponent<CanvasGroup>() ?? layer.gameObject.AddComponent<CanvasGroup>();
@@ -481,9 +482,7 @@ namespace ESportsClub.Club
                         EventSystem.current?.SetSelectedGameObject(selected);
                 };
                 contracts.Show(league, lineupDay, true);
-                contracts.ShowProfileReturn();
-                contracts.SelectRenewalMember(player);
-                contracts.OpenRenewalContract();
+                contracts.OpenFromProfile(player, action);
             }
         }
 

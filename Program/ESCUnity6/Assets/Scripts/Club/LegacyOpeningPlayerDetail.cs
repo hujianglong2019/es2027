@@ -74,6 +74,12 @@ namespace ESportsClub.Club
         internal void BindListing(Action<LegacyOpeningLeague.LeagueMember> handler) => openListing = handler;
         internal void BindRenewal(Action<LegacyOpeningLeague.LeagueMember> handler) => openRenewal = handler;
         internal void BindTermination(Action<LegacyOpeningLeague.LeagueMember> handler) => openTermination = handler;
+        internal void BindPregameContracts(Action<LegacyOpeningLeague.LeagueMember, PlayerContractAction> open)
+        {
+            BindRenewal(open == null ? null : player => open(player, PlayerContractAction.Renewal));
+            BindListing(open == null ? null : player => open(player, PlayerContractAction.Listing));
+        }
+
         internal void BindEmotion(Action<int> handler) => openEmotion = handler;
         internal void ShowOverview() => ShowAbility(false);
 

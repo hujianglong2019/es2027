@@ -227,9 +227,10 @@ namespace ESportsClub.Club
                 fixture == null ? null : RefreshStarters, OpenContract, cup, map => refreshMap?.Invoke(map),
                 out editStarter, out startReserve, out var advanceStage);
 
-            void OpenContract(Member player, Action returned)
+            void OpenContract(Member player, PlayerContractAction action, Action returned)
             {
-                if (contracts?.IsOpen == true || player == null || !league.AllPlayerMembers.Contains(player))
+                if (contracts?.IsOpen == true || player == null || !league.AllPlayerMembers.Contains(player) ||
+                    (action == PlayerContractAction.Listing && league.OutgoingListingBlock(player, viewDay).Length != 0))
                     return;
                 if (contracts == null)
                 {
@@ -248,12 +249,10 @@ namespace ESportsClub.Club
                 contractHost.SetAsLastSibling();
                 returnToProfile = returned;
                 contracts.Show(league, viewDay, true);
-                contracts.ShowProfileReturn();
-                contracts.SelectRenewalMember(player);
-                contracts.OpenRenewalContract();
+                contracts.OpenFromProfile(player, action);
             }
 
-            void OpenOverviewContract(Member player) => OpenContract(player, () =>
+            void OpenOverviewContract(Member player, PlayerContractAction action) => OpenContract(player, action, () =>
             {
                 // Contract management can also move a starter to the bench or release a reserve.
                 var roster = league.AllPlayerMembers.ToArray();
@@ -275,7 +274,7 @@ namespace ESportsClub.Club
                 profile.SetActive(true);
                 FitCaption(Label(profile.transform, "Title/Text"), member.Draft.PlayerIdentity.Nickname, 20);
                 detail.SetVisible(true);
-                detail.BindRenewal(own ? OpenOverviewContract : null);
+                detail.BindPregameContracts(own ? OpenOverviewContract : null);
                 detail.Show(member, league, RoleLabel, viewDay);
                 bool starter = index < LegacyStarterRoster.FpsSlots.Length && (!own || index < league.PlayerTeam.Members.Count);
                 detail.SetMatchTeam(own ? league.PlayerTeam : league.GetMatchTeam(fixture.Team2Id),
@@ -657,7 +656,7 @@ namespace ESportsClub.Club
 
         private static Action<int> BindTacticTabs(Transform page, Transform overview, LegacyOpeningLeague league, Action changed,
             DateTime viewDay, LegacyOpeningLeague.PlayerFixture fixture, int? nextMap, Action lineupChanged,
-            Action<Member, Action> openContract, LegacyOpeningFpsCupView cup, Action<int> refreshMap, out Action<int> editStarter, out Action<Member> startReserve,
+            Action<Member, PlayerContractAction, Action> openContract, LegacyOpeningFpsCupView cup, Action<int> refreshMap, out Action<int> editStarter, out Action<Member> startReserve,
             out Func<bool> advanceStage)
         {
             var tabs = (RectTransform)Load("fps_pregame_tabs", page).transform;

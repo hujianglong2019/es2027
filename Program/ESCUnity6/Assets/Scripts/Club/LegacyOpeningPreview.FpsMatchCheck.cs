@@ -1760,6 +1760,8 @@ namespace ESportsClub.Club
             ClickStandalone(name.GetComponent<Button>());
             yield return null;
             var card = overview.Find("FPS Overview Profile");
+            require(PregameListingButton(card) is { } locked && !locked.IsInteractable(),
+                "A recently signed reserve must not be listed in April.");
             var renew = FpsContractAction(card);
             require(renew != null && renew.IsInteractable() && !renew.transform.parent.parent.Find("Cover").gameObject.activeSelf,
                 "Expose the original contract row on the reserve's pregame profile.");
@@ -1808,10 +1810,11 @@ namespace ESportsClub.Club
             yield return null;
             ClickStandalone(overview.Find("TeamMembers2/KeyPlayer/Name").GetComponent<Button>());
             yield return null;
-            require(card.gameObject.activeInHierarchy && FpsContractAction(card) == null,
-                "Reusing the profile for the opponent must remove renewal.");
+            require(card.gameObject.activeInHierarchy && FpsContractAction(card) == null && PregameListingButton(card) == null,
+                "Reusing the profile for the opponent must remove renewal and listing.");
             Destroy(home.gameObject);
             yield return null;
+            foreach (var step in InspectPregameListing(league, day, press, button, capture, require)) yield return step;
         }
 
         private IEnumerator InspectFpsMatch(Action<string> press, Func<string, Button> button,

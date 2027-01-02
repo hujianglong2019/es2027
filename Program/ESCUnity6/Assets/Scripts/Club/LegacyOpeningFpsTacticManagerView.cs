@@ -18,7 +18,7 @@ namespace ESportsClub.Club
     {
         private readonly LegacyOpeningLeague league;
         private readonly Action changed, lineupChanged;
-        private readonly Action<Member, Action> openContract;
+        private readonly Action<Member, PlayerContractAction, Action> openContract;
         private readonly DateTime viewDay;
         private readonly LegacyOpeningLeague.PlayerFixture fixture;
         private readonly Transform panel, profileParent;
@@ -41,7 +41,7 @@ namespace ESportsClub.Club
         internal int SelectedMap => selectedMap;
 
         internal LegacyOpeningFpsTacticManagerView(Transform parent, LegacyOpeningLeague league, Action changed,
-            Action lineupChanged, DateTime viewDay, LegacyOpeningLeague.PlayerFixture fixture, Action<Member, Action> openContract)
+            Action lineupChanged, DateTime viewDay, LegacyOpeningLeague.PlayerFixture fixture, Action<Member, PlayerContractAction, Action> openContract)
         {
             this.league = league;
             this.changed = changed;
@@ -273,7 +273,7 @@ namespace ESportsClub.Club
             bool canManage = !candidates.gameObject.activeSelf;
             editProfileSlot.gameObject.SetActive(canManage);
             playerDetail.SetEditVisible(canManage);
-            playerDetail.BindRenewal(canManage ? OpenStarterContract : null);
+            playerDetail.BindPregameContracts(canManage ? OpenStarterContract : null);
             FitCaption(Label(profileFrame.transform, "Title/Text"), member.Draft.PlayerIdentity.Nickname, 20);
             profileFrame.SetActive(true);
             playerDetail.SetVisible(true);
@@ -281,7 +281,7 @@ namespace ESportsClub.Club
             playerDetail.Show(member, league, RoleLabel, viewDay);
         }
 
-        private void OpenStarterContract(Member player) => openContract(player, () =>
+        private void OpenStarterContract(Member player, PlayerContractAction action) => openContract(player, action, () =>
         {
             int slot = league.PlayerTeam.Members.ToList().FindIndex(member => member.Id == player.Id);
             if (slot >= 0)
