@@ -17,7 +17,7 @@ namespace ESportsClub.Club
         internal Sprite ListedSortArrow => listedSortArrow;
     }
 
-    internal enum PlayerContractAction { Renewal, Listing }
+    internal enum PlayerContractAction { Renewal, Listing, Termination }
 
     internal sealed partial class LegacyOpeningContractMarketView
     {
@@ -25,10 +25,18 @@ namespace ESportsClub.Club
         {
             ShowProfileReturn();
             SelectRenewalMember(player);
-            if (action == PlayerContractAction.Listing)
-                OpenSelectedListing();
-            else
-                OpenRenewalContract();
+            switch (action)
+            {
+                case PlayerContractAction.Listing:
+                    OpenSelectedListing();
+                    break;
+                case PlayerContractAction.Termination:
+                    OpenSelectedTermination();
+                    break;
+                default:
+                    OpenRenewalContract();
+                    break;
+            }
         }
 
         private const int PageSize = 10;

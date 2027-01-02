@@ -56,7 +56,8 @@ namespace ESportsClub.Club
                 fpsCup = new LegacyOpeningFpsCupView(league, fixture, () => OpenBusiness(fixture),
                     () => ShowPregameCupDetails(fixture));
             fpsPregame = LegacyOpeningFpsPresentation.ShowPregame(transform, league, fixture, start,
-                OnClubMailSettlement, currentDate, fpsCup, game => ShowSavedFpsResult(game));
+                OnClubMailSettlement, currentDate, fpsCup, game => ShowSavedFpsResult(game),
+                ReopenAfterPregameRelease);
             LegacyOpeningCareerMenu.Bind(fpsPregame.transform.Find("UICenter"), "Btn_Close", "Close FPS Pregame", () =>
             {
                 if (CanBrowsePages && VisiblePage() == ClubPage.Pregame)

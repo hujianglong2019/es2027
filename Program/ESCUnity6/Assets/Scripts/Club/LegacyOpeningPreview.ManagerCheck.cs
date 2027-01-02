@@ -286,8 +286,97 @@ namespace ESportsClub.Club
                 state.Balance == balance && state.AllPlayerMembers.Select(m => m.Id).SequenceEqual(roster) &&
                 state.ContractAt(player, day).Equals(contract) && !state.MobaLineupLocked,
                 "A listing and withdrawal leave the signed agreement, starting five, balance and draft untouched.");
+
+            foreach (var step in InspectPregameRelease(state, sample, day, card, player, press, button, capture, require))
+                yield return step;
             Destroy(sample.gameObject);
             yield return null;
+        }
+
+        private static IEnumerable InspectPregameRelease(LegacyOpeningLeague state, LegacyOpeningHomeView sample,
+            DateTime day, Transform card, LegacyOpeningLeague.LeagueMember player, Action<string> press,
+            Func<string, Button> button, Func<string, IEnumerable> capture, Action<bool, string> require)
+        {
+            int changes = 0;
+            sample.CheckpointChanged += _ => changes++;
+            for (int index = 0; index < 2; index++)
+            {
+                long balance = state.Balance;
+                long fee = state.ContractAt(player, day).Penalty;
+                int before = changes;
+                var survivors = state.AllPlayerMembers.Where(member => member.Id != player.Id).Select(m => m.Id).ToArray();
+                require(state.TerminationBlock(player, day).Length == 0,
+                    "The selected player must have an active agreement with affordable compensation.");
+                // Back out once before committing on the original confirmation panel.
+                for (int attempt = index; attempt < 2; attempt++)
+                {
+                    var action = card.GetComponentsInChildren<Button>().Single(b =>
+                        b.name == "btnTerminate" && b.transform.parent.name == "contractSelf");
+                    ScrollTo((RectTransform)action.transform);
+                    yield return null;
+                    ClickStandalone(action);
+                    yield return null;
+                    var warning = sample.GetComponentsInChildren<Transform>().FirstOrDefault(t =>
+                        t.name.StartsWith("team_member_listing_warning", StringComparison.Ordinal));
+                    if (warning != null)
+                    {
+                        ClickStandalone(warning.Find("Panel/btn/BtnOK").GetComponent<Button>());
+                        yield return null;
+                    }
+                    if (attempt == 0)
+                    {
+                        foreach (var frame in capture("PregameRelease")) yield return frame;
+                        press("Cancel Player Termination");
+                        yield return null;
+                        require(card.gameObject.activeInHierarchy && state.Balance == balance && before == changes &&
+                            state.AllPlayerMembers.Contains(player), "Cancelling must keep the same player and balance.");
+                    }
+                }
+                press("Confirm Player Termination");
+                yield return null;
+                require(button("Confirm Player Termination") == null && changes == before + 1 &&
+                    state.Balance == balance - fee && state.RecentlyTerminated(player.Id, day) &&
+                    state.AllPlayerMembers.Select(m => m.Id).SequenceEqual(survivors),
+                    "A confirmed termination must charge and checkpoint exactly once.");
+                press("Cancel Player Termination");
+                yield return null;
+                require(card == null || !card.gameObject.activeInHierarchy, "Do not leave an ex-player's profile active.");
+                if (index == 1)
+                {
+                    foreach (var frame in capture("PregameVacancy")) yield return frame;
+                    require(state.NeedsStartingPlayers && button("Close Free Market") != null &&
+                        button("Btn_StartMatch") == null, "Fill the missing slot before playing a match.");
+                    break;
+                }
+
+                int slot = state.PlayerTeam.Members.ToList().FindIndex(m => state.TerminationBlock(m, day).Length == 0);
+                require(!state.NeedsStartingPlayers && slot >= 0 && state.Reserves.Count == 0,
+                    "A five-player lineup can still prepare the next game.");
+                player = state.PlayerTeam.Members[slot];
+                if (state.GameType == LegacyOpeningConfig.Game.FPS)
+                {
+                    press("FPS Tactic Tab");
+                    yield return null;
+                    press("FPS Starter Card " + slot);
+                    yield return null;
+                    card = sample.GetComponentsInChildren<Transform>().Single(t => t.name == "FPS Lineup Profile");
+                }
+                else
+                {
+                    var page = sample.GetComponentInChildren<LegacyOpeningMobaOverview>();
+                    ClickStandalone(page.transform.Find("UICenter/TabsBg/1 (1)").GetComponent<Button>());
+                    yield return null;
+                    var tactics = page.GetComponentInChildren<LegacyOpeningMobaTacticsPanel>();
+                    var row = tactics.GetComponentsInChildren<LegacyOpeningMobaTacticsRow>()[slot].GetComponent<Button>();
+                    ScrollTo((RectTransform)row.transform);
+                    yield return null;
+                    ClickStandalone(row);
+                    yield return null;
+                    card = tactics.transform.Find("MOBA Lineup Profile");
+                }
+                require(card.Find("Title/Text").GetComponent<Text>().text == player.Draft.PlayerIdentity.Nickname,
+                    "Rebuild the lineup using current roster slots after a departure.");
+            }
         }
 
         private static bool MatchesSignedTerms(Button manage, LegacyOpeningContracts.Terms agreement)

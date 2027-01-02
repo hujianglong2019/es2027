@@ -119,6 +119,7 @@ namespace ESportsClub.Club
         internal event Action Closed;
         internal event Action PreparationChanged;
         internal event Action ContractChanged;
+        internal event Action PlayerReleased;
         internal Action<Action> SaveSettingsAs => requestDraft == null ? null :
             GetComponentInParent<LegacyOpeningHomeView>()?.SavePreparationAs;
         internal event Action<LegacyOpeningLeague.PlayerFixture> CupSponsorsRequested;
@@ -475,6 +476,11 @@ namespace ESportsClub.Club
                     if (input != null) input.interactable = true;
                     if (!isActiveAndEnabled || frame == null || !frame.gameObject.activeInHierarchy) return;
                     int row = Array.FindIndex(league.AllPlayerMembers.ToArray(), m => m.Id == player.Id);
+                    if (row < 0 && action == PlayerContractAction.Termination)
+                    {
+                        PlayerReleased?.Invoke();
+                        return;
+                    }
                     restore(row);
                     if (row >= 0 && scroll != null && scroll.isActiveAndEnabled)
                         scroll.verticalNormalizedPosition = position;

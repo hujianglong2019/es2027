@@ -78,6 +78,7 @@ namespace ESportsClub.Club
         {
             BindRenewal(open == null ? null : player => open(player, PlayerContractAction.Renewal));
             BindListing(open == null ? null : player => open(player, PlayerContractAction.Listing));
+            BindTermination(open == null ? null : player => open(player, PlayerContractAction.Termination));
         }
 
         internal void BindEmotion(Action<int> handler) => openEmotion = handler;

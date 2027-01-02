@@ -191,7 +191,7 @@ namespace ESportsClub.Club
 
         internal static GameObject ShowPregame(Transform parent, LegacyOpeningLeague league,
             LegacyOpeningLeague.PlayerFixture fixture, Action start, Action changed, DateTime viewDay, LegacyOpeningFpsCupView cup,
-            Action<LegacyOpeningFpsMatchResult> reviewMap)
+            Action<LegacyOpeningFpsMatchResult> reviewMap, Action playerReleased)
         {
             var page = Load("fps_pregame", parent);
             page.name = "FPS Match Preparation";
@@ -237,17 +237,24 @@ namespace ESportsClub.Club
                     // Keep the contract and payment dialogs with this pregame page, covering the whole home canvas.
                     contractHost = new GameObject("FPS Pregame Contracts", typeof(RectTransform)).GetComponent<RectTransform>();
                     contractHost.SetParent(page.transform, false);
-                    contracts = new LegacyOpeningContractMarketView(contractHost, pageTitle.font, () => changed?.Invoke(), () =>
-                    {
-                        if (fixture != null) RefreshStarters();
-                        returnToProfile();
-                    });
+                    contracts = new LegacyOpeningContractMarketView(contractHost, pageTitle.font, () => changed?.Invoke(),
+                        () => returnToProfile());
                 }
                 var home = (RectTransform)parent;
                 contractHost.sizeDelta = home.rect.size;
                 contractHost.position = home.TransformPoint(home.rect.center);
                 contractHost.SetAsLastSibling();
-                returnToProfile = returned;
+                returnToProfile = () =>
+                {
+                    if (action == PlayerContractAction.Termination &&
+                        !league.AllPlayerMembers.Any(item => item.Id == player.Id))
+                    {
+                        playerReleased();
+                        return;
+                    }
+                    if (fixture != null) RefreshStarters();
+                    returned();
+                };
                 contracts.Show(league, viewDay, true);
                 contracts.OpenFromProfile(player, action);
             }

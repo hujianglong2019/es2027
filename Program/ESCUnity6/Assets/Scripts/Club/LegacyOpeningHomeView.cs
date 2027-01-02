@@ -1058,6 +1058,19 @@ namespace ESportsClub.Club
             OpenContractMarket(renew: false);
         }
 
+        private void ReopenAfterPregameRelease()
+        {
+            // A departure may promote the first reserve or leave a vacancy. Drop
+            // all old slot bindings before offering another lineup action.
+            CloseFpsPregame();
+            if (pregame != null && pregame.isActiveAndEnabled)
+                pregame.CloseForDraft();
+            if (league.NeedsStartingPlayers)
+                OpenRecruitment();
+            else
+                OpenPregame();
+        }
+
         private void OpenPregame()
         {
             if (fpsSpectator != null || fpsResult != null || fpsMapDraft != null || fpsKnife != null || advancing != null || DraftOpen)
@@ -2032,6 +2045,7 @@ namespace ESportsClub.Club
                 pregame.gameObject.SetActive(false);
                 pregame.CupSponsorsRequested += OpenBusiness;
                 pregame.ContractChanged += OnClubMailSettlement;
+                pregame.PlayerReleased += ReopenAfterPregameRelease;
                 pregame.CupDetailsRequested += ShowPregameCupDetails;
                 pregame.PreparationChanged += () => CheckpointChanged?.Invoke(currentDate);
                 pregame.ReportRequested += game =>
