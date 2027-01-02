@@ -207,9 +207,25 @@ namespace ESportsClub.Club
         {
             var subtitle = button.transform.Find("Newgame1 (1)");
             var label = subtitle.GetComponent<Text>();
+            bool hasSave = !string.IsNullOrEmpty(value);
+            var caption = button.transform.Find("Newgame1").GetComponent<RectTransform>();
+            var position = caption.anchoredPosition;
+            caption.anchoredPosition = new Vector2(position.x, hasSave ? 9f : 0f);
+            subtitle.gameObject.SetActive(hasSave);
             label.supportRichText = false;
             label.text = value ?? "";
-            subtitle.gameObject.SetActive(!string.IsNullOrEmpty(value));
+            if (!hasSave)
+                return;
+
+            // The imported save line is translucent and extends beyond the button.
+            // Align both modes to the original caption and leave room for the date.
+            var line = label.rectTransform;
+            line.offsetMin = new Vector2(caption.offsetMin.x, 4f);
+            line.offsetMax = new Vector2(-12f, -50f);
+            label.color = new Color32(205, 223, 245, 255);
+            label.raycastTarget = false;
+            label.fontSize = 22;
+            LegacyTitleGameSettings.FitCaption(label);
         }
 
         private static Button BindMenu(Transform parent, string path, string name, UnityAction action,

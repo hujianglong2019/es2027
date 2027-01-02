@@ -109,6 +109,14 @@ namespace ESportsClub.Club
         {
             Canvas.ForceUpdateCanvases();
             var rect = (RectTransform)button.transform;
+            if (button.name is "Continue Latest Career" or "Continue Latest Player Career")
+            {
+                var subtitle = button.transform.Find("Newgame1 (1)").GetComponent<Text>();
+                if (!subtitle.isActiveAndEnabled || string.IsNullOrWhiteSpace(subtitle.text) ||
+                    subtitle.color.a < .95f || subtitle.cachedTextGenerator.lineCount != 1 ||
+                    subtitle.cachedTextGenerator.characterCountVisible < subtitle.text.Length)
+                    throw new InvalidOperationException($"Hidden or clipped latest save in {button.name}.");
+            }
             var camera = button.GetComponentInParent<Canvas>().worldCamera;
             var input = new PointerEventData(EventSystem.current) { button = click };
             var hits = new List<RaycastResult>();
