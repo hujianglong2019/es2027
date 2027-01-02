@@ -1,5 +1,11 @@
 # 经理 FPS 研发 · 12 月 28 日
 
+## 1 月 2 日　从完成信批量腾出地图容量
+
+`78b4206d` 补回满容量从邮件领取时的多选与全选，确认前核对库存，取消不扣，单项对比仍只替换一个。45/45 时全选后取消，再[选两份确认](../Program/ESCUnity6/Builds/Session-20261226/Review-02-1315/Standalone/Screens/FpsResultConfirmMapPair-zh-1280x720.png)并领取一份，读回一级 43 份、二级 1 份，共 44/45，原信不能再领。
+
+FpsResult 简英各 720p、1080p，FpsDiscard 简中 720p 与英文 1080p，共 6 段、358 次指针输入、174 图。[清单](unity6-jan02-fps-map-mail.sha256)。晚于 13:14 包。
+
 ## 1 月 2 日　从对比页腾出容量
 
 `c59bbf66` 沿实际入口查到两个分支。直接从完成信腾出容量已用 UIFpsSkillForget，从研发总览点项目进入对比，再点领取仍会打开自制列表。后一条也改用 UIFpsSkillForget 的选手、地图、技巧、分节和确认区。

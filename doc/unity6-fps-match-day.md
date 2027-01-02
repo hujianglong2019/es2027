@@ -1,5 +1,11 @@
 # FPS 赛前准备、阵容和选图
 
+## 1 月 2 日　从 FPS 赛前总览查看本届杯赛
+
+`cdfb1df3` 恢复 UIPerGameOverviewFps 的杯赛入口，沿当前届次显示系列赛比分、阶段和实际局制，返回保留选图、阵容及锁定状态。1004 半决赛 BO3 第三图前 1 比 1，冠军栏 $30,000。本次只核对展示，奖金入账另验。
+
+编辑器 FpsPresentation 与 FpsCupDecider 简中 720p、英文 1080p 通过，338 次指针输入、168 图。[赛前入口](../Program/ESCUnity6/Builds/Session-20261226/Review-02-1307/Standalone/Screens/FpsCupLineupOverview-zh-1280x720.png)、[对阵](../Program/ESCUnity6/Builds/Session-20261226/Review-02-1307/Standalone/Screens/FpsCupOverviewDraw-en-1920x1080.png)、[奖金](../Program/ESCUnity6/Builds/Session-20261226/Review-02-1307/Standalone/Screens/FpsCupOverviewPrizes-en-1920x1080.png)、[清单](unity6-jan02-fps-cup.sha256)。
+
 ## 1 月 2 日　从历史分图查看双方当前阵容
 
 `1e2313fe`。SimUIGameEndResult.Show 通过 UIClubIcon.ShowIcon 写入 ai_club 链接，原 GameEndResult 两处文字的 m_RaycastTarget 为 0。这里按原链接用途接通，尚无原版可直接点击的实屏证据。沿用原表头，点击[本方](../Program/ESCUnity6/Builds/Session-20261226/Review-02-1201/Standalone/Screens/FpsReportOwnTeam-zh-1280x720.png)和[对方](../Program/ESCUnity6/Builds/Session-20261226/Review-02-1201/Standalone/Screens/FpsReportRivalTeam-en-1920x1080.png)队名，队名按该场记录，阵容按今天的俱乐部。返回保留当前分图、命中显示单位和焦点。俱乐部打开期间不接受战报完成和切图操作。

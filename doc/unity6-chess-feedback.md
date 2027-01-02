@@ -1,5 +1,11 @@
 # 生涯战棋表现与参战资料
 
+## 1 月 2 日　行动交接和撤回
+
+`3552a06e` 恢复约半秒的移动过程、交接提示和行动强调，移动与撤回时防止再次触发。先前低画质英文检查等到效果过期才取图，`3315bede` 只在专项取图时暂缓驱动，操作前恢复，仍验证两项修正和到期。
+
+[检查清单](unity6-jan02-chess-handoff.sha256)含编辑器 ChessView、解锁、ChessFX / Low、LadderAuto、Resume、Team、Player 共 7 段 Player，411 次指针输入、245 图。[英文转移详情](../Program/ESCUnity6/Builds/Session-20261226/Review-02-1304/Standalone/Screens/ChessTransferDetailSolo-en-1920x1080.png)、[组队移动](../Program/ESCUnity6/Builds/Session-20261226/Review-02-1304/Standalone/Screens/LadderTeamMove-en-1920x1080.png)、[简中重开](../Program/ESCUnity6/Builds/Session-20261226/Review-02-1304/Standalone/Screens/LadderResumeRestored-zh-1280x720.png)。不代表已逐项验证全部可用天赋。
+
 ## 1 月 2 日　护盾完全吸收的实际扣血数
 
 `ffd1bd6d`。原版 MobaCorePlayerChampionNew 第 921–942 行和 EMMobaWarChessTower 第 84–85 行取 DamageInWarChess 返回的整数，包括全吸收时的 0。此前迁移版写出护盾吸收量后跳过了伤害数字。现在上方显示青色吸收量，另显示实际生命损失，物理黄、法术紫、防御塔白。没有改命中和扣盾规则。

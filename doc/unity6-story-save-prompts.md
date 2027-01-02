@@ -1,5 +1,11 @@
 # 选手生涯存档操作
 
+## 1 月 2 日　已选生涯档的提交焦点
+
+`1511e395` 对照 UICareerSaveLoadItem.Update 和 OnConfirm，恢复宿舍电脑保存、设置读档时的选中档提交。回车、小键盘回车和空格沿同一提交逻辑，确认框首先选取消，关闭后回有效档位。标题界面和格式未变。
+
+StorySlots 简英各 720p 和 1080p，CareerSettings、DormPC 各简中 720p 与英文 1080p，加解锁共 9 段、220 次指针输入、124 图。[已选存档](../Program/ESCUnity6/Builds/Session-20261226/Review-02-1319/Standalone/Screens/StorySlotsDormSelected-zh-1280x720.png)、[确认](../Program/ESCUnity6/Builds/Session-20261226/Review-02-1319/Standalone/Screens/StorySlotsOverwrite-en-1920x1080.png)、[清单](unity6-jan02-story-slots.sha256)。专项验证焦点与提交路径，实体键另验。晚于 13:14 包。
+
 12 月 30 日，A16、UI72。代码 `ccb1db2`，输入 `41d3733a8587a384`。
 
 ## 入口和操作

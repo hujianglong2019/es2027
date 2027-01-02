@@ -1,5 +1,15 @@
 # 1 月 2 日 Win64 阶段试玩
 
+## 13:14 版
+
+[普通程序](../Program/ESCUnity6/Builds/Preview-20270102-1314/Win64/ESportsClub.exe) · [完整 ZIP](../Program/ESCUnity6/Builds/Preview-20270102-1314/ESportsClub-Preview-20270102-1314-Win64.zip) · [桌面 21 项](unity6-jan02-desktop-1314.sha256) · [包体与专项 315 项](unity6-jan02-preview-1314.sha256)
+
+`1e2aef0a`，冻结输入 `86b725087b408cc7` 共 4,561 项，ZIP 153,026,812 字节，SHA-256 `d57f3c94ff3cbe323636181ed98e85a39262930d787a65ca634e2c961356e8a6`，150 项干净解压一致。包含本轮[工资单与回单](unity6-title-payroll.md)、[战棋](unity6-chess-feedback.md)、[FPS 杯赛入口](unity6-fps-match-day.md)和[换人建议](unity6-manager-draft-detail.md)。
+
+- 普通版使用独立的经理归档副本。2018 年 6 月 14 日检查[五月工资已付](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-1314R/screens/w07.jpg)、[赛季总览](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-1314R/screens/w09.jpg)、[同屏五行](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-1314R/screens/w11.jpg)、[原流水选中](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-1314R/screens/w12.jpg)、[重开](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-1314R/screens/r05.jpg)。$294,099 + $450,000 − $11,212 = $732,887。没有再发工资，两次退出码均 0，17 张小窗实屏，手动槽和设置逐字节未变。
+- 9 行长回单和 MOBA 次局的简英两分辨率专项另用 `c669c23863ad527c`，8 段 395 次指针输入、291 图。普通版只多一处编辑器检查的替补引用修正。普通版与专项均使用零音量隔离配置和进程音量读回，不作听音结论。
+- 本包之后才有[FPS 地图多选](unity6-fps-research-native.md)和[生涯选档提交](unity6-story-save-prompts.md)。不含俱乐部场景美术在途改动。阶段试玩，未打标签。
+
 ## 12:02 版
 
 [普通程序](../Program/ESCUnity6/Builds/Preview-20270102-1202/Win64/ESportsClub.exe) · [完整 ZIP](../Program/ESCUnity6/Builds/Preview-20270102-1202/ESportsClub-Preview-20270102-1202-Win64.zip) · [桌面 14 项](unity6-jan02-desktop-1202.sha256) · [FPS 和包体 180 项](unity6-jan02-preview-1202.sha256)

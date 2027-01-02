@@ -1,5 +1,11 @@
 # 经理禁选的双方资料与英雄技巧
 
+## 1 月 2 日　局间换人与士气建议
+
+`c03f9b16` 按 UIHeroBanPickMemberDialog 处理换人后的同路建议，士气极差保留分路提示并明确不能使用技巧，较差时显示降低的熟练度。[替补警示](../Program/ESCUnity6/Builds/Session-20261226/Review-02-1310/Standalone/Screens/MobaBenchNextReserveBad-zh-1280x720.png)、[熟练度](../Program/ESCUnity6/Builds/Session-20261226/Review-02-1310/Standalone/Screens/MobaBenchNextSkilledPoor-en-1920x1080.png)。MobaBenchNext 简英各 720p 和 1080p 通过。[清单](unity6-jan02-preview-1314.sha256)
+
+编辑器 InjuryLineup 首轮在首局后的第三次换人引用了旧对象，`1e2aef0a` 在检查中按 ID 重新取当前替补。实战 BO1 和受控 BO3 的伤病换人、撤回和再换均通过，连续上场及轮换人员各计一次。精神伤病 50% 属于迁移扩展，未确认原版有此数值。
+
 ## 1 月 2 日　独立切换首发和同路对比
 
 `0ef2e06f`。原 UIBanPickDetail 的十个首发按钮使用 UIHeroBanPickDetail.OnMemberClick，只重绘选中侧并更新中间对位。完成禁选后[左射手、右辅助](../Program/ESCUnity6/Builds/Session-20261226/Review-02-1154/Standalone/Screens/MobaCupDraftSplit-zh-1280x720.png)可同时保留，选择一人不清空对方的英雄资料、禁用英雄或定位筛选。主动点击“查看双方本局技巧”才[回到同路](../Program/ESCUnity6/Builds/Session-20261226/Review-02-1154/Standalone/Screens/MobaCupDraftTarget-en-1920x1080.png)。期间不卸下本局技巧。
