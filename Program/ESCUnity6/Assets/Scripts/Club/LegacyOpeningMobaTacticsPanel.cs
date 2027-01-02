@@ -191,8 +191,7 @@ namespace ESportsClub.Club
             }
             var overview = GetComponentInParent<LegacyOpeningMobaOverview>();
             preparationInput = overview?.GetComponent<CanvasGroup>();
-            if (preparationInput != null)
-                preparationInput.interactable = false;
+            CoverPreparation(true);
             editingSettings = true;
             settings.OpenPreparation(orders, lanes, league.PlayerTeam.Members
                 .Select(member => member.Draft.PlayerIdentity.Nickname).ToArray(), restored, discardPrompt, overview?.SaveSettingsAs);
@@ -204,8 +203,16 @@ namespace ESportsClub.Club
                 return;
             editingSettings = false;
             settings.Dismiss();
-            if (preparationInput != null)
-                preparationInput.interactable = true;
+            CoverPreparation(false);
+        }
+
+        private void CoverPreparation(bool covered)
+        {
+            // The original settings window replaces the lineup over the blurred club scene.
+            if (preparationInput == null)
+                return;
+            preparationInput.alpha = covered ? 0 : 1;
+            preparationInput.interactable = preparationInput.blocksRaycasts = !covered;
         }
 
         private void FinishSettings(int[] selection, LegacyOpeningMobaTactics.LanePlan lanes)

@@ -116,6 +116,11 @@ namespace ESportsClub.Club
             cancelDialog = Load("spectator_tactics_cancel", root.transform);
             cancelDialog.name = "Cancel Confirmation";
             var dialog = cancelDialog.transform.Find("Animation");
+            // Keep the original dialog opaque over dense order and player labels, including on resume.
+            var backdrop = dialog.GetComponent<Image>();
+            var tint = backdrop.color;
+            tint.a = 1;
+            backdrop.color = tint;
             prompt = dialog.Find("content").GetComponent<Text>();
             prompt.text = "取消将不会保存和应用所做出的改变，确定要返回吗？";
             dialog.Find("title").gameObject.SetActive(false);
@@ -259,6 +264,8 @@ namespace ESportsClub.Club
             overlay.anchorMax = Vector2.one;
             overlay.offsetMin = overlay.offsetMax = Vector2.zero;
             overlay.Find("Bg").gameObject.SetActive(false);
+            // Use the spectator dimmer only during a live match.
+            overlay.GetComponent<Image>().color = Color.clear;
             var shell = (RectTransform)Load("business_publicity_shell", overlay).transform;
             shell.name = "UICenter";
             shell.anchoredPosition = Vector2.zero;
@@ -427,7 +434,12 @@ namespace ESportsClub.Club
                 int assignment = plan.GetAssignment(position);
                 for (int lane = 0; lane < LaneNames.Length; lane++)
                 {
-                    choices[lane, position].SetIsOnWithoutNotify(assignment == lane);
+                {
+                    var choice = choices[lane, position];
+                    bool assigned = assignment == lane;
+                    choice.SetIsOnWithoutNotify(assigned);
+                    choice.GetComponentInChildren<Text>(true).color = assigned ? Color.black : Color.white;
+                }
                 }
                 if (assignment < 0)
                     unassigned.Add(positions[position]);

@@ -313,6 +313,9 @@ namespace ESportsClub.Club
             foreach (var step in capture(restored ? "Restored" : "Instructions")) yield return step;
             var window = GameObject.Find("MOBA Preparation Tactics");
             require(window != null, "The pending editor must be open in this series.");
+            var covered = home.GetComponentInChildren<LegacyOpeningMobaOverview>().GetComponent<CanvasGroup>();
+            require(covered.alpha == 0 && !covered.blocksRaycasts && !covered.interactable,
+                "The lineup must not show or intercept input through the tactics editor.");
             var panel = window.transform.Find("UICenter/Tactics Panel");
             var instructions = panel.Find("Early/Gank/Jungle").GetComponentInChildren<Dropdown>();
             var custom = panel.Find("Late/Attack/Toggles/Custom").GetComponent<Toggle>();
@@ -371,8 +374,11 @@ namespace ESportsClub.Club
             ClickStandalone(window.transform.Find("UICenter/Button_Cancel").GetComponent<Button>());
             foreach (var step in capture("DiscardOrders")) yield return step;
             var dialog = GameObject.Find("Cancel Confirmation").transform.Find("Animation");
+            require(dialog.GetComponent<Image>().color.a == 1, "The discard prompt must obscure the order text.");
             ClickStandalone(dialog.Find("btn/btnConfirm").GetComponent<Button>());
             foreach (var step in capture("PriorOrders")) yield return step;
+            require(covered.alpha == 1 && covered.blocksRaycasts && covered.interactable,
+                "The existing lineup must be visible and interactive again after closing tactics.");
             require(!window.activeInHierarchy && Orders().SequenceEqual(prior) &&
                 tactics.CustomLanes.Enabled == lanes.Enabled && tactics.CustomLanes.Mask == lanes.Mask,
                 "Discarding the current editor must retain the previous instructions and custom lanes.");
