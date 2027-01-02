@@ -1,5 +1,9 @@
 # ES2027 Unity 6 后续验收交接
 
+## 1 月 2 日　13:14 版之后
+
+新增[招聘满岗提示](unity6-staff-profiles.md)和[4 月 11 日至 14 日旧档](unity6-story-free-time.md)，首薪后 7,200G 读回。补[游轮挑战赛](unity6-fps-match-day.md)锁约、同日赛程和奖金连续复核。仍在检查自由选手签字费、在疗换人与早期原档。最新普通包见[预览](unity6-jan02-preview.md)，不打标签。
+
 ## 1 月 2 日　13:14 版
 
 [普通版与桌面复查](unity6-jan02-preview.md)含月薪来信、赛季回单、战棋交接、FPS 杯赛总览和 MOBA 换人建议。后续补[地图多选](unity6-fps-research-native.md)和[选档焦点](unity6-story-save-prompts.md)，12:02 以后六组累计 38 段 Win64 专项。继续查原档可达状态、招聘满岗与杯赛奖金。保留独立场景美术工作，不打标签。

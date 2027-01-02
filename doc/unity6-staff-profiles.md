@@ -1,5 +1,11 @@
 # 在职资料、分析师任务和招聘结果
 
+## 1 月 2 日　教练和分析师满员时的招聘
+
+`125ff7fb` 复核 Content_StaffRecruitResult.prefab 同一按钮依次 ShowStaffDetail、SignUpStaff。UIStaffDetailCoach 与 UIStaffDetailObserver 在满岗时只给一个“确定”。现用原 Title/dialog 并按当天在岗人数和已解锁席位拦截，无须进入无法提交的谈判。确定后留在另一名候选人资料，关资料回原招聘信。资金、谈判耐心与在岗名单不变，换人入口保留。
+
+MobaHire、FpsHire 分别覆盖简中 720p 与英文 1080p，4 段 188 次指针输入、86 图，含签满最后一席、满岗提示和后续操作。[教练](../Program/ESCUnity6/Builds/Session-20261226/Review-02-1326/Standalone/Screens/MobaHireFull-zh-1280x720.png)、[分析师](../Program/ESCUnity6/Builds/Session-20261226/Review-02-1326/Standalone/Screens/FpsHireFull-en-1920x1080.png)、[清单](unity6-jan02-staff-full.sha256)。
+
 ## 1 月 2 日　分析师的赛区和任务折叠
 
 `c22b3d74`。按原版 UIStaffDetail/Observer/Viewport/Content，给 team_init 的 area/Title 放回原 CupTip 图标，标题旁为原 UITips。各行使用原 hint 和 UIHint，按当前赛区对应的类型说明，切换任务或移出后隐藏。UIStaffDetailObserver 管理任务切换，UIStaffObserverAreaItem 的第 51、62 行依次映射实用型、平衡型和潜力型。搜寻仍由对应赛区和类型的候选配置决定。

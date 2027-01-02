@@ -1,5 +1,11 @@
 # FPS 赛前准备、阵容和选图
 
+## 1 月 2 日　1004 游轮挑战赛锁约至领奖
+
+`3681b792`、`4f78101a` 为验收代码。FpsCupDecider 实赛第三图、原赛果信及历史战报后，独立启用当届赛程。签约并在资格赛前锁定，同日先打友谊赛，半决赛 1 比 1 读回再 2 比 1 晋级，决赛 2 比 0。此支线比分由测试指定。最初查找原邮件分组时遗漏了已归入日期栏的可见按钮，修正专项定位后复跑。
+
+[1 月 24 日待领](../Program/ESCUnity6/Builds/Session-20261226/Review-02-1333/Standalone/Screens/FpsCupChampionPending-zh-1280x720.png)时余额 $300,000，奖 $30,000、赞助 $2,000，积分 10。实点领取，按存档回调的检查点重建后[已到账](../Program/ESCUnity6/Builds/Session-20261226/Review-02-1333/Standalone/Screens/FpsCupChampionReopened-en-1920x1080.png)。两笔流水不重复，合约仅减一次。简中 720p、英文 1080p 共 346 次指针输入、174 图。[清单](unity6-jan02-fps-champion.sha256)。未以此替代普通版跨进程或全部杯赛复查。
+
 ## 1 月 2 日　从 FPS 赛前总览查看本届杯赛
 
 `cdfb1df3` 恢复 UIPerGameOverviewFps 的杯赛入口，沿当前届次显示系列赛比分、阶段和实际局制，返回保留选图、阵容及锁定状态。1004 半决赛 BO3 第三图前 1 比 1，冠军栏 $30,000。本次只核对展示，奖金入账另验。
