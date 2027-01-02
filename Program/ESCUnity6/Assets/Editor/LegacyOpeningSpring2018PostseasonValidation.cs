@@ -105,12 +105,21 @@ namespace ESportsClub.Editor
 
                 if (!defending)
                 {
+                    var juneInvite = new DateTime(2018, 6, 1);
+                    var toInvite = ContinueSummer2019Calendar(home, advance, juneInvite);
+                    while (toInvite.MoveNext())
+                        yield return toInvite.Current;
+                    var decline = CareerButton(home, "Skip Cup Registration");
+                    Require(CurrentDate() == juneInvite && CareerButton(home, "Cup Details 37") != null &&
+                        decline != null && decline.IsInteractable(), "The June edition of cup 37 requires a decision.");
                     advance.onClick.Invoke();
+                    Require(CurrentDate() == juneInvite && decline.IsInteractable(),
+                        "Continue cannot bypass the original June invitation.");
+                    decline.onClick.Invoke();
                     var junePayroll = new DateTime(2018, 6, 30);
-                    deadline = Time.realtimeSinceStartupAsDouble + 18;
-                    while ((CurrentDate() != junePayroll || !advance.IsInteractable()) &&
-                        Time.realtimeSinceStartupAsDouble < deadline)
-                        yield return null;
+                    var toPayroll = ContinueSummer2019Calendar(home, advance, junePayroll);
+                    while (toPayroll.MoveNext())
+                        yield return toPayroll.Current;
                     pay = home.GetComponentInChildren<LegacyOpeningMailbox>()?.GetComponentsInChildren<Button>()
                         .SingleOrDefault(button => button.name == "Confirm Payroll");
                     Require(CurrentDate() == junePayroll && pay != null && pay.IsInteractable(),
