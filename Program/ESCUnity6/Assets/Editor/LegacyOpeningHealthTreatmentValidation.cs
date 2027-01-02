@@ -44,9 +44,10 @@ namespace ESportsClub.Editor
                 var frame = home.GetComponentsInChildren<RectTransform>().Single(item => item.name == "Health Player Profile");
                 var detail = frame.GetComponentInChildren<LegacyOpeningPlayerDetail>(true);
                 int remaining = HealthValue<int>(league, memberId, "RecoveryDays");
-                string factor = HealthValue<float>(league, memberId, "MatchAbilityFactor").ToString("P0");
+                string factor = HealthValue<float>(league, memberId, "TrainingFactor").ToString("P0");
                 Require((int)ReadRegionalCup(detail, "displayedMemberId") == memberId && !treat.IsInteractable() &&
-                    Readout("Health Case Summary").EndsWith(factor) &&
+                    Readout("Health Case Summary").Contains((english ? "Training " : "训练效率 ") + factor) &&
+                    !Readout("Health Case Summary").Contains(english ? "Match ability" : "比赛能力") &&
                     Readout("Health Case Summary").Contains(english ? (remaining == 1 ? "1 day" : $"{remaining} days") : $"{remaining} 天") &&
                     SaleButton(home, "Treat From Profile").targetGraphic is Image { sprite: not null },
                     "Health details must show this injured player, rest estimate and the original treatment control.");

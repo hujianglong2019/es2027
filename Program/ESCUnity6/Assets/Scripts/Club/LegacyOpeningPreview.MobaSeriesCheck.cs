@@ -770,8 +770,8 @@ namespace ESportsClub.Club
                     ? 1f : league.MobaMatchRules.PositionDebuff;
                 require(InTreatment() && starter.MemberId == newStarter && starter.MoraleBonuses.Any(v => v < 0f) &&
                     starter.Abilities.SequenceEqual(starter.BaseAbilities.Select((value, index) =>
-                        (value + starter.MoraleBonuses[index]) * position * .5f)),
-                    "Apply the migration's mental injury factor once after morale and lane modifiers.");
+                        (value + starter.MoraleBonuses[index]) * position)),
+                    "The treated starter keeps morale and lane modifiers without an extra injury penalty.");
             }
             if (phase == "MobaSkills")
                 foreach (var step in InspectParkedResearch(press, button, Capture, require)) yield return step;

@@ -283,8 +283,6 @@ namespace ESportsClub.Club
                 summary.text = Localize(
                     $"生理 {health.Physical:0.0} · 心理 {health.Mental:0.0} · 训练效率 {health.TrainingFactor:P0}\n预计还需休息 {days} 天",
                     $"Physical {health.Physical:0.0} · Mental {health.Mental:0.0} · Training {health.TrainingFactor:P0}\nRest remaining  {rest}");
-                if (league.GameType == LegacyOpeningConfig.Game.MOBA)
-                    summary.text += Localize($" · 比赛能力 {health.MatchAbilityFactor:P0}", $" · Match ability {health.MatchAbilityFactor:P0}");
                 strip.Find("name").GetComponent<Text>().text = health.InjuryName;
                 strip.Find("time").GetComponent<Text>().text = rows[slot].Recovery.text;
                 treat.interactable = !health.Treated;

@@ -48,7 +48,7 @@ namespace ESportsClub.Club
             }
 
             internal Starter(LegacyOpeningLeague.LeagueMember member, Position lane, Pick pick, int mastery,
-                float recallHealthFraction, Rules rules, float injuryFactor, float moraleAdjustment)
+                float recallHealthFraction, Rules rules, float moraleAdjustment)
             {
                 if (member.Id != pick.MemberId)
                     throw new InvalidOperationException("The completed draft does not match the current starting lineup.");
@@ -74,8 +74,10 @@ namespace ESportsClub.Club
                 Potential = member.Draft.Potential;
                 MoraleBonuses = Array.AsReadOnly(BaseAbilities.Select((ability, index) =>
                     LegacyOpeningTeamRelations.AbilityMoraleModifier(ability, index, morale)).ToArray());
+                // MobaCorePlayer.Init applies only the lane penalty to GetAblilityMoba.
+                // CfgMentalPhysical.attributeFactor is not part of the released match formula.
                 Abilities = Array.AsReadOnly(BaseAbilities.Select((ability, index) =>
-                    (ability + MoraleBonuses[index]) * positionMultiplier * injuryFactor).ToArray());
+                    (ability + MoraleBonuses[index]) * positionMultiplier).ToArray());
             }
         }
 
@@ -89,7 +91,7 @@ namespace ESportsClub.Club
             internal LegacyOpeningMobaTactics.LanePlan CustomLanes { get; }
 
             internal Side(LeagueTeam team, int index, IReadOnlyList<Pick?> picks, Func<int, int, int> mastery, Rules rules,
-                Func<int, float> injuryFactor = null, Func<int, float> moraleAdjustment = null)
+                Func<int, float> moraleAdjustment = null)
             {
                 TeamId = team.Id;
                 Index = index;
@@ -117,7 +119,7 @@ namespace ESportsClub.Club
                     };
                     var member = team.Members[position];
                     starters[position] = new Starter(member, lane, pick, mastery(position, pick.HeroId), recallHealth,
-                        rules, injuryFactor?.Invoke(member.Id) ?? 1f, moraleAdjustment?.Invoke(member.Id) ?? 0f);
+                        rules, moraleAdjustment?.Invoke(member.Id) ?? 0f);
                 }
                 Starters = Array.AsReadOnly(starters);
             }

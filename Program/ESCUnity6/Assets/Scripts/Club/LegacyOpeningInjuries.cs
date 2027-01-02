@@ -26,14 +26,13 @@ namespace ESportsClub.Club
             internal int InjuryId { get; }
             internal string InjuryName { get; }
             internal float TrainingFactor { get; }
-            internal float MatchAbilityFactor { get; }
             internal int RecoveryDays { get; }
             internal bool Treated { get; }
 
             internal Health(float mental, float physical, InjuryChannel channel, int id, string name,
-                float training, float ability, int days, bool treated = false) => (Mental, Physical, Channel, InjuryId, InjuryName,
-                    TrainingFactor, MatchAbilityFactor, RecoveryDays, Treated) =
-                (mental, physical, channel, id, name, training, ability, days, treated);
+                float training, int days, bool treated = false) => (Mental, Physical, Channel, InjuryId, InjuryName,
+                    TrainingFactor, RecoveryDays, Treated) =
+                (mental, physical, channel, id, name, training, days, treated);
         }
 
         internal sealed class Notice
@@ -60,8 +59,8 @@ namespace ESportsClub.Club
             {
                 NoticeType.Deteriorated => Localize($"{MemberName}的{(Channel == InjuryChannel.Mental ? "心理" : "生理")}状态恶化，请查看训练安排。",
                     $"{MemberName}'s {(Channel == InjuryChannel.Mental ? "mental" : "physical")} condition has declined. Review their training schedule."),
-                NoticeType.Injured => Localize($"{MemberName}出现{InjuryName}，训练和比赛能力受到影响。",
-                    $"{MemberName} is affected by {InjuryName.ToLowerInvariant()}. Training and match performance will suffer."),
+                NoticeType.Injured => Localize($"{MemberName}出现{InjuryName}，训练效率降低。",
+                    $"{MemberName} is affected by {InjuryName.ToLowerInvariant()}. Training efficiency is reduced."),
                 _ => Localize($"{MemberName}已从{InjuryName}中康复。", $"{MemberName} has recovered from {InjuryName.ToLowerInvariant()}.")
             };
 
@@ -110,9 +109,9 @@ namespace ESportsClub.Club
         {
             private readonly struct Band
             {
-                internal readonly float Upper, Chance, MinimumAbility;
-                internal Band(float upper, float chance, float ability) =>
-                    (Upper, Chance, MinimumAbility) = (upper, chance, ability);
+                internal readonly float Upper, Chance;
+                internal Band(float upper, float chance) =>
+                    (Upper, Chance) = (upper, chance);
             }
 
             internal readonly struct Injury
@@ -178,8 +177,6 @@ namespace ESportsClub.Club
             internal Injury Definition(InjuryChannel channel, int injuryId) => InjuryTable(channel)[injuryId - 1];
             internal float InjuryChance(InjuryChannel channel, float condition) => GetBands(channel)[BandIndex(channel, condition)].Chance;
             internal bool PoorCondition(InjuryChannel channel, float condition) => BandIndex(channel, condition) < 2;
-            internal float InjuryAbility(InjuryChannel channel) => GetBands(channel)[0].MinimumAbility;
-
             internal float MatchCost(InjuryChannel channel, int level, float endurance)
             {
                 var (min, max) = (channel == InjuryChannel.Mental ? mentalCosts : physicalCosts)[level];
@@ -215,11 +212,10 @@ namespace ESportsClub.Club
                     using var row = Table(rows, i + 1, name);
                     var (min, max) = ReadRange(row, "range");
                     float chance = (float)Number(row, "injureFactor", name);
-                    var (ability, _) = ReadRange(row, "attributeFactor");
                     if (Integer(row, "id", name) != i + 1 || min != previous || max <= min || !float.IsFinite(chance) ||
-                        chance is < 0 or > 1 || ability <= 0)
+                        chance is < 0 or > 1)
                         throw new InvalidDataException($"Invalid original condition band {name}[{i + 1}].");
-                    bands[i] = new Band(max, chance, ability / 100f);
+                    bands[i] = new Band(max, chance);
                     previous = max;
                 }
                 if (bands.Length < 2 || previous != 100f)
@@ -294,14 +290,14 @@ namespace ESportsClub.Club
         {
             var state = players.TryGetValue(memberId, out var stored) ? stored : new PlayerState(memberId);
             if (state.channel == InjuryChannel.None)
-                return new Health(state.mental, state.physical, state.channel, 0, string.Empty, 1f, 1f, 0);
+                return new Health(state.mental, state.physical, state.channel, 0, string.Empty, 1f, 0);
             var rules = Rules.Value;
             var injury = rules.Definition(state.channel, state.injuryId);
             bool mental = state.channel == InjuryChannel.Mental;
             float missing = 100f - (mental ? state.mental : state.physical);
             float dailyRecovery = (mental ? rules.MentalRecovery : rules.PhysicalRecovery) * rules.RecoveryMultiplier(finance);
             return new Health(state.mental, state.physical, state.channel, state.injuryId,
-                rules.Name(state.channel, state.injuryId), injury.Training, rules.InjuryAbility(state.channel),
+                rules.Name(state.channel, state.injuryId), injury.Training,
                 (int)Math.Ceiling(missing / dailyRecovery), state.treatedTicks != 0);
         }
 

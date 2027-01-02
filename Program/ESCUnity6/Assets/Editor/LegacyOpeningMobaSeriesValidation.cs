@@ -212,8 +212,7 @@ namespace ESportsClub.Editor
             SetMorale(-4f);
             var preview = league.CreateDueMobaDraft(fixture.Date, _ => false);
             var healthy = CompleteDraft(preview).Player.Starters[lane];
-            // Controlled mental injury in this test club only. The 50% factor is a migration
-            // extension based on CfgMental[1].attributeFactor, separate from native morale rules.
+            // Change only the injury, holding morale, lane and training history fixed.
             injuries.GetType().GetMethod("AdvanceTo", PrivateInstance).Invoke(injuries, new object[] { fixture.Date.Date });
             var conditions = Field<IDictionary>(injuries, "players");
             var rowType = injuries.GetType().GetNestedType("PlayerState", BindingFlags.NonPublic);
@@ -241,10 +240,13 @@ namespace ESportsClub.Editor
                 league.Balance == balance - Field<long>(treatment, "cost"),
                 "An injured starter can receive one paid course without instantly recovering.");
             var injured = preview.CreateMatchInput(1729).Player.Starters[lane];
+            var bonuses = injured.GetType().GetProperty("MoraleBonuses", PrivateInstance);
+            var originalBonuses = (System.Collections.Generic.IEnumerable<float>)bonuses.GetValue(healthy);
             Require(injured.MemberId == reserve.Id && injured.SelectedSkillEffectId > 0 &&
                 injured.HeroSkillLevel > 0 && injured.ActiveSkillEffectId == 0 &&
-                injured.Abilities.SequenceEqual(healthy.Abilities.Select(value => value * .5f)),
-                "Bad morale disables the skill. Injury halves the adjusted abilities exactly once.");
+                originalBonuses.SequenceEqual((System.Collections.Generic.IEnumerable<float>)bonuses.GetValue(injured)) &&
+                injured.Abilities.SequenceEqual(healthy.Abilities),
+                "Bad morale disables the skill. Treatment must not apply another match penalty.");
             Start(signing);
             var withdrawn = CompleteDraft(league.CreateDueMobaDraft(fixture.Date, _ => false)).Player.Starters[lane];
             Require(InTreatment() && withdrawn.MemberId == outgoing && withdrawn.Abilities.SequenceEqual(first.Player.Starters[lane].Abilities) &&

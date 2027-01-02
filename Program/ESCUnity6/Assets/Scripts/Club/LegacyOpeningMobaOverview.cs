@@ -501,8 +501,8 @@ namespace ESportsClub.Club
             if (injured)
             {
                 var injury = LegacyOpeningScheduleView.Label("Starter Injury", frame, font,
-                    health.InjuryName + LegacyTitleGameSettings.Localize($" · 比赛能力 {health.MatchAbilityFactor:P0}",
-                        $" · Match ability {health.MatchAbilityFactor:P0}"), 18,
+                    health.InjuryName + LegacyTitleGameSettings.Localize($" · 训练效率 {health.TrainingFactor:P0}",
+                        $" · Training {health.TrainingFactor:P0}"), 18,
                     new Vector2(.03f, .063f), new Vector2(.97f, .113f));
                 injury.resizeTextForBestFit = true;
                 injury.resizeTextMinSize = 13;

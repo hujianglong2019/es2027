@@ -42,13 +42,12 @@ namespace ESportsClub.Editor
             int injuryId = Read<int>(hurt, "InjuryId");
             string channel = Read(hurt, "Channel").ToString();
             Require(injuryId > 0 && channel == expectedChannel && Read<int>(hurt, "RecoveryDays") == 38 &&
-                Read<float>(hurt, channel) == 0f && Read<float>(hurt, "MatchAbilityFactor") == 0.5f &&
-                Read<float>(hurt, "TrainingFactor") == (injuryId <= 4 ? 0.1f : 0.5f),
-                "The original injury channel resets on delivery, reduces ability and uses its original training coefficient.");
+                Read<float>(hurt, channel) == 0f && Read<float>(hurt, "TrainingFactor") == (injuryId <= 4 ? 0.1f : 0.5f),
+                "The original injury channel resets on delivery and applies its training coefficient.");
             var injuredInput = Starter(nextDraft.CreateMatchInput(721), member.Id);
             Require(injuredInput.Abilities.Zip(healthyInput.Abilities, (hurtAbility, healthyAbility) =>
-                    Close(hurtAbility, healthyAbility * 0.5f)).All(equal => equal),
-                "The injured player still starts and the actual native input receives the worst original fitness band.");
+                    Close(hurtAbility, healthyAbility)).All(equal => equal),
+                "Injury alone must not change match ability for the same starter, lane and morale.");
 
             var notice = Notice(injuries, delivery, member.Id, "Injured");
             Require(Read<bool>(injuries, "HasPending") && !Read<bool>(notice, "IsRead") &&
@@ -77,7 +76,7 @@ namespace ESportsClub.Editor
                 Read<string>(Notice(injuries, recovered, member.Id, "Recovered"), "InjuryName") == Read<string>(hurt, "InjuryName"),
                 "Thirty-eight non-match days restore the original condition and send a recovery response.");
             Debug.Log($"Injuries passed: actual BO1 {matchDay:yyyy-MM-dd}, Unity seed {seed}, member {member.Id}, " +
-                $"{channel} injury {injuryId}, original match/training factors, recovery and checkpoint replay.");
+                $"{channel} injury {injuryId}, unchanged match ability and reduced training, recovery and checkpoint replay.");
         }
 
         internal static (LegacyOpeningLeague League, DateTime Day, int MemberId) CreateHealthMailFixture()
@@ -123,7 +122,7 @@ namespace ESportsClub.Editor
             var injuries = Read(league, "Injuries");
             var healthy = Invoke(injuries, "GetHealth", member.Id);
             Require(Read<float>(healthy, "Mental") == 100f && Read<float>(healthy, "Physical") == 100f &&
-                Read<float>(healthy, "MatchAbilityFactor") == 1f, "A new career must start healthy.");
+                Read<float>(healthy, "TrainingFactor") == 1f, "A new career must start healthy.");
             SeedLowCondition(injuries, member.Id, matchDay);
 
             var (input, result) = PlayHealthFixture(league, matchDay);
