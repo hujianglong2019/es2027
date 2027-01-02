@@ -4644,12 +4644,17 @@ namespace ESportsClub.Editor
                 click(smokeRow.Find("Locate").GetComponent<Button>());
                 Advance(.25f);
                 var marker = (RectTransform)map.Find("Utility landing");
+                var preview = Landings();
                 Require(Frame().RoundTick == 19 && (bool)ReadRegionalCup(spectator, "paused") &&
                     marker.Find("Landing time").GetComponent<Text>().text == "烟雾弹 · 00:09.5" &&
                     marker.Find("Item").GetComponent<Image>().sprite.name == "SmokeGrenade" &&
                     Vector2.Distance(marker.anchoredPosition, new Vector2((chosen.TargetX / 40f - .5f) * map.rect.width,
-                        (chosen.TargetY / 40f - .5f) * map.rect.height)) < .01f && AllSilent() && Landings().Length == 0,
-                    "Exact seeks highlight the chosen smoke without replaying all four particle and sound effects.");
+                        (chosen.TargetY / 40f - .5f) * map.rect.height)) < .01f && AllSilent(),
+                    "An exact seek must pause at the chosen smoke with no replayed audio.");
+                Require(preview.Length == 1 && preview[0].name == "Smoke landing" && !preview[0].raycastTarget &&
+                    Vector2.Distance(preview[0].rectTransform.anchoredPosition, marker.anchoredPosition) < .01f &&
+                    LegacyMirageValidation.VisibleParticlePixels(preview[0]) > 12,
+                    "Only the selected smoke should be visible at its recorded landing, even on simultaneous throws.");
                 OpenThrows();
                 click(root.Find(feedPath + "Filter").GetComponent<Button>());
                 Require(root.Find(feedPath + "Round").GetComponent<Text>().text.EndsWith(Frame().Players[chosen.Side * 5 + chosen.Slot].Nickname) &&
@@ -4664,7 +4669,8 @@ namespace ESportsClub.Editor
                 click(usage.Find("Log").GetComponent<Button>());
                 click(root.Find(feedPath + "Event 1/Watch").GetComponent<Button>());
                 Advance(.25f);
-                Require(Frame().RoundTick == 11 && !marker.gameObject.activeSelf, "Lead-in must clear the paused landing marker.");
+                Require(Frame().RoundTick == 11 && !marker.gameObject.activeSelf && Landings().Length == 0,
+                    "Lead-in must clear both the paused landing marker and its preview.");
                 click(Controller("Btn_LastRound"));
                 click(play);
                 ToFirstLanding();
