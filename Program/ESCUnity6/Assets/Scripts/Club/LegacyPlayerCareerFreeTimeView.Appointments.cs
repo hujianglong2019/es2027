@@ -16,6 +16,8 @@ namespace ESportsClub.Club
         private bool inSceneConversation;
         private AppointmentView Conversation => appointment ??= new AppointmentView(root, phoneFont, advanceOuting);
 
+        internal bool TryDialogueShortcut() => appointment?.TryAdvance() == true;
+
         private void Ask(string text, Action<int> answer, params string[] choices)
         {
             HideCityReward();
@@ -160,16 +162,19 @@ namespace ESportsClub.Club
         // UICareerSNSPhone is the public feed and must not replace these messages.
         private sealed class AppointmentView
         {
-            private readonly RectTransform layer, rows, options;
+            private readonly RectTransform layer, rows, options, handset;
             private readonly GameObject phone;
-            private readonly Transform prototype;
+            private readonly Transform prototype, titles;
             private readonly Text name, level, speech, speakerName;
             private readonly Transform portrait, nameBlock, arrow;
+            private readonly LegacyPlayerCareerDialogueReveal reveal;
             private readonly List<Transform> bubbles = new();
             private readonly Button advance;
             private readonly Action<int> advanceStory;
             private Action<int> respond;
             private int displayedFrame;
+            private float slide;
+            internal bool Visible => layer.gameObject.activeInHierarchy;
             private readonly Button[] replies = new Button[4];
 
             internal AppointmentView(Transform parent, Font font, Action<int> choose)
@@ -178,7 +183,8 @@ namespace ESportsClub.Club
                 layer = Rect("Career Appointment", parent, Vector2.zero, Vector2.one);
                 phone = LegacyOpeningCareerMenu.Instantiate("PlayerCareer/Coach/appointment", layer,
                     "Original Career Contact Messages", font);
-                var content = phone.transform.Find("Appointment/Content");
+                handset = (RectTransform)phone.transform.Find("Appointment");
+                var content = handset.Find("Content");
                 name = At(content, "Name");
                 level = At(content, "Relation");
                 rows = (RectTransform)content.Find("Talk");
@@ -187,7 +193,7 @@ namespace ESportsClub.Club
 
                 var dialogue = LegacyOpeningCareerMenu.Instantiate("PlayerCareer/Room/dialogue", layer,
                     "Original Career Appointment Dialogue", font);
-                var titles = dialogue.transform.Find("SubtitlesGroup");
+                titles = dialogue.transform.Find("SubtitlesGroup");
                 portrait = titles.Find("Portrait");
                 nameBlock = titles.Find("NameBG");
                 speakerName = At(nameBlock, "Name");
@@ -201,6 +207,7 @@ namespace ESportsClub.Club
                 speech.resizeTextMinSize = 18;
                 speech.resizeTextMaxSize = speech.fontSize;
                 speech.supportRichText = true;
+                reveal = speech.gameObject.AddComponent<LegacyPlayerCareerDialogueReveal>();
                 options = (RectTransform)dialogue.transform.Find("DialogueOptionsGroup/Options");
                 var original = options.Find("Option");
                 for (int i = 0; i < replies.Length; i++)
@@ -225,10 +232,49 @@ namespace ESportsClub.Club
             {
                 // A Space press closing the relationship receipt can open a line
                 // before the input module processes that same Submit.
-                if (displayedFrame == Time.frameCount && Input.GetButtonDown("Submit"))
+                if (slide < 1f || displayedFrame == Time.frameCount && Input.GetButtonDown("Submit"))
                     return;
+                if (reveal.Complete())
+                {
+                    arrow.gameObject.SetActive(true);
+                    return;
+                }
                 respond(index);
             }
+
+            // Only subtitles accept arbitrary input. The reply list owns its own Submit and arrows.
+            internal bool TryAdvance()
+            {
+                if (!advance.gameObject.activeInHierarchy || slide < 1f || displayedFrame == Time.frameCount)
+                    return false;
+                Answer(0);
+                return true;
+            }
+
+            internal void Tick(float delta)
+            {
+                if (slide < 1f)
+                {
+                    slide = Mathf.Min(1f, slide + delta);
+                    PositionPhone();
+                    if (slide == 1f)
+                    {
+                        titles.gameObject.SetActive(true);
+                        reveal.PlayCue();
+                        displayedFrame = Time.frameCount;
+                    }
+                    return;
+                }
+                if (!reveal.Printing)
+                    return;
+                reveal.Tick(delta);
+                if (!reveal.Printing)
+                    arrow.gameObject.SetActive(true);
+            }
+
+            // UICareerNPCAppointment.Show moves 600 units over one second before the next subtitle.
+            private void PositionPhone() =>
+                handset.anchoredPosition = new Vector2(307 - 600 * (1 - slide) * (1 - slide), -14);
 
             internal void Hide()
             {
@@ -256,7 +302,9 @@ namespace ESportsClub.Club
                         text = text.Replace(name.text, "<color=#0089ff>" + name.text + "</color>");
                     ShowMessages(state, contact);
                 }
-                Display(text, advanceStory, current.choices?.Select(state.NpcLineCopy).ToArray());
+                Display(text, advanceStory, current.choices?.Select(state.NpcLineCopy).ToArray(),
+                    invitation: state.InNpcAppointment, openPhone: state.InNpcAppointment &&
+                        contact != null && contact.next.Contains(current.id));
                 if (contact == null)
                     Speaker(state, state.NpcDialoguePrompt.speaker);
             }
@@ -285,7 +333,8 @@ namespace ESportsClub.Club
                 replies[index].interactable = enabled;
             }
 
-            private void Display(string text, Action<int> onAnswer, string[] choices, bool besidePhone = false)
+            private void Display(string text, Action<int> onAnswer, string[] choices, bool besidePhone = false,
+                bool invitation = false, bool openPhone = false)
             {
                 layer.anchorMin = besidePhone ? new Vector2(.26f, 0f) : Vector2.zero;
                 nameBlock.gameObject.SetActive(false);
@@ -294,7 +343,13 @@ namespace ESportsClub.Club
                 displayedFrame = Time.frameCount;
                 speech.text = text;
                 int count = choices?.Length ?? 0;
-                arrow.gameObject.SetActive(count == 0);
+                slide = openPhone && count == 0 ? 0f : 1f;
+                PositionPhone();
+                titles.gameObject.SetActive(slide == 1f);
+                reveal.Complete();
+                if (invitation && count == 0)
+                    reveal.Begin(speech, deferCue: openPhone);
+                arrow.gameObject.SetActive(count == 0 && !reveal.Printing);
                 advance.gameObject.SetActive(count == 0);
                 options.parent.gameObject.SetActive(count > 0);
                 for (int i = 0; i < replies.Length; i++)

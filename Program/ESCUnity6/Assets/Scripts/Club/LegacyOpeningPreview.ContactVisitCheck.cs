@@ -29,6 +29,7 @@ namespace ESportsClub.Club
     internal sealed partial class LegacyPlayerCareerView
     {
         internal void PreviewPhoneSample(LegacyPlayerCareer state) => FreeTimeView.ShowNpc(state);
+        internal bool AdvanceContactByKey() => FreeTimeView.TryDialogueShortcut();
     }
 
     public sealed partial class LegacyOpeningPreview
@@ -66,6 +67,25 @@ namespace ESportsClub.Club
             }
         }
 
+        private LegacyPlayerCareerDialogueReveal InvitationText() =>
+            GetComponentsInChildren<LegacyPlayerCareerDialogueReveal>().SingleOrDefault(r => r.name == "Free Time Dialogue");
+
+        private IEnumerable WaitForInvitation(Action<bool, string> require, bool finish = true)
+        {
+            float deadline = Time.realtimeSinceStartup + 12f;
+            while (Time.realtimeSinceStartup < deadline)
+            {
+                if (InvitationText() is { } text && (!finish || !text.Printing))
+                {
+                    require(text.transform.parent.Find("WaitInput").gameObject.activeSelf == !text.Printing,
+                        "The invitation arrow should only appear after the subtitle finishes.");
+                    yield break;
+                }
+                yield return null;
+            }
+            require(false, "The invitation did not finish its phone entrance or subtitle.");
+        }
+
         private IEnumerable InspectContactQueue(LegacyPlayerCareer career, string path, bool restart,
             Action<string> press, Func<string, Button> button, Func<string, IEnumerable> capture, Action<bool, string> require)
         {
@@ -73,7 +93,19 @@ namespace ESportsClub.Club
             if (!restart)
             {
                 require(career.InNpcAppointment && !career.NpcDialoguePhone, "Open the most recent contact first.");
+                foreach (var step in WaitForInvitation(require)) yield return step;
+                require(playerCareer.AdvanceContactByKey(), "A keyboard press should open the phone from the notice.");
+                var handset = GetComponentsInChildren<Transform>().Single(t => t.name == "Original Career Contact Messages")
+                    .Find("Appointment") as RectTransform;
+                require(handset.anchoredPosition == new Vector2(-293, -14) && InvitationText() == null,
+                    "Keep the subtitle hidden while the phone is entering.");
+                string entering = File.ReadAllText(path);
                 press("Advance Free Time Dialogue");
+                require(!playerCareer.AdvanceContactByKey() && File.ReadAllText(path) == entering,
+                    "Clicking or pressing a key during the entrance must not answer a call.");
+                foreach (var step in WaitForInvitation(require)) yield return step;
+                require(handset.anchoredPosition == new Vector2(307, -14) && File.ReadAllText(path) == entering,
+                    "The original phone settles before the message advances.");
                 foreach (var step in capture("First")) yield return step;
                 require(career.ActiveNpcPhone?.attribute == 18, "IceSword should be the first sender.");
                 string before = File.ReadAllText(path);
@@ -113,7 +145,7 @@ namespace ESportsClub.Club
                     "Every original phone layout must render without a write.");
                 Debug.Log($"Career phone layouts checked: {senders.Count} contacts, {groups} groups, {messages} messages.");
                 playerCareer.PreviewPhoneSample(career);
-                yield return null;
+                foreach (var step in WaitForInvitation(require, false)) yield return step;
                 // Use the real selection from the incoming call. The second
                 // invitation below still takes the pointer route through arrival.
                 var events = EventSystem.current;
@@ -128,9 +160,16 @@ namespace ESportsClub.Club
                     ExecuteEvents.submitHandler);
                 void Move(string name, MoveDirection direction) => ExecuteEvents.Execute(Focus(name),
                     new AxisEventData(events) { moveDir = direction }, ExecuteEvents.moveHandler);
+                require(InvitationText().Printing, "Start printing after the phone arrives.");
+                yield return null;
+                Submit("Advance Free Time Dialogue");
+                require(!InvitationText().Printing && File.ReadAllText(path) == before &&
+                    button("Career Outing Choice 0") == null, "The first Submit completes the line without answering.");
+                yield return null;
                 Submit("Advance Free Time Dialogue");
                 yield return null;
                 string pending = File.ReadAllText(path);
+                require(!playerCareer.AdvanceContactByKey(), "A non-Submit key must not pick an invitation reply.");
                 Move("Career Outing Choice 0", MoveDirection.Down);
                 Move("Career Outing Choice 1", MoveDirection.Up);
                 Move("Career Outing Choice 0", MoveDirection.Down);
@@ -138,14 +177,18 @@ namespace ESportsClub.Club
                 require(career.ActiveNpcPhone?.attribute == 18 && File.ReadAllText(path) == pending,
                     "Moving between replies must not answer an invitation.");
                 Submit("Career Outing Choice 1");
+                foreach (var step in WaitForInvitation(require)) yield return step;
                 foreach (var step in capture("Notice")) yield return step;
                 Focus("Advance Free Time Dialogue");
                 require(career.InNpcAppointment && !career.NpcDialoguePhone && career.NpcDialogueScene == 5,
                     "Decline at the dorm and show the next unhandled call.");
                 press("Advance Free Time Dialogue");
+                foreach (var step in WaitForInvitation(require)) yield return step;
                 foreach (var step in capture("Message")) yield return step;
                 require(career.ActiveNpcPhone?.attribute == 12, "Luo Han must be second in the queue.");
                 press("Advance Free Time Dialogue");
+                require(handset.anchoredPosition == new Vector2(307, -14), "A reminder must not reopen the phone.");
+                foreach (var step in WaitForInvitation(require)) yield return step;
                 foreach (var step in capture("Reminder")) yield return step;
                 press("Advance Free Time Dialogue");
                 foreach (var step in capture("Reply")) yield return step;

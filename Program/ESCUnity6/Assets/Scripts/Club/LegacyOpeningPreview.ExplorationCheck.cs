@@ -3152,8 +3152,10 @@ namespace ESportsClub.Club
             {
                 require(career.InNpcDialogue && !career.NpcDialoguePhone,
                     "The missed appointment should appear before the lunch menu.");
+                foreach (var step in WaitForInvitation(require)) yield return step;
                 foreach (var step in Capture("Notice")) yield return step;
                 press("Advance Free Time Dialogue");
+                foreach (var step in WaitForInvitation(require)) yield return step;
                 foreach (var step in Capture("Message")) yield return step;
                 string text = GetComponentsInChildren<Text>().Single(t => t.name == "Free Time Dialogue").text;
                 var messages = GetComponentsInChildren<Image>()

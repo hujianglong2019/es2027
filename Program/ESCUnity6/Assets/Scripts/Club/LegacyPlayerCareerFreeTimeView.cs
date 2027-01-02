@@ -445,6 +445,14 @@ namespace ESportsClub.Club
                 scout.UpdateShortcuts();
             else if (foodView.IsOpen)
                 foodView.UpdateStoreShortcuts();
+            else if (appointment?.Visible == true && !trainingShop.IsOpen)
+            {
+                // Left click and Submit already go through the focused uGUI button. Leave Escape to TryBack.
+                if (Input.anyKeyDown && !Input.GetMouseButtonDown(0) &&
+                    !Input.GetButtonDown("Submit") && !Input.GetButtonDown("Cancel"))
+                    TryDialogueShortcut();
+                appointment.Tick(Time.unscaledDeltaTime);
+            }
             else if (Input.GetKeyDown(KeyCode.Q))
                 NavigateMap();
         }
