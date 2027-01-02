@@ -1740,11 +1740,12 @@ namespace ESportsClub.Editor
             Click(NamedButton(red, "Hero " + candidate));
             Require(confirm.IsInteractable() && draft.PlayerBans.Count == 1,
                 "Selecting an available opponent-pool hero must wait for confirmation.");
+            var target = panel.Find("Details Frame/Target Hero").GetComponent<Image>();
+            var pending = target.sprite;
             Click(NamedButton(blue, "Inspect Ban 1"));
-            Require(!confirm.IsInteractable() && blue.Find("Inspect Ban 1/select").gameObject.activeSelf &&
-                !panel.Find("Details Frame/Target Hero").gameObject.activeSelf && draft.PlayerBans.Count == 1,
-                "Inspecting our ban must highlight its slot and discard the pending ban.");
-            Click(NamedButton(red, "Hero " + candidate));
+            Require(confirm.IsInteractable() && blue.Find("Inspect Ban 1/select").gameObject.activeSelf &&
+                target.gameObject.activeInHierarchy && pending != null && target.sprite == pending && draft.PlayerBans.Count == 1,
+                "Inspecting our ban must highlight its slot without changing or committing the pending hero.");
             Click(NamedButton(panel, "Close Details"));
             Require(!panel.gameObject.activeSelf && draft.PlayerBans.Count == 1 && pass.IsInteractable(),
                 "Closing details must discard the unconfirmed hero.");
@@ -1761,6 +1762,8 @@ namespace ESportsClub.Editor
                 }
                 int ban = draft.GetHeroSuggestions(0).First(entry => entry.CanChoose).HeroId;
                 Click(detail);
+                Require(!confirm.IsInteractable() && !target.gameObject.activeSelf,
+                    "Each reopened ban detail must start without a pending selection.");
                 Click(NamedButton(red, "Hero " + ban));
                 Click(confirm);
                 Require(draft.PlayerBans.Last() == ban && !panel.gameObject.activeSelf && !detail.IsInteractable(),
