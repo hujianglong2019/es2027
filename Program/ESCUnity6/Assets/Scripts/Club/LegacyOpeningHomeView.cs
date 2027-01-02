@@ -2031,6 +2031,7 @@ namespace ESportsClub.Club
                 pregame = Instantiate(pregamePrefab, transform, false);
                 pregame.gameObject.SetActive(false);
                 pregame.CupSponsorsRequested += OpenBusiness;
+                pregame.ContractChanged += OnClubMailSettlement;
                 pregame.CupDetailsRequested += ShowPregameCupDetails;
                 pregame.PreparationChanged += () => CheckpointChanged?.Invoke(currentDate);
                 pregame.ReportRequested += game =>
