@@ -1377,7 +1377,9 @@ namespace ESportsClub.Club
                 return path;
             }
 
-            float budget = phase is "Preview-live" or "Preview-finalPlay" or "Preview-finalDefend" ? 325f : 100f;
+            // The full feedback pass writes over 70 captures. Keep individual action and capture deadlines.
+            float budget = phase is "Preview-live" or "Preview-finalPlay" or "Preview-finalDefend" ? 325f :
+                phase is "ChessFX" or "ChessFXLow" ? 160f : 100f;
             float deadline = Time.realtimeSinceStartup + budget;
             string lastAction = "startup";
             Button ButtonFor(string id) => GetComponentsInChildren<Button>().SingleOrDefault(b => b.name == id);
