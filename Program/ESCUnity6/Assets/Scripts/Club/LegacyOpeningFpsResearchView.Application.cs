@@ -64,10 +64,32 @@ namespace ESportsClub.Club
         {
             // The original portrait opens the player sidebar even when OnClickMember
             // returns early for the same player. Keep the current materials and skill.
-            if (researchingSkills && index == memberIndex)
+            if (index == memberIndex)
                 SelectPlayer(index);
             else
                 SelectApplicant(index);
+        }
+
+        private void SelectApplicationMap(int index)
+        {
+            // The two original forms rebuild their targets on a map change. Clicking
+            // the same skill material again keeps its chosen skill and coach.
+            if (researchingSkills && cardIndex == index)
+                return;
+            cardIndex = index;
+            SelectApplicationTarget(0);
+        }
+
+        private void SelectApplicationTarget(int index)
+        {
+            skillFamily = index;
+            if (researchingSkills)
+            {
+                coachIndex = 0;
+                if (coachSidebar?.IsOpen == true)
+                    SelectPlayer(memberIndex);
+            }
+            RefreshApplication();
         }
 
         private void SelectApplicationCoach(int index)
@@ -137,7 +159,10 @@ namespace ESportsClub.Club
         {
             var form = Application;
             var player = CurrentMember();
-            form.ShowPlayers(league.AllPlayerMembers.ToArray(), memberIndex, InspectApplicant, m => Model.Active(m.Id) != null);
+            var roster = league.AllPlayerMembers.ToArray();
+            form.ShowPlayers(roster, memberIndex, InspectApplicant, m => Model.Active(m.Id) != null);
+            for (int i = 0; i < roster.Length; i++)
+                form.Players[i].GetComponent<Button>().interactable = Model.Active(roster[i].Id) == null;
             if (researchingSkills)
                 ShowSkillApplication(form, player);
             else
@@ -151,18 +176,19 @@ namespace ESportsClub.Club
             Grid(form[1], mapIds.Length, (card, i) =>
             {
                 int id = mapIds[i];
-                Wire(card, "FPS Application Map " + id, () => { cardIndex = i; RefreshApplication(); });
+                Wire(card, "FPS Application Map " + id, () => SelectApplicationMap(i));
                 SelectableIcon(card, planImages[id], Research.MapName(id), i == cardIndex);
             });
             Grid(form[2], 4, (card, i) =>
             {
-                Wire(card, "FPS Application Tier " + (i + 2), () => { skillFamily = i; RefreshApplication(); });
+                Wire(card, "FPS Application Tier " + (i + 2), () => SelectApplicationTarget(i));
                 SelectableIcon(card, planImages[mapId], Research.MapName(mapId), level == i + 2, i + 2);
             });
             int have = Model.Count(player.Id, mapId, level - 1);
             Grid(form[3], 1, (card, _) =>
                 Ingredient(card, planImages[mapId], Research.MapName(mapId), have, Research.MaterialCost, level - 1));
-            form.SetRows(Rows(form[1], mapIds.Length), Rows(form[2], 4), Rows(form[3], 1), 165);
+            form.SetRows(Rows(form[1], mapIds.Length), Rows(form[2], 4), Rows(form[3], 1),
+                have >= Research.MaterialCost ? 165 : 0);
             string price = $"{Research.MapName(mapId)} · {Tier(level - 1)} × {Research.MaterialCost} → {Tier(level)}";
             Summarize(form, player, Model.StartBlocker(player.Id, mapId, level), price, Research.ResearchDays, 4);
         }
@@ -172,7 +198,7 @@ namespace ESportsClub.Club
             Grid(form[1], options.Length, (card, i) =>
             {
                 var option = options[i];
-                Wire(card, "FPS Skill Material " + i, () => { cardIndex = i; RefreshApplication(); });
+                Wire(card, "FPS Skill Material " + i, () => SelectApplicationMap(i));
                 SelectableIcon(card, planImages[option.mapId], Research.MapName(option.mapId), i == cardIndex, option.level);
             });
             int height = Rows(form[1], options.Length, Localize("暂无地图理解", "No map knowledge available"));
@@ -186,18 +212,20 @@ namespace ESportsClub.Club
 
             mapId = options[cardIndex].mapId;
             level = options[cardIndex].level;
-            Grid(form[2], Research.SkillFamilies, (card, i) =>
-            {
-                int skill = Research.SkillId(i, level);
-                Wire(card, "FPS Application Skill " + i, () => { skillFamily = i; RefreshApplication(); });
-                SelectableIcon(card, SkillIcon(skill), ShortName(Research.SkillName(skill)), i == skillFamily);
-                CopyText(card, "Icon/LV", Tier(level));
-            });
+            bool hasTechniques = true;
             Grid(form[3], 2, (card, i) =>
             {
                 int id = i == 0 ? Research.M4Knowledge : Research.PeekKnowledge;
-                Ingredient(card, TechniqueIcon(id), Research.TechniqueName(id), Model.TechniqueCount(player.Id, id),
-                    i == 0 ? level : Research.PeekCost(level));
+                hasTechniques &= Ingredient(card, TechniqueIcon(id), Research.TechniqueName(id),
+                    Model.TechniqueCount(player.Id, id), i == 0 ? level : Research.PeekCost(level));
+            });
+            Grid(form[2], Research.SkillFamilies, (card, i) =>
+            {
+                int skill = Research.SkillId(i, level);
+                Wire(card, "FPS Application Skill " + i, () => SelectApplicationTarget(i));
+                SelectableIcon(card, SkillIcon(skill), ShortName(Research.SkillName(skill)), i == skillFamily);
+                card.Find("Conflict")?.gameObject.SetActive(!hasTechniques);
+                CopyText(card, "Icon/LV", Tier(level));
             });
             Grid(form[4], staff.Length, (card, i) =>
             {
@@ -207,10 +235,11 @@ namespace ESportsClub.Club
                 card.Find("Select").gameObject.SetActive(i == coachIndex);
                 card.Find("busy").gameObject.SetActive(false);
             });
-            form.SetRows(height, Rows(form[2], Research.SkillFamilies), Rows(form[3], 2),
-                Rows(form[4], staff.Length, Localize("暂无在任教练", "No coaches available")), 165);
             int skillId = Research.SkillId(skillFamily, level);
             int trainer = staff.ElementAtOrDefault(coachIndex)?.Id ?? 0;
+            form.SetRows(height, Rows(form[2], Research.SkillFamilies), Rows(form[3], 2),
+                hasTechniques ? Rows(form[4], staff.Length, Localize("暂无在任教练", "No coaches available")) : 0,
+                hasTechniques && trainer != 0 ? 165 : 0);
             string plan = $"{Research.MapName(mapId)} · {Tier(level)} · {Research.SkillName(skillId)} · " +
                 (staff.ElementAtOrDefault(coachIndex)?.Name ?? "—");
             Summarize(form, player, Model.SkillStartBlocker(player.Id, mapId, skillId, trainer, day), plan,
@@ -219,13 +248,14 @@ namespace ESportsClub.Club
 
         private static string ShortName(string text) => text.Substring(text.LastIndexOf('·') + 1).Trim();
 
-        private static void Ingredient(RectTransform card, Sprite icon, string name, int count, int cost, int tier = 0)
+        private static bool Ingredient(RectTransform card, Sprite icon, string name, int count, int cost, int tier = 0)
         {
             SelectableIcon(card, icon, name, false, tier);
             card.Find("Conflict").gameObject.SetActive(count < cost);
             card.Find("Icon/LVBG").gameObject.SetActive(count >= cost);
             card.Find("Icon/LVBG2").gameObject.SetActive(count < cost);
             CopyText(card, "Icon/LV", $"{count}/{cost}");
+            return count >= cost;
         }
 
         private void Summarize(Form form, Member player, string blocker, string info, int days, int section)

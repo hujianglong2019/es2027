@@ -137,8 +137,6 @@ namespace ESportsClub.Club
             CopyText(skillList, "Skill/SKillTitle", Localize("已学技巧", "Learned skills"));
             mapFilter.ClearOptions();
             mapFilter.AddOptions(new[] { Localize("所有地图", "All maps") }.Concat(mapIds.Select(Research.MapName)).ToList());
-            mapFilter.SetValueWithoutNotify(0);
-            mapFilter.RefreshShownValue();
 
             var roster = league.AllPlayerMembers.ToArray();
             memberIndex = roster.Length == 0 ? -1 : Math.Clamp(memberIndex, 0, roster.Length - 1);
@@ -173,6 +171,9 @@ namespace ESportsClub.Club
             if (coachSidebar?.IsOpen == true)
                 coachSidebar.Close();
             memberIndex = i;
+            // UITeamTacticsDevelopSkillFps starts each player's list on all maps.
+            mapFilter.SetValueWithoutNotify(0);
+            mapFilter.RefreshShownValue();
             sidebar.Show(league, day, CurrentMember());
             for (int j = 0; j < portraitList.content.childCount; j++)
                 portraitList.content.GetChild(j).Find("Image").gameObject.SetActive(j == i);

@@ -927,7 +927,8 @@ namespace ESportsClub.Club
                 {
                     new LegacyOpeningFpsResearch.Knowledge { memberId = id, mapId = 1, level = 1, count = 16 },
                     new LegacyOpeningFpsResearch.Knowledge { memberId = id, mapId = 2, level = 3, count = 1 },
-                    new LegacyOpeningFpsResearch.Knowledge { memberId = other, mapId = 3, level = 2, count = 1 }
+                    new LegacyOpeningFpsResearch.Knowledge { memberId = other, mapId = 3, level = 2, count = 1 },
+                    new LegacyOpeningFpsResearch.Knowledge { memberId = other, mapId = 4, level = 3, count = 1 }
                 },
                 techniqueKnowledge = new[]
                 {
@@ -939,7 +940,8 @@ namespace ESportsClub.Club
                 learnedSkills = new[]
                 {
                     new LegacyOpeningFpsResearch.LearnedSkill { memberId = id, mapId = 1, skillId = 3 },
-                    new LegacyOpeningFpsResearch.LearnedSkill { memberId = id, mapId = 2, skillId = 3 }
+                    new LegacyOpeningFpsResearch.LearnedSkill { memberId = id, mapId = 2, skillId = 3 },
+                    new LegacyOpeningFpsResearch.LearnedSkill { memberId = other, mapId = 3, skillId = 1 }
                 }
             }, day);
             var prior = home;
@@ -969,6 +971,12 @@ namespace ESportsClub.Club
             for (int i = 0; i < 35 && filter.transform.Find("Dropdown List") != null; i++) yield return null;
             Check(filter.value == 1 && button("Inspect FPS Skill 0") != null && button("Inspect FPS Skill 1") == null,
                 "filter identical skills by map");
+            press("FPS Research Player 1");
+            yield return null;
+            Check(filter.value == 0 && button("Inspect FPS Skill 0") != null,
+                "another player's skills must not be hidden by the previous map filter");
+            press("FPS Research Player 0");
+            yield return null;
             press("View FPS Knowledge");
             yield return null;
             press("Open FPS Map Application");
@@ -982,10 +990,19 @@ namespace ESportsClub.Club
             press("FPS Application Tier 3");
             yield return null;
             Check(!button(map).IsInteractable(), "tier must match");
-            press("FPS Application Tier 2");
+            press("FPS Map Application Player 0");
+            yield return null;
+            Check(button("FPS Application Tier 3").transform.Find("Select").gameObject.activeInHierarchy,
+                "inspecting the same player must keep the chosen map tier");
+            press("FPS Application Map 2");
+            yield return null;
+            Check(button("FPS Application Tier 2").transform.Find("Select").gameObject.activeInHierarchy &&
+                !button(map).IsInteractable(), "reset to tier two and price the new map");
+            press("FPS Application Map 1");
             var apply = Capture("Map");
             while (apply.MoveNext()) yield return apply.Current;
             var submit = button(map);
+            Check(submit.IsInteractable(), "switching back restores the affordable tier without spending materials");
             submit.transform.parent.parent.Find("Scroll View").GetComponent<ScrollRect>().verticalNormalizedPosition = 0;
             var price = Capture("Cost");
             while (price.MoveNext()) yield return price.Current;
@@ -1005,13 +1022,45 @@ namespace ESportsClub.Club
             var empty = Capture("Empty");
             while (empty.MoveNext()) yield return empty.Current;
             const string train = "FPS Skill Application Accept";
-            Check(!button(train).IsInteractable(), "no starting materials");
+            Check(!button(train).IsInteractable() && !button("FPS Skill Application Player 0").IsInteractable(),
+                "no starting materials and no second assignment for a busy player");
             press("FPS Skill Application Player 1");
             var skills = Capture("Skill");
             while (skills.MoveNext()) yield return skills.Current;
             press("FPS Application Skill 1");
             yield return null;
             var scroll = button("FPS Application Skill 1").GetComponentInParent<ScrollRect>();
+            press("FPS Skill Material 0");
+            yield return null;
+            Check(button("FPS Application Skill 1").transform.Find("Select").gameObject.activeInHierarchy,
+                "the same map material keeps the chosen skill");
+            scroll.verticalNormalizedPosition = 0;
+            yield return null;
+            press("FPS Application Coach 0");
+            yield return null;
+            scroll.verticalNormalizedPosition = 1;
+            yield return null;
+            press("FPS Skill Material 1");
+            yield return null;
+            var firstSkill = button("FPS Application Skill 0").transform;
+            Check(firstSkill.Find("Select").gameObject.activeInHierarchy &&
+                firstSkill.Find("Conflict").gameObject.activeInHierarchy && !button(train).IsInteractable() &&
+                button("FPS Application Coach 0") == null && button("Close Staff Contract Profile") == null &&
+                !scroll.content.Find("Summary").gameObject.activeInHierarchy && model.KnowledgeCount(other) == 2,
+                "a new tier with insufficient techniques must clear the old skill, coach and summary");
+            scroll.verticalNormalizedPosition = 0;
+            var shortage = Capture("SkillShortfall");
+            while (shortage.MoveNext()) yield return shortage.Current;
+            scroll.verticalNormalizedPosition = 1;
+            yield return null;
+            press("FPS Skill Material 0");
+            yield return null;
+            Check(firstSkill.Find("Select").gameObject.activeInHierarchy &&
+                !firstSkill.Find("Conflict").gameObject.activeInHierarchy && button(train).IsInteractable() &&
+                button("FPS Application Coach 0").transform.Find("Select").gameObject.activeInHierarchy &&
+                scroll.content.Find("Summary").gameObject.activeInHierarchy, "restore the available skill and first coach");
+            press("FPS Application Skill 1");
+            yield return null;
             scroll.verticalNormalizedPosition = 0;
             yield return null;
             press("FPS Application Coach 0");
@@ -1022,7 +1071,8 @@ namespace ESportsClub.Club
             press(train);
             var active = Capture("Active");
             while (active.MoveNext()) yield return active.Current;
-            Check(model.Active(other) is { mapId: 3, skillId: 7 } && model.KnowledgeCount(other) == 0 &&
+            Check(model.Active(other) is { mapId: 3, skillId: 7 } && model.KnowledgeCount(other) == 1 &&
+                model.Count(other, 4, 3) == 1 &&
                 model.TechniqueCount(other, 4) == 0 && model.TechniqueCount(other, 8) == 0, "skill and technique charge");
             press("FPS Research Player 0");
             yield return null;
