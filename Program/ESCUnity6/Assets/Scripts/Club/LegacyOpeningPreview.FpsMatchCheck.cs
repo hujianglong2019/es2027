@@ -75,6 +75,34 @@ namespace ESportsClub.Club
             var cell = stats.Find($"team{lead.Side + 1}/player{lead.Slot + 1}/Accuracy").GetComponent<Text>();
             string units = $"{lead.Hits}/{lead.Shots}";
             require(cell.text == units && cell.color == Color.yellow, "Mark the hit-rate leader in count mode.");
+            foreach (int side in new[] { 0, 1 })
+            {
+                var club = result.Club(league, side);
+                var name = stats.Find($"clubicon{side + 1}/name").GetComponent<TMPro.TMP_Text>();
+                var link = name.GetComponent<Button>();
+                require(link != null && name.text == club.name && name.raycastTarget && !name.isTextTruncated &&
+                    name.textInfo.lineCount == 1 && (name.fontStyle & TMPro.FontStyles.Underline) != 0,
+                    "The archived map should link both original club names.");
+                ClickStandalone(link);
+                foreach (var step in Capture(side == 0 ? "OwnTeam" : "RivalTeam")) yield return step;
+                var team = report.parent.Find("FPS Report Team");
+                Button TeamButton(string key) => team.GetComponentsInChildren<Button>().Single(b => b.name == key);
+                var players = side == 0 ? league.AllPlayerMembers.ToArray() :
+                    league.GetAiRosterOn(league.GetMatchTeam(club.teamId), home.CurrentDate).Members.ToArray();
+                int slot = side == 0 ? 1 : 0; // The decider setup renamed our second starter after this map.
+                string nickname = players[slot].Draft.PlayerIdentity.Nickname;
+                require(!report.gameObject.activeSelf && team.gameObject.activeInHierarchy &&
+                    Caption(TeamButton("Team Member " + slot).transform, "person/nickname") == nickname &&
+                    team.GetComponentsInChildren<Text>().Single(t => t.name == "Team Home Title").text
+                        .Contains(LegacyTitleGameSettings.FormatDate(home.CurrentDate)),
+                    "Show today's roster without replacing the historical scoreboard.");
+                ClickStandalone(TeamButton("Close Team Home"));
+                yield return null;
+                require(report.gameObject.activeInHierarchy && team == null && name.text == club.name &&
+                    EventSystem.current.currentSelectedGameObject == link.gameObject && cell.text == units &&
+                    !report.Find("FPS Report Map 1").GetComponent<Button>().IsInteractable(),
+                    "Return to the same map, selected club and hit-count display.");
+            }
             ClickStandalone(mvp.Find("Head").GetComponent<Button>());
             foreach (var step in Capture("Mvp")) yield return step;
             var detail = report.Find("FPS Report Profile");

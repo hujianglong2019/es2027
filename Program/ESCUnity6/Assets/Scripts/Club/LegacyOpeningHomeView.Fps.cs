@@ -11,6 +11,7 @@ namespace ESportsClub.Club
         private LegacyOpeningFpsCupView fpsCup;
         private LegacyOpeningLeagueSponsorView fpsPlayoffSponsors;
         private Action refreshPlayoffSponsors;
+        private Action closeFpsReportClub;
         private LegacyOpeningFpsSpectatorView fpsSpectator;
         private LegacyOpeningFpsMapDraft fpsMapDraft;
         private LegacyOpeningFpsDaggerView fpsKnife;
@@ -270,6 +271,8 @@ namespace ESportsClub.Club
             page = LegacyOpeningFpsPresentation.ShowResult(transform.parent, league, result, currentDate, Finish,
                 result.Replay == null ? null : Replay);
             fpsResult = page;
+            closeFpsReportClub = LegacyOpeningFpsPresentation.BindReportClubs(page.transform, league, fixture,
+                currentDate, SavePlayerIdentity);
             int? nextMap = live ? league.NextFpsSeriesMap(fixture) : null;
             if (fixture.BestOf > 1)
                 LegacyOpeningFpsPresentation.BindSeriesResult(page.transform, league, result, Select,
@@ -282,11 +285,11 @@ namespace ESportsClub.Club
                     LegacyTitleGameSettings.Localize("返回", "Back");
 
             // A report opened from history stays read-only even when the series is still in progress.
-            bool Current() => page != null && page == fpsResult && fpsSpectator == null;
+            bool Current() => page != null && page == fpsResult && page.activeInHierarchy && fpsSpectator == null;
 
             void ClaimBonus(LegacyOpeningLeagueSponsors.Entry payment)
             {
-                if (!live || !Current() || !page.activeInHierarchy || !page.GetComponent<CanvasGroup>().interactable ||
+                if (!live || !Current() || !page.GetComponent<CanvasGroup>().interactable ||
                     !league.LeagueSponsors.TryClaim(payment, currentDate))
                     return;
                 OnClubMailSettlement();
@@ -294,7 +297,7 @@ namespace ESportsClub.Club
 
             bool ApplyLineup(int slot, LegacyOpeningLeague.LeagueMember outgoing, LegacyOpeningLeague.LeagueMember incoming)
             {
-                if (!Current() || !page.activeInHierarchy || !live || !nextMap.HasValue ||
+                if (!Current() || !live || !nextMap.HasValue ||
                     league.NextFpsSeriesMap(fixture) != nextMap ||
                     fixture != league.GetDuePlayerFixture(currentDate, isFixtureFinished) ||
                     !league.TryChangeFpsLineupOn(currentDate, slot, outgoing, incoming))
@@ -305,7 +308,7 @@ namespace ESportsClub.Club
 
             void Replay(LegacyOpeningFpsScorecard.Player focus, LegacyFpsHistoryPage history)
             {
-                if (Current() && page.activeInHierarchy)
+                if (Current())
                     StartFpsReplay(result, focus, history);
             }
 
@@ -403,6 +406,8 @@ namespace ESportsClub.Club
 
         private void CloseFpsResult()
         {
+            closeFpsReportClub?.Invoke();
+            closeFpsReportClub = null;
             CloseFpsPage(ref fpsResult);
         }
 

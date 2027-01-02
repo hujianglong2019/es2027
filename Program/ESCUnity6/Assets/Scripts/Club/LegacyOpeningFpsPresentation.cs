@@ -1194,6 +1194,52 @@ namespace ESportsClub.Club
             return page;
         }
 
+        internal static Action BindReportClubs(Transform root, LegacyOpeningLeague league,
+            LegacyOpeningLeague.PlayerFixture fixture, DateTime day, Action changed)
+        {
+            // GameEndResult uses UIClubIcon.ai_club on the statistics names. Keep the
+            // recorded names on this map, but resolve the club's roster as of today.
+            Action closeTeam = null;
+            var font = Label(root, "Btn_Finish/txt_timer").font;
+            Bind(1, fixture.Team1Id);
+            Bind(2, fixture.Team2Id);
+            return () => closeTeam?.Invoke();
+
+            void Bind(int number, int teamId)
+            {
+                var name = root.Find($"Common/Statistics/clubicon{number}/name").GetComponent<TMP_Text>();
+                FitRosterName(name, name.text, 20);
+                name.overflowMode = TextOverflowModes.Ellipsis;
+                name.fontStyle |= FontStyles.Underline;
+                name.raycastTarget = true;
+                var link = name.gameObject.AddComponent<Button>();
+                link.targetGraphic = name;
+                link.onClick.AddListener(() =>
+                {
+                    if (closeTeam != null || !link.isActiveAndEnabled || !link.IsInteractable()) return;
+                    // The report may cover another full page (mail, schedule or cup preparation).
+                    var host = LegacyOpeningScheduleView.Rect("FPS Report Team", root.parent, Vector2.zero, Vector2.one);
+                    host.gameObject.AddComponent<Image>().color = root.Find("Bg").GetComponent<Image>().color;
+                    closeTeam = LegacyOpeningCupView.OpenClubLink(link, root, "Team", league, day,
+                        teamId, changed, Return, font, host);
+                    if (closeTeam != null) return;
+                    Return();
+                    link.interactable = false;
+                    name.fontStyle &= ~FontStyles.Underline;
+                    name.text += Localize("（暂无阵容）", " (Roster unavailable)");
+
+                    void Return()
+                    {
+                        closeTeam = null;
+                        host.gameObject.SetActive(false);
+                        UnityEngine.Object.Destroy(host.gameObject);
+                        root.gameObject.SetActive(true);
+                        if (link.isActiveAndEnabled) link.Select();
+                    }
+                });
+            }
+        }
+
         internal static void BindSeriesResult(Transform root, LegacyOpeningLeague league,
             LegacyOpeningFpsMatchResult selected, Action<LegacyOpeningFpsMatchResult> select, Action prepare)
         {

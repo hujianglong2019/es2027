@@ -1437,6 +1437,23 @@ namespace ESportsClub.Editor
                     "Skipping must complete the same live simulation, persist its round score and show the original result.");
                 ValidateFpsDevelopment(league, result, beforeDevelopment);
                 yield return null;
+                var rivalLink = page.Find("Common/Statistics/clubicon2/name").GetComponent<Button>();
+                PointerClick(rivalLink);
+                yield return null;
+                var reportTeam = View("FPS Report Team");
+                Require(reportTeam != null && !page.gameObject.activeSelf &&
+                    reportTeam.GetComponentsInChildren<Button>().Single(b => b.name == "Team Member 0")
+                        .transform.Find("person/nickname").GetComponent<Text>().text ==
+                        league.GetFpsLineups(fixture).Opponent[0].Draft.PlayerIdentity.Nickname,
+                    "Open the opposing roster from the live FPS scorecard.");
+                page.Find("Btn_Finish").GetComponent<Button>().onClick.Invoke();
+                Require(reportTeam.gameObject.activeInHierarchy && !page.gameObject.activeSelf,
+                    "A stale finish event must not dismiss a report under the team page.");
+                PointerClick(reportTeam.GetComponentsInChildren<Button>().Single(b => b.name == "Close Team Home"));
+                yield return null;
+                Require(reportTeam == null && page.gameObject.activeInHierarchy &&
+                    EventSystem.current.currentSelectedGameObject == rivalLink.gameObject &&
+                    league.GetFpsMatchResult(fixture) == result, "Restore the same live result and selected team.");
                 PointerClick(page.Find("FPS Map Development").GetComponent<Button>());
                 var growthPanel = page.Find("FPS Growth Panel");
                 Require(growthPanel.gameObject.activeInHierarchy && growthPanel.Find("Apply FPS Lineup") == null &&
