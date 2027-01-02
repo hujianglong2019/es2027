@@ -126,11 +126,22 @@ namespace ESportsClub.Editor
             if (SystemInfo.graphicsDeviceType != UnityEngine.Rendering.GraphicsDeviceType.Null)
                 CheckRenderedTerrain((RenderTexture)field.GetComponent<RawImage>().texture);
 
+            var row = (RectTransform)root.Find("Original Career Chess HUD/Operate");
+            var input = row.GetComponent<CanvasGroup>();
+            var badge = (RectTransform)root.Find("Original Career Chess HUD/Turn");
+            bool CommandsReady() => row.gameObject.activeInHierarchy && row.anchoredPosition.x == 0 &&
+                input.interactable && input.blocksRaycasts;
             double timeout = EditorApplication.timeSinceStartup + 16;
-            while (board.Capture().ActivePiece?.Participant.IsManual != true && EditorApplication.timeSinceStartup < timeout)
+            while ((board.Capture().ActivePiece?.Participant.IsManual != true || !CommandsReady()) &&
+                EditorApplication.timeSinceStartup < timeout)
                 yield return null;
             frame = board.Capture();
-            Require(frame.ActivePiece?.Participant.IsManual == true, "The live clock and AI must reach the first manual turn.");
+            Require(frame.ActivePiece?.Participant.IsManual == true && CommandsReady(),
+                "The live clock and AI must reach the first manual turn with a clickable command row.");
+            viewType.GetMethod("AdvanceTurnHud", instance).Invoke(view, new object[] { .5f });
+            Require(Mathf.Approximately(badge.localScale.x, .8f) && badge.anchoredPosition.y == 240 &&
+                root.Find("Original Career Chess HUD/ActionProgress/Progress/End").GetComponent<Image>().color.a == .5f,
+                "The turn badge must settle above the action caption and the end pulse must stop.");
             var reference = new LegacyCareerChessBoard(new LegacyMobaRandom(1729), combat);
             for (int step = 0; step < 64 && reference.Capture().ActivePiece?.Participant.IsManual != true; step++)
             {
@@ -165,7 +176,7 @@ namespace ESportsClub.Editor
             Vector2Int origin = frame.ActivePiece.Location;
             ClickButton("Player Career Chess Move");
             ClickCell(destination);
-            Require(board.Capture().ActivePiece.Location == destination && board.CanUndoMove &&
+            Require(CommandsReady() && board.Capture().ActivePiece.Location == destination && board.CanUndoMove &&
                 root.GetComponentsInChildren<Text>().Single(item => item.name == "Player Career Chess Target Hint")
                     .text.StartsWith("普通技巧 · 射程 "),
                 "The original legal world cell must physically reach the Move handler.");
@@ -185,19 +196,23 @@ namespace ESportsClub.Editor
                     .text.StartsWith("普通技巧 · 射程 "),
                 "Back must resume targeting on the same turn, preserving movement and undo.");
             ClickButton("Player Career Chess Undo");
-            Require(board.Capture().ActivePiece.Location == origin && !board.CanUndoMove,
+            Require(CommandsReady() && board.Capture().ActivePiece.Location == origin && !board.CanUndoMove,
                 "The original Undo control must restore the actual position and move range.");
             int active = frame.ActiveIndex, before = frame.ActivePiece.TurnsTaken;
             ClickButton("Player Career Chess Wait");
-            Require(board.Capture().Pieces[active].TurnsTaken == before + 1 && board.Capture().ActivePiece == null && finished == 0,
+            Require(!input.interactable && !input.blocksRaycasts &&
+                board.Capture().Pieces[active].TurnsTaken == before + 1 && board.Capture().ActivePiece == null && finished == 0,
                 "Wait must commit only the active turn and must not finish the encounter.");
+            viewType.GetMethod("AdvanceTurnHud", instance).Invoke(view, new object[] { .25f });
+            Require(row.anchoredPosition.x == -600 && !input.blocksRaycasts && !input.interactable,
+                "Outgoing controls must slide linearly without intercepting clicks.");
 
             timeout = EditorApplication.timeSinceStartup + 25;
             bool playerAttacked = false;
             while (board.Outcome == null && EditorApplication.timeSinceStartup < timeout)
             {
                 var current = board.Capture();
-                if (current.ActivePiece?.Participant.IsManual != true)
+                if (current.ActivePiece?.Participant.IsManual != true || !CommandsReady())
                 {
                     yield return null;
                     continue;
@@ -238,7 +253,7 @@ namespace ESportsClub.Editor
             while (board.Outcome == null && !board.Capture().Pieces.Any(piece => piece.Side == 1 && piece.TurnsTaken > 0) &&
                 EditorApplication.timeSinceStartup < timeout)
             {
-                if (board.Capture().ActivePiece?.Participant.IsManual == true)
+                if (board.Capture().ActivePiece?.Participant.IsManual == true && CommandsReady())
                     ClickButton("Player Career Chess Wait");
                 yield return null;
             }

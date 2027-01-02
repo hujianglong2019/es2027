@@ -216,9 +216,15 @@ namespace ESportsClub.Club
                 var card = (RectTransform)GameObject.Find("Original Chess Actor").transform;
                 var detail = card.Find("BtnDetail").GetComponent<Image>();
                 float deadline = Time.realtimeSinceStartup + 2;
-                while (card.anchoredPosition.x != 0 && Time.realtimeSinceStartup < deadline)
+                var row = (RectTransform)card.parent.Find("Original Career Chess HUD/Operate");
+                var input = row.GetComponent<CanvasGroup>();
+                while ((card.anchoredPosition.x != 0 || !view.ReadyForChessInput) &&
+                    Time.realtimeSinceStartup < deadline)
                 {
-                    require(!detail.raycastTarget, "The sliding actor card intercepted the board pointer.");
+                    if (card.anchoredPosition.x != 0)
+                        require(!detail.raycastTarget, "The sliding actor card intercepted the board pointer.");
+                    if (row.anchoredPosition.x < 0)
+                        require(!input.interactable, "Sliding commands accepted a premature action.");
                     yield return null;
                 }
                 // Finish the command layout and the EventSystem pass for the newly
@@ -226,6 +232,9 @@ namespace ESportsClub.Club
                 yield return null;
                 require(card.gameObject.activeInHierarchy && card.anchoredPosition.x == 0 && detail.raycastTarget,
                     "The actor card must accept inspection only once it has reached its resting position.");
+                if (board.Capture().ActivePiece?.Participant.IsManual == true)
+                    require(view.ReadyForChessInput && row.gameObject.activeInHierarchy && row.anchoredPosition.x == 0 &&
+                        input.interactable && input.blocksRaycasts, "The command row must land with the manual turn.");
                 var surface = (RectTransform)card.parent.Find("Player Career Chess Viewport");
                 foreach (var piece in board.Capture().Pieces.Where(p => p.IsAlive))
                 {

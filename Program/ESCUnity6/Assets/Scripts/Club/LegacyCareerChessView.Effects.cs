@@ -83,6 +83,53 @@ namespace ESportsClub.Club
 
         private readonly TargetTip[] targetTips = new TargetTip[10];
 
+        // WarChessUI.ShowOperate / HideOperate move the entire row, including Select,
+        // Wait and Undo. Only a new manual turn brings the row in from the left.
+        private const float CommandSeconds = .5f, TurnRestY = 240f;
+        private float commandElapsed, turnElapsed = 1f;
+        private bool ManualTurn => board is { IsComplete: false } && frame.ActivePiece?.Participant.IsManual == true;
+        private bool CommandsSliding => commandElapsed != (ManualTurn ? CommandSeconds : 0);
+
+        private void AdvanceTurnHud(float seconds)
+        {
+            bool manual = ManualTurn;
+            bool instant = replay || board.QuickPass || board.IsComplete;
+            float destination = manual ? CommandSeconds : 0;
+            commandElapsed = instant ? destination : Mathf.MoveTowards(commandElapsed, destination, seconds);
+            float hidden = 1f - commandElapsed / CommandSeconds;
+            commandRow.anchoredPosition = new Vector2(-1200f * (manual ? hidden * hidden : hidden), 540f);
+            // A departing row must release focus before the board resumes.
+            commandInput.interactable = manual && !CommandsSliding;
+            commandInput.blocksRaycasts = manual;
+            actionPanel.SetActive(manual || commandElapsed > 0);
+
+            // ShowTurn scales up for half a second, then drops from -216 to -395
+            // and shrinks to 80%. Keep the migrated HUD's clearance for the extra caption.
+            bool acting = !instant && frame.ActivePiece != null;
+            turnElapsed = acting ? Mathf.Min(1f, turnElapsed + seconds) : 1f;
+            float drop = Mathf.Clamp01((turnElapsed - .5f) * 2);
+            turnBadge.anchoredPosition = new Vector2(0, TurnRestY + 179f * (1f - drop));
+            turnBadge.localScale = Vector3.one * (!acting ? 1f :
+                turnElapsed < .5f ? TurnBounce(turnElapsed * 2) : Mathf.Lerp(1f, .8f, drop));
+
+            // ProgressItem.OnProgressChange pulses End five times after a 0.2s lead-in.
+            // The imported End has only an Image, so fade it directly.
+            float pulse = (turnElapsed - .2f) * 10f;
+            Color color = progressEnd.color;
+            color.a = pulse is >= 0 and < 5 ? 1f - .5f * (pulse - Mathf.Floor(pulse)) :
+                frame.Turn == 0 || instant ? 1f : .5f;
+            progressEnd.color = color;
+        }
+
+        private static float TurnBounce(float time)
+        {
+            const float factor = 7.5625f;
+            if (time < 1 / 2.75f) return factor * time * time;
+            if (time < 2 / 2.75f) return factor * Mathf.Pow(time - 1.5f / 2.75f, 2) + .75f;
+            if (time < 2.5f / 2.75f) return factor * Mathf.Pow(time - 2.25f / 2.75f, 2) + .9375f;
+            return factor * Mathf.Pow(time - 2.625f / 2.75f, 2) + .984375f;
+        }
+
         // Ten heroes and the tower share one action track. Retain the original
         // action-value anchors and move only badges that crowd their neighbours.
         private readonly Text[] gaugeValues = new Text[11];

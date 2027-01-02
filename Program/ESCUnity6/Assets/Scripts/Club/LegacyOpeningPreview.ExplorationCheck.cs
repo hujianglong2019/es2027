@@ -3363,7 +3363,7 @@ namespace ESportsClub.Club
 
     internal sealed partial class LegacyCareerChessView
     {
-        internal bool ReadyForChessInput => !stage.Striking && !ChargingTalent;
+        internal bool ReadyForChessInput => !stage.Striking && !ChargingTalent && !CommandsSliding;
     }
 
     internal sealed partial class LegacyPlayerCareerEveningLadderView

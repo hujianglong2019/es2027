@@ -41,7 +41,9 @@ namespace ESportsClub.Club
         private static string[] Positions => LegacyMobaEnglish.LaneNames(ChinesePositions);
         private readonly Action refreshCaptions;
         private readonly RectTransform root, viewport, progress, healthContainer;
-        private readonly RectTransform turnBadge;
+        private readonly RectTransform turnBadge, commandRow;
+        private readonly CanvasGroup commandInput;
+        private readonly Image progressEnd;
         private readonly GameObject actionPanel, moveLock;
         private readonly Button move, attack, talent, undo, wait, finish, save, retreat;
         private readonly Text retreatHint, retreatCaption, detail;
@@ -136,6 +138,7 @@ namespace ESportsClub.Club
 
             healthContainer = (RectTransform)hud.Find("HeroHud");
             progress = (RectTransform)hud.Find("ActionProgress/Progress");
+            progressEnd = progress.Find("End").GetComponent<Image>();
             var healthTemplate = (RectTransform)healthContainer.Find("Item");
             var actionTemplate = (RectTransform)progress.Find("Item");
             for (int index = 0; index < healthBars.Length; index++)
@@ -188,16 +191,17 @@ namespace ESportsClub.Club
 
             turnBadge = (RectTransform)hud.Find("Turn");
             turnBadge.anchorMin = turnBadge.anchorMax = new Vector2(.5f, 0);
-            turnBadge.anchoredPosition = new Vector2(0, 240);
+            turnBadge.anchoredPosition = new Vector2(0, TurnRestY);
             turn = turnBadge.Find("Text").GetComponent<Text>();
             turn.name = "Player Career Chess Turn";
             turn.supportRichText = false;
             actionPanel = hud.Find("Operate").gameObject;
-            var operate = (RectTransform)actionPanel.transform;
+            commandRow = (RectTransform)actionPanel.transform;
+            commandInput = actionPanel.AddComponent<CanvasGroup>();
             // The imported button row is offset from the centre of a 1080-high canvas.
-            operate.anchorMin = operate.anchorMax = new Vector2(.5f, 0);
-            operate.anchoredPosition = new Vector2(0, 540);
-            var buttons = operate.Find("Buttons");
+            commandRow.anchorMin = commandRow.anchorMax = new Vector2(.5f, 0);
+            commandRow.anchoredPosition = new Vector2(0, 540);
+            var buttons = commandRow.Find("Buttons");
             commandSelection = (RectTransform)buttons.Find("Select");
             move = Wire("Button_Move", "Player Career Chess Move", "移动", () => Choose(Selection.Move));
             // Leave dynamic skill names out of the static caption refresh on re-entry.
@@ -297,9 +301,13 @@ namespace ESportsClub.Club
             openingBanner.blocksRaycasts = false;
             openingCaption = Label("Original Chess Opening", opening, font, "", 40, Vector2.zero, Vector2.one);
             openingCaption.rectTransform.anchoredPosition = new Vector2(0, -4);
-            lastAction = Label("Player Career Chess Action", turnBadge, font, "", 22, new Vector2(-.34f, -.90f), new Vector2(1.34f, -.12f));
+            // Keep hit reports and targeting prompts readable while Turn bounces into place.
+            var commandCaption = Rect("Career Chess Command Caption", hud, turnBadge.anchorMin, turnBadge.anchorMax);
+            commandCaption.anchoredPosition = turnBadge.anchoredPosition;
+            commandCaption.sizeDelta = turnBadge.sizeDelta;
+            lastAction = Label("Player Career Chess Action", commandCaption, font, "", 22, new Vector2(-.34f, -.90f), new Vector2(1.34f, -.12f));
             lastAction.supportRichText = false;
-            targetHint = Label("Player Career Chess Target Hint", turnBadge, font, "", 21,
+            targetHint = Label("Player Career Chess Target Hint", commandCaption, font, "", 21,
                 lastAction.rectTransform.anchorMin, lastAction.rectTransform.anchorMax);
             targetHint.color = new Color32(255, 225, 123, 255);
             rotateView = LoadCommand("change_view", "Player Career Chess Rotate", font, () => SelectView(fullBoard: false));
@@ -575,6 +583,12 @@ namespace ESportsClub.Club
             ClearGaugeReturn();
             board = current;
             frame = initial;
+            // Returning to a saved turn must not replay the entrance or delay its first click.
+            if (changedBoard || !IsVisible)
+            {
+                turnElapsed = 1f;
+                commandElapsed = ManualTurn ? CommandSeconds : 0;
+            }
             ClearCards();
             pointer = null;
             foreach (var tip in targetTips)
@@ -655,7 +669,7 @@ namespace ESportsClub.Club
 
         private void PositionSelection()
         {
-            if (!actionPanel.activeInHierarchy)
+            if (!actionPanel.activeInHierarchy || !ManualTurn)
                 return;
             var command = selection == Selection.Talent ? talent : selection == Selection.Attack ? attack : move;
             var position = ((RectTransform)command.transform).anchoredPosition;
@@ -679,6 +693,8 @@ namespace ESportsClub.Club
                     AdvanceTutorial();
                 return;
             }
+            if (!roster.Open && (turnElapsed < 1f || CommandsSliding))
+                AdvanceTurnHud(seconds);
             if (openingBanner.gameObject.activeSelf)
             {
                 openingRemaining -= seconds;
@@ -751,7 +767,8 @@ namespace ESportsClub.Club
                     results.UpdateProgress();
                 return;
             }
-            if (stage.Striking)
+            // HideOperate holds the next turn until the outgoing controls have left the board.
+            if (stage.Striking || CommandsSliding)
                 return;
             var active = frame.ActivePiece;
             if (active == null)
@@ -793,6 +810,10 @@ namespace ESportsClub.Club
                 actionClockElapsed = 0f;
                 selection = DefaultSelection();
                 nextAutoAt = Time.unscaledTime + AutoTurnDelay;
+                // Only the action clock starts a turn. Moving, undoing, inspecting and
+                // changing cards all redraw the same turn without restarting its controls.
+                if (!replay && !board.QuickPass)
+                    turnElapsed = commandElapsed = 0;
             }
             RenderFrame();
         }
@@ -1269,7 +1290,7 @@ namespace ESportsClub.Club
 
             chargingTalent = cast;
             ShowCast(cast, true);
-            actionPanel.SetActive(false);
+            AdvanceTurnHud(0);
             skillPanel.gameObject.SetActive(false);
             ClearCards();
             RefreshTargets();
@@ -3021,11 +3042,11 @@ namespace ESportsClub.Club
             help.gameObject.SetActive(!complete && !board.QuickPass && !replay);
             help.GetComponentInChildren<Text>(true).text = Localize("教学", "Help");
             save.interactable = !complete;
-            bool manual = !complete && active?.Participant.IsManual == true;
+            bool manual = ManualTurn;
             towerTarget.interactable = !complete;
             suggestedExit = manual ? board.GetExitMove() ?? board.GetTowerExitMove() : null;
             exitMove.interactable = suggestedExit.HasValue;
-            actionPanel.SetActive(manual);
+            AdvanceTurnHud(0);
             // WarChessUI shows the original padlock only for LockMove, never for a spent move.
             moveLock.SetActive(manual && board.ActiveMovementLocked);
             RenderRetreat(manual);
