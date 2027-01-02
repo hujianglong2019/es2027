@@ -349,6 +349,7 @@ namespace ESportsClub.Club
         // substituting names, so choices and serialized dialogue node IDs remain unchanged.
         private static string NpcChineseText(string original) => original switch
         {
+            "哦?有什么事吗？" => "哦？有什么事吗？",
             "{player:nickname}要吃饭了，一起吗？" => "{player:nickname}，一起去吃饭吗？",
             "喝酒吗，{npc:16:name}？" => "喝酒吗，{player:nickname}？",
             "{npc:18:nickname}似乎因为经济问题又进入了窘境，有时间的话去电玩城找他吧。" => "{npc:18:nickname}似乎因为经济问题又进入了窘境，有时间的话去网吧找他吧。",

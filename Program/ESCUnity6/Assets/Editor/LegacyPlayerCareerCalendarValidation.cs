@@ -699,12 +699,14 @@ namespace ESportsClub.Editor
                     Require(Shown("Advance Player Career Coach Dialogue") && !Shown("Player Career Coach Choice 0") &&
                         ShopText("Player Career Coach Dialogue Line") == "What's on your mind?",
                         "Start an in-person conversation before showing the choices.");
+                    yield return null;
                     Click("Advance Player Career Coach Dialogue");
                     Require(!Shown("Player Career Coach Choice 0"), "Finishing the text may not also advance the greeting.");
                     yield return null;
                     Click("Advance Player Career Coach Dialogue");
                     Require(!Shown("Player Career Coach Choice 1") && Shown("Player Career Coach Choice 5"),
                         "Training-room visitors see the five release options.");
+                    yield return null;
                     Click("Player Career Coach Choice 5");
                     yield return null;
                     Click("Exit Career Free Time");
@@ -1894,7 +1896,7 @@ namespace ESportsClub.Editor
                 {
                     var phone = CreatePhone();
                     var history = Read<IEnumerable>(career, "CareerSocialHistory").Cast<object>().ToArray();
-                    Invoke(phone, "Show", career);
+                    Invoke(phone, "Show", career, null);
                     Canvas.ForceUpdateCanvases();
                     var feed = SocialFeed();
                     var items = feed.content.Cast<Transform>().Where(item => item.gameObject.activeSelf).ToArray();
@@ -1912,7 +1914,7 @@ namespace ESportsClub.Editor
                         feed.OnScroll(new PointerEventData(EventSystem.current) { scrollDelta = Vector2.down });
                         Require(feed.verticalNormalizedPosition < 1, "Scrolling must reveal older posts.");
                         Invoke(phone, "TryClose");
-                        Invoke(phone, "Show", career);
+                        Invoke(phone, "Show", career, null);
                         Require(feed.verticalNormalizedPosition > .999f, "Reopening must start at the latest post.");
                     }
                     Invoke(phone, "TryClose");
@@ -1937,7 +1939,7 @@ namespace ESportsClub.Editor
                     var story = (RectTransform)new GameObject("Social return target", typeof(RectTransform)).transform;
                     story.SetParent(canvas.transform, false);
                     Invoke(social, "BindStory", story);
-                    Invoke(social, "Show", career);
+                    Invoke(social, "Show", career, null);
                     yield return null;
                     Require(!story.gameObject.activeSelf, "Opening the standalone phone must hide the story controls.");
                     var feed = SocialFeed();
@@ -1956,7 +1958,7 @@ namespace ESportsClub.Editor
                     Click("Close Player Career Social");
                     Require(!feed.gameObject.activeInHierarchy && story.gameObject.activeSelf, "Back must return to the story.");
                     PlayerPrefs.SetInt(languageKey, 1);
-                    Invoke(social, "Show", career);
+                    Invoke(social, "Show", career, null);
                     yield return null;
                     var info = feed.transform.parent.Find("Info");
                     Require(SocialText("Time") == line && SocialText("LevelChange/Text") == "Promoted to" &&

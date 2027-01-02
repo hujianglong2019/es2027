@@ -35,6 +35,7 @@ namespace ESportsClub.Club
             var date = career.Date;
             int remaining = career.DailyPracticeRemaining;
             press(visit);
+            yield return null;
             var greeting = CoachLine();
             var panel = greeting.transform.parent;
             var events = EventSystem.current;
@@ -42,9 +43,13 @@ namespace ESportsClub.Club
                 !panel.Find("WaitInput").gameObject.activeInHierarchy && button(choice + 0) == null &&
                 events.currentSelectedGameObject == button(CoachAdvance).gameObject,
                 "The coach speaks before offering any choices.");
+            var advance = button(CoachAdvance);
+            var target = advance.targetGraphic;
+            require(target.raycastTarget && !target.canvasRenderer.cull && target.depth >= 0,
+                $"Inactive coach advance surface: raycast {target.raycastTarget}, cull {target.canvasRenderer.cull}, depth {target.depth}.");
             press(CoachAdvance);
             require(!greeting.Printing && panel.Find("WaitInput").gameObject.activeInHierarchy &&
-                greeting.GetComponent<Text>().text == (LegacyTitleGameSettings.English ? "What's on your mind?" : "哦?有什么事吗？") &&
+                greeting.GetComponent<Text>().text == (LegacyTitleGameSettings.English ? "What's on your mind?" : "哦？有什么事吗？") &&
                 button(choice + 0) == null && File.ReadAllText(path) == original,
                 "One click must finish only the greeting.");
             foreach (var step in capture("Greeting")) yield return step;
@@ -65,6 +70,7 @@ namespace ESportsClub.Club
             press(choice + 0);
             for (int i = 0; i < 2; i++)
             {
+                yield return null;
                 if (CoachLine().Printing)
                     press(CoachAdvance);
                 foreach (var step in capture("Chat" + i)) yield return step;
