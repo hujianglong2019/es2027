@@ -691,6 +691,24 @@ namespace ESportsClub.Club
             foreach (var step in Capture("Return")) yield return step;
             press("Close Club Cup");
             yield return null;
+            // In the one-day Plank Cup the three AI matches can finish before our first BO1.
+            var plank = league.GetOpeningCup(id + 5);
+            require(plank.Register(plank.FirstDay.AddDays(-1)), "Enter the four-team Plank Cup.");
+            plank.AdvanceThrough(plank.FirstDay);
+            home.ShowCheckEdition(plank);
+            yield return null;
+            press("Cup Schedule Tab");
+            foreach (var step in Capture("PlankLive")) yield return step;
+            var live = Rows("Cup Standing ");
+            var order = plank.GetGroupStandings(0).OrderByDescending(team => team.Wins)
+                .ThenBy(team => team.Played).ThenByDescending(team => team.AverageRating).ToArray();
+            require(live.Length == 4 && order.Length == 4 && order.Sum(team => team.Played) == 6 &&
+                live.Select((row, i) => row.Find("Result").GetComponent<Text>().text == "" &&
+                    row.Find("ClubIcon/name").GetComponent<Text>().text == order[i].Team.Name &&
+                    row.Find("Record").GetComponent<Text>().text == $"{order[i].Wins}-{order[i].Losses}").All(ok => ok),
+                "Order live standings by points, fewer games and average rating without awarding places.");
+            press("Close Club Cup");
+            yield return null;
             ClickStandalone(home.transform.Find("Btn_Date/bg").GetComponent<Button>());
             yield return null;
             press("Open World Cups");

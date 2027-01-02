@@ -13,7 +13,10 @@ namespace ESportsClub.Club
         private void ShowTable(Transform page, Cup cup)
         {
             var setup = cup.Definition.GroupStage.Groups[group];
-            var standings = cup.GetGroupStandings(group).Select(row => (row.Team, row.Wins, row.Losses)).ToArray();
+            // UICupRoundRobin puts the team with fewer games first on equal points.
+            // The stable sort retains the cup's average-rating order when both match.
+            var standings = cup.GetGroupStandings(group).OrderByDescending(row => row.Wins).ThenBy(row => row.Played)
+                .Select(row => (row.Team, row.Wins, row.Losses)).ToArray();
             var matches = cup.Matches.Where(m => m.GroupIndex == group).OrderBy(m => m.Fixture.MatchId).ToArray();
             // A schedule preview must not consume draw randomness.
             var fixtures = LegacyOpeningCupGroupDefinition.Pairings(setup.Count).Select((pairing, i) =>
@@ -44,6 +47,9 @@ namespace ESportsClub.Club
             ScheduleText(header, "ResultText", Localize("时间", "Date"));
             var rankContent = ResetTable(ranks, count, 50);
             bool finished = standings.Length == count && standings.All(row => row.Wins + row.Losses == gamesPerTeam);
+            // An undrawn table previews the prize slots. Once drawn, UICupRoundRobinTeamItem
+            // withholds final places until every fixture in this single-stage cup has ended.
+            bool showPlaces = standings.Length == 0 || finished;
             for (int i = 0; i < count; i++)
             {
                 int rank = i + 1;
@@ -55,13 +61,13 @@ namespace ESportsClub.Club
                 ShowSide(row, club, "ClubIcon", "No");
                 ScheduleText(row, "Record", club == null ? "" : $"{entry.Wins}-{entry.Losses}");
                 ScheduleText(row, "Point", club == null ? "" : entry.Wins.ToString());
-                bool promoted = promotion == 0 || rank <= promotion;
+                bool promoted = promotion == 0 ? showPlaces : rank <= promotion;
                 var result = row.Find("Result").GetComponent<Text>();
                 row.Find("Tag").GetComponent<Image>().color = promoted
                     ? new Color32(63, 123, 145, 255) : new Color32(130, 75, 86, 255);
                 result.color = promoted ? new Color32(167, 227, 63, 255) : new Color32(244, 139, 134, 255);
                 if (promotion == 0)
-                    result.text = rank > paid ? "" : rank == 1 ? "1st" : rank == 2 ? "2nd" : "3rd";
+                    result.text = !showPlaces || rank > paid ? "" : rank == 1 ? "1st" : rank == 2 ? "2nd" : "3rd";
                 else if (promoted)
                     result.text = finished ? Localize("晋级", "Qualified") : Localize("晋级区", "In contention");
                 else

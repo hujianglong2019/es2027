@@ -420,15 +420,52 @@ namespace ESportsClub.Editor
                 league.AdvanceAiMatchesThrough(first);
                 Invoke(league, "AdvanceOpeningCupThrough", first);
                 int games = 0;
+                void CheckPlankTable()
+                {
+                    // All three BO1s start on the same day. The announcement must still lead
+                    // back to this table after opening a report, without playing the next fixture.
+                    var pending = league.GetDuePlayerFixture(first, _ => false);
+                    foreach (bool en in new[] { true, false })
+                    {
+                        PlayerPrefs.SetInt(language, en ? 1 : 0);
+                        Invoke(home, "Show", league, first);
+                        if (home.GetComponentInChildren<LegacyOpeningMailbox>() == null)
+                            home.GetComponentsInChildren<LegacyOpeningHomeNav>().Single(nav => nav.name == "email")
+                                .GetComponentInChildren<Button>().onClick.Invoke();
+                        Open(en ? "Plank Cup is about to begin" : "独木桥杯即将开始");
+                        Page("OfiicialStart").Find("CupInformation/Detail").GetComponent<Button>().onClick.Invoke();
+                        Click(home, "Cup Schedule Tab");
+                        var rows = home.GetComponentsInChildren<Transform>().Where(t => t.name.StartsWith("Cup Standing ")).ToArray();
+                        var reports = home.GetComponentsInChildren<Button>().Where(b =>
+                            b.name.StartsWith("Cup Pool Match ") && b.IsInteractable()).ToArray();
+                        var places = rows.Select(row => row.Find("Result").GetComponent<Text>().text).ToArray();
+                        Check(reports.Length == games && places.SequenceEqual(games == 3
+                            ? new[] { "1st", "2nd", "", "" } : new[] { "", "", "", "" }),
+                            "Only a finished Plank Cup shows the two prize places. Each played BO1 has a report.");
+                        string suffix = en ? "-en" : "-zh";
+                        CaptureCupPreview(canvas, (games == 3 ? "plank-final" : "plank-live") + suffix);
+                        if (games == 1)
+                        {
+                            reports.Single().onClick.Invoke();
+                            Check(!home.GetComponentsInChildren<Button>().Any(b => b.name == "Leave MOBA Result"),
+                                "A report from the table must not advance the series.");
+                            Click(home, "Close MOBA Result");
+                            Check(reports[0].isActiveAndEnabled && league.GetDuePlayerFixture(first, _ => false) == pending,
+                                "Return to the same report and keep the second game pending.");
+                        }
+                        Click(home, "Close Club Cup");
+                    }
+                }
                 while (league.GetDuePlayerFixture(first, _ => false) is { CompetitionId: 5 } && games < 8)
                 {
                     LegacyOpeningCupValidation.Play(league, first);
                     games++;
                     Invoke(league, "AdvanceOpeningCupThrough", first);
+                    if (games is 1 or 3) CheckPlankTable();
                 }
                 Invoke(league, "AdvanceOpeningCupThrough", after);
                 Send(after);
-                Check(games > 0 && Blocked() && Letters(after).Length == 3,
+                Check(games == 3 && Blocked() && Letters(after).Length == 3,
                     "A settled cup produces just one results letter in addition to its prize.");
                 long balance = league.Balance;
                 int points = league.CupPoints;
