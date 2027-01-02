@@ -34,6 +34,7 @@ namespace ESportsClub.Club
         private Text assignments, estimate;
         private LegacyOpeningLeague league;
         private int swapSource;
+        private Button swapAnchor;
         private RectTransform profile;
         private LegacyOpeningPlayerDetail detail;
         private LegacyOpeningMobaPickSelector heroPool;
@@ -72,7 +73,12 @@ namespace ESportsClub.Club
             menuScale = swapMenu.localScale;
             var trigger = swapMenu.gameObject.AddComponent<EventTrigger>();
             var exit = new EventTrigger.Entry { eventID = EventTriggerType.PointerExit };
-            exit.callback.AddListener(_ => HideSwapMenu());
+            exit.callback.AddListener(data =>
+            {
+                var hit = (data as PointerEventData)?.pointerCurrentRaycast.gameObject;
+                if (hit == null || !hit.transform.IsChildOf(swapMenu))
+                    HideSwapMenu();
+            });
             trigger.triggers.Add(exit);
 
             EnsureRows(rows.Length);
@@ -310,12 +316,12 @@ namespace ESportsClub.Club
             wrongPositionWarning.SetActive(wrongPosition);
         }
 
-        private void OpenProfile(int index)
+        private void OpenProfile(int index, bool keepSwapMenu = false)
         {
             var member = league.AllPlayerMembers.ElementAtOrDefault(index);
             if (member == null)
                 return;
-            HideSwapMenu();
+            if (!keepSwapMenu) HideSwapMenu();
             lineup.StopMovement();
             if (profile == null)
                 CreateProfile();
@@ -516,6 +522,7 @@ namespace ESportsClub.Club
         private void ShowSwapMenu(int index, Button anchor)
         {
             swapSource = index;
+            swapAnchor = anchor;
             candidates = league.AllPlayerMembers.ToArray();
             int count = pendingReserve == null ? candidates.Length : league.PlayerTeam.Members.Count;
             var lanes = LegacyMobaEnglish.LaneNames(positionLabels);
@@ -668,10 +675,20 @@ namespace ESportsClub.Club
             if (!swapMenu.gameObject.activeSelf || index < 0 || index >= candidates.Length ||
                 index >= choices.Count || !choices[index].isActiveAndEnabled || !choices[index].interactable)
                 return;
+            bool current = !league.MobaLineupLocked && league.AllPlayerMembers.SequenceEqual(candidates);
+            if (current && index == swapSource)
+            {
+                // UITeamTacticLineupSelect._showDetail opens the selected slot even when
+                // both indices match. Keep the list under the pointer without a lineup edit.
+                if (comparison != null) comparison.gameObject.SetActive(false);
+                if (inspectedMember != candidates[index])
+                    OpenProfile(index, keepSwapMenu: true);
+                return;
+            }
             var reserve = pendingReserve;
             HideSwapMenu();
             bool changed = false;
-            if (index != swapSource && !league.MobaLineupLocked && league.AllPlayerMembers.SequenceEqual(candidates))
+            if (current)
             {
                 if (reserve != null)
                 {
@@ -725,8 +742,32 @@ namespace ESportsClub.Club
         {
             if (comparison != null)
                 comparison.gameObject.SetActive(false);
+            swapAnchor = null;
             pendingReserve = null;
             swapMenu.gameObject.SetActive(false);
+        }
+
+        internal bool TryCloseLineupLayer()
+        {
+            // The open dropdown receives the same Cancel event from uGUI.
+            if (instructions.Any(item => item.transform.Find("Dropdown List") != null))
+                return true;
+            Button origin;
+            if (swapMenu.gameObject.activeInHierarchy)
+            {
+                origin = swapAnchor;
+                HideSwapMenu();
+            }
+            else if (profile != null && profile.gameObject.activeInHierarchy)
+            {
+                origin = selectedRow != null ? selectedRow.GetComponent<Button>() : null;
+                CloseProfile();
+            }
+            else return false;
+
+            if (origin != null && origin.isActiveAndEnabled && origin.IsInteractable())
+                EventSystem.current?.SetSelectedGameObject(origin.gameObject);
+            return true;
         }
 
         private void OnDisable()

@@ -697,6 +697,10 @@ namespace ESportsClub.Club
                 foreach (var step in InspectBenchPool(tactics, Capture, require, SingleLine))
                     yield return step;
                 var row = tactics.GetComponentsInChildren<LegacyOpeningMobaTacticsRow>().First();
+                var firstGame = league.GetMobaGames(fixture).Single();
+                var firstIds = firstGame.Statistics.Player.Select(p => p.MemberId).ToArray();
+                var originalOrder = league.AllPlayerMembers.Select(p => p.Id).ToArray();
+                var originalPicks = league.PlayerTeam.MobaTactics.GetPickPreferences(0).ToArray();
                 ClickStandalone(row.Change);
                 yield return null;
                 var substitute = tactics.GetComponentsInChildren<Button>().Single(b =>
@@ -715,8 +719,71 @@ namespace ESportsClub.Club
                     league.PlayerTeam.Members[0].Id == newStarter && league.Reserves.Single().Id == formerStarter &&
                     league.GetMobaGames(fixture).Single().Statistics.Player[0].MemberId == formerStarter,
                     "Changing the second lineup must not overwrite the first game's top laner.");
-                ClickStandalone(tactics.transform.Find("MOBA Lineup Profile/Btn_Close").GetComponent<Button>());
+                var frame = tactics.transform.Find("MOBA Lineup Profile");
+                var menu = substitute.transform.parent;
+                var preparation = pregame.CapturePreparation();
+                var rotatedOrder = league.AllPlayerMembers.Select(p => p.Id).ToArray();
+                var rotatedPicks = league.PlayerTeam.MobaTactics.GetPickPreferences(0).ToArray();
+                int edits = 0;
+                void CountChange() => edits++;
+                tactics.Changed += CountChange;
+                void CheckRotation(bool rotated, int expectedEdits)
+                {
+                    require(edits == expectedEdits && InTreatment() && league.Balance == before &&
+                        Mathf.Approximately(league.TeamRelations.GetMorale(newStarter), -4f) &&
+                        league.AllPlayerMembers.Select(p => p.Id).SequenceEqual(rotated ? rotatedOrder : originalOrder) &&
+                        league.PlayerTeam.MobaTactics.GetPickPreferences(0).SequenceEqual(rotated ? rotatedPicks : originalPicks) &&
+                        pregame.CapturePreparation().Equals(preparation) && league.GetMobaSeriesScore(fixture) == priorScore &&
+                        league.GetMobaGames(fixture).Single() == firstGame && league.GetMobaResult(fixture) == null &&
+                        firstGame.Statistics.Player.Select(p => p.MemberId).SequenceEqual(firstIds),
+                        "Checking or rotating Top must preserve treatment, morale, funds, the first game and the draft step.");
+                }
+                ClickStandalone(frame.Find("Btn_Close").GetComponent<Button>());
                 yield return null;
+                ClickStandalone(row.Change);
+                yield return null;
+                ClickStandalone(menu.GetChild(0).GetComponent<Button>());
+                foreach (var step in Capture("CurrentStarter")) yield return step;
+                require(frame.gameObject.activeInHierarchy && menu.gameObject.activeInHierarchy &&
+                    frame.Find("Title/Text").GetComponent<Text>().text == league.PlayerTeam.Members[0].Draft.PlayerIdentity.Nickname,
+                    "Selecting the highlighted starter opens his card without consuming the list.");
+                CheckRotation(true, 0);
+                void LeaveFor(GameObject next)
+                {
+                    pointer.pointerCurrentRaycast = new RaycastResult { gameObject = next };
+                    ExecuteEvents.Execute(menu.gameObject, pointer, ExecuteEvents.pointerExitHandler);
+                }
+                LeaveFor(substitute.gameObject);
+                require(menu.gameObject.activeInHierarchy, "Moving between candidates must keep the list open.");
+                LeaveFor(frame.gameObject);
+                require(!menu.gameObject.activeSelf && frame.gameObject.activeInHierarchy,
+                    "Moving to the profile must dismiss only the candidate list.");
+                foreach (var step in OpenMobaProfileContract(frame, require)) yield return step;
+                require(!pregame.TryCloseLineupLayer(), "The contract must block dismissal of the underlying profile.");
+                press("Cancel Player Contract");
+                yield return null;
+                ClickStandalone(frame.Find("Profile Lineup Action").GetComponent<Button>());
+                yield return null;
+                HandleEscape();
+                yield return null;
+                require(!home.PauseOpen && !menu.gameObject.activeSelf && frame.gameObject.activeInHierarchy,
+                    "Escape after contract review must first close only the list.");
+                HandleEscape();
+                yield return null;
+                require(!home.PauseOpen && !frame.gameObject.activeSelf && row.Change.IsInteractable(),
+                    "The next Escape must return from the profile to tactics.");
+                CheckRotation(true, 0);
+                foreach (bool rotated in new[] { false, true })
+                {
+                    ClickStandalone(row.Change);
+                    yield return null;
+                    ClickStandalone(substitute);
+                    foreach (var step in Capture(rotated ? "RestoreTreated" : "UndoSubstitute")) yield return step;
+                    CheckRotation(rotated, rotated ? 2 : 1);
+                    ClickStandalone(frame.Find("Btn_Close").GetComponent<Button>());
+                    yield return null;
+                }
+                tactics.Changed -= CountChange;
                 ClickStandalone(tactics.transform.Find("Attitude/Button").GetComponent<Button>());
                 foreach (var step in InspectPreparationSave(false, press, Capture, require)) yield return step;
             }

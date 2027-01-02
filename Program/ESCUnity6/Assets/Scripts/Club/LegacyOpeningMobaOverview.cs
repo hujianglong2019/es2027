@@ -267,6 +267,9 @@ namespace ESportsClub.Club
             tactics != null && tactics.isActiveAndEnabled ? Preparation.Page.Tactics :
             bp != null && bp.isActiveAndEnabled ? Preparation.Page.Preferences : Preparation.Page.Overview;
 
+        internal bool TryCloseLineupLayer() => isActiveAndEnabled && interactionGroup.interactable &&
+            interactionGroup.blocksRaycasts && CurrentPage == Preparation.Page.Tactics && tactics.TryCloseLineupLayer();
+
         private void Visit(Preparation.Page page)
         {
             if (page == CurrentPage || !interactionGroup.interactable)
