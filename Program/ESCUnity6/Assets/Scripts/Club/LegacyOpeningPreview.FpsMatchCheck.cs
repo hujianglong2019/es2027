@@ -14,6 +14,7 @@ namespace ESportsClub.Club
     public sealed partial class LegacyOpeningHomeView
     {
         internal LegacyFpsMatchFrame ObservedFpsFrame => fpsSpectator?.DisplayedRound;
+        internal string ObservedFpsFunds => funds.text;
     }
 
     public sealed partial class LegacyOpeningPreview
@@ -1721,12 +1722,104 @@ namespace ESportsClub.Club
             return tip.gameObject;
         }
 
+        private static Button FpsContractAction(Transform card) => card.GetComponentsInChildren<Button>()
+            .SingleOrDefault(b => b.name == "btnRenewal" && b.transform.parent.name == "contractSelf");
+
+        private IEnumerable InspectFpsPregameRenewal(Action<string> press, Func<string, Button> button,
+            Func<string, IEnumerable> capture, Action<bool, string> require)
+        {
+            var config = LegacyOpeningConfig.Load("CHN", LegacyOpeningConfig.Game.FPS, 2, LegacyOpeningConfig.Finance.Normal);
+            var club = new LegacyOpeningLeague.ClubIdentity("Season Test", "Manager", "1_1_1_1_1_1", "CHN", "Zhejiang");
+            league = CreateRenewalClub(config, club, out var day);
+            var fixture = league.GetNextPlayerFixture(day, _ => false);
+            require(fixture != null, "The renewal window must have an upcoming fixture.");
+            var reserve = league.Reserves.Single();
+            var starters = league.GetFpsLineups(fixture).Player.Select(m => m.Id).ToArray();
+            var offer = new LegacyOpeningRecruitment.Choice(3, 0, 0, 1, 1, true);
+            var quote = league.ContractMarket.QuoteRenewal(reserve, day, offer, true);
+            league.ManagerTutorial.SetEnabled(false);
+            home = Instantiate(homePrefab, transform, false);
+            home.Show(league, day);
+            yield return null;
+            if (button("Close Mailbox") != null) press("Close Mailbox");
+            yield return null;
+            if (button("Close FPS Pregame") == null)
+            {
+                var nav = home.GetComponentsInChildren<LegacyOpeningHomeNav>().Single(n => n.name == "pergame");
+                ClickStandalone(nav.GetComponentInChildren<Button>());
+                yield return null;
+            }
+            int changes = 0;
+            home.CheckpointChanged += _ => changes++;
+            long balance = league.Balance;
+            var preparation = home.transform.Find("FPS Match Preparation");
+            var overview = preparation.Find("content/FPS Overview");
+            var name = overview.Find("TeamMembers/Scroll View/Viewport/Content/FPS Overview Starter 5/person/Name");
+            ScrollTo((RectTransform)name);
+            yield return null;
+            ClickStandalone(name.GetComponent<Button>());
+            yield return null;
+            var card = overview.Find("FPS Overview Profile");
+            var renew = FpsContractAction(card);
+            require(renew != null && renew.IsInteractable() && !renew.transform.parent.parent.Find("Cover").gameObject.activeSelf,
+                "Expose the original contract row on the reserve's pregame profile.");
+            ScrollTo((RectTransform)renew.transform);
+            yield return null;
+            ClickStandalone(renew);
+            yield return null;
+            var sheet = preparation.GetComponentsInChildren<Transform>().Single(t => t.name == "Player Terms");
+            require(sheet.Find("Player/head/name").GetComponent<Text>().text == reserve.Draft.PlayerIdentity.Nickname,
+                "Open renewal for the selected reserve, not the first starter.");
+            press("Toggle Player Claims");
+            yield return null;
+            var menus = sheet.GetComponentsInChildren<Dropdown>().Where(d => d.name.StartsWith("Player Clause "))
+                .OrderBy(d => d.name).ToArray();
+            require(menus.Length == 7, "Show all seven renewal clauses.");
+            for (int i = 0; i < menus.Length; i++)
+                menus[i].value = offer.Option(i);
+            foreach (var step in capture("PregameRenewal")) yield return step;
+            press("Send Player Terms");
+            yield return null;
+            press("Confirm Player Terms");
+            yield return null;
+            require(changes == 0 && league.Balance == balance && !league.ContractMarket.PendingContract(reserve, day).HasValue,
+                "Keep the pregame offer unpaid until the expense is confirmed.");
+            press("Confirm Renewal Payment");
+            yield return null;
+            var signed = league.ContractMarket.PendingContract(reserve, day);
+            require(signed.HasValue && signed.Value.Equals(quote.Terms) && card.gameObject.activeInHierarchy &&
+                renew.GetComponentInChildren<Text>().text == LegacyTitleGameSettings.Localize("查看新合同", "New contract"),
+                "Return to the same reserve with the newly signed agreement.");
+            ScrollTo((RectTransform)renew.transform);
+            yield return null;
+            ClickStandalone(renew);
+            foreach (var step in capture("PregameSigned")) yield return step;
+            require(MatchesSignedTerms(button("Manage Signed Contract"), signed.Value) && button("Send Player Terms") == null,
+                "Reopening the signed deal must not submit another offer.");
+            press("Cancel Player Contract");
+            yield return null;
+            require(changes == 1 && league.Balance == balance - quote.SigningFee &&
+                home.ObservedFpsFunds == LegacyTitleGameSettings.FormatMoney(league.Balance) && league.PendingFpsVeto(fixture) == null &&
+                league.GetFpsLineups(fixture).Player.Select(m => m.Id).SequenceEqual(starters) && card.gameObject.activeInHierarchy,
+                "A promised role must not change today's lineup, begin the veto or charge twice.");
+            ClickStandalone(card.Find("Btn_Close").GetComponent<Button>());
+            yield return null;
+            ClickStandalone(overview.Find("TeamMembers2/KeyPlayer/Name").GetComponent<Button>());
+            yield return null;
+            require(card.gameObject.activeInHierarchy && FpsContractAction(card) == null,
+                "Reusing the profile for the opponent must remove renewal.");
+            Destroy(home.gameObject);
+            yield return null;
+        }
+
         private IEnumerator InspectFpsMatch(Action<string> press, Func<string, Button> button,
             Func<string, string> snapshot, Action<bool, string> require, bool manual)
         {
             while (button("Enter Career Game") == null) yield return null;
             yield return null;
             careerMenu.Hide();
+            if (!manual)
+                foreach (var step in InspectFpsPregameRenewal(press, button, Capture, require)) yield return step;
             var source = CreateShopClub();
             if (!manual)
             {
@@ -1817,6 +1910,17 @@ namespace ESportsClub.Club
                 press("FPS Starter Card 2");
                 yield return null;
                 var sidebar = home.GetComponentsInChildren<Transform>().Single(t => t.name == "FPS Lineup Profile");
+                var contract = FpsContractAction(sidebar);
+                ScrollTo((RectTransform)contract.transform);
+                yield return null;
+                ClickStandalone(contract);
+                yield return null;
+                require(MatchesSignedTerms(button("Manage Signed Contract"), source.ContractAt(starters[2], day)),
+                    "Open the current contract outside the selected starter's renewal window.");
+                press("Cancel Player Contract");
+                yield return null;
+                require(sidebar.gameObject.activeInHierarchy && !tacticMap.interactable && source.PendingFpsVeto(fixture) == null,
+                    "Return to the same starter on the selected tactic map.");
                 var edit = sidebar.GetComponentsInChildren<Button>().Single(b => b.name == "editBtn");
                 CheckLabel(edit.transform, "Text", LegacyTitleGameSettings.Localize("编辑", "Edit"));
                 TMPro.TMP_InputField Nickname() => button("Apply Player Identity")
@@ -1884,6 +1988,7 @@ namespace ESportsClub.Club
                     nickname.rectTransform.localScale.x > .9f, $"Keep the nickname clear of the role in row {i}.");
             }
             var profile = home.GetComponentsInChildren<Transform>().Single(t => t.name == "FPS Lineup Profile");
+            require(FpsContractAction(profile) == null, "Changing slots must not open a candidate's contract.");
             if (LegacyTitleGameSettings.English)
             {
                 var captions = profile.GetComponentsInChildren<Text>().Select(label => label.text).ToArray();

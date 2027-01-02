@@ -220,8 +220,47 @@ namespace ESportsClub.Club
             Action<int> editStarter = null;
             Action<Member> startReserve = null;
             Action<int> refreshMap = null;
+            LegacyOpeningContractMarketView contracts = null;
+            RectTransform contractHost = null;
+            Action returnToProfile = null;
             var selectMap = BindTacticTabs(page.transform, overview, league, changed, viewDay, fixture, nextMap,
-                fixture == null ? null : RefreshStarters, cup, map => refreshMap?.Invoke(map), out editStarter, out startReserve, out var advanceStage);
+                fixture == null ? null : RefreshStarters, OpenContract, cup, map => refreshMap?.Invoke(map),
+                out editStarter, out startReserve, out var advanceStage);
+
+            void OpenContract(Member player, Action returned)
+            {
+                if (contracts?.IsOpen == true || player == null || !league.AllPlayerMembers.Contains(player))
+                    return;
+                if (contracts == null)
+                {
+                    // Keep the contract and payment dialogs with this pregame page, covering the whole home canvas.
+                    contractHost = new GameObject("FPS Pregame Contracts", typeof(RectTransform)).GetComponent<RectTransform>();
+                    contractHost.SetParent(page.transform, false);
+                    contracts = new LegacyOpeningContractMarketView(contractHost, pageTitle.font, () => changed?.Invoke(), () =>
+                    {
+                        if (fixture != null) RefreshStarters();
+                        returnToProfile();
+                    });
+                }
+                var home = (RectTransform)parent;
+                contractHost.sizeDelta = home.rect.size;
+                contractHost.position = home.TransformPoint(home.rect.center);
+                contractHost.SetAsLastSibling();
+                returnToProfile = returned;
+                contracts.Show(league, viewDay, true);
+                contracts.ShowProfileReturn();
+                contracts.SelectRenewalMember(player);
+                contracts.OpenRenewalContract();
+            }
+
+            void OpenOverviewContract(Member player) => OpenContract(player, () =>
+            {
+                // Contract management can also move a starter to the bench or release a reserve.
+                var roster = league.AllPlayerMembers.ToArray();
+                int slot = Array.FindIndex(roster, candidate => candidate.Id == player.Id);
+                if (slot < 0) profile.SetActive(false);
+                else Inspect(roster[slot], true, slot);
+            });
 
             void Inspect(Member member, bool own, int index)
             {
@@ -236,6 +275,7 @@ namespace ESportsClub.Club
                 profile.SetActive(true);
                 FitCaption(Label(profile.transform, "Title/Text"), member.Draft.PlayerIdentity.Nickname, 20);
                 detail.SetVisible(true);
+                detail.BindRenewal(own ? OpenOverviewContract : null);
                 detail.Show(member, league, RoleLabel, viewDay);
                 bool starter = index < LegacyStarterRoster.FpsSlots.Length && (!own || index < league.PlayerTeam.Members.Count);
                 detail.SetMatchTeam(own ? league.PlayerTeam : league.GetMatchTeam(fixture.Team2Id),
@@ -617,7 +657,7 @@ namespace ESportsClub.Club
 
         private static Action<int> BindTacticTabs(Transform page, Transform overview, LegacyOpeningLeague league, Action changed,
             DateTime viewDay, LegacyOpeningLeague.PlayerFixture fixture, int? nextMap, Action lineupChanged,
-            LegacyOpeningFpsCupView cup, Action<int> refreshMap, out Action<int> editStarter, out Action<Member> startReserve,
+            Action<Member, Action> openContract, LegacyOpeningFpsCupView cup, Action<int> refreshMap, out Action<int> editStarter, out Action<Member> startReserve,
             out Func<bool> advanceStage)
         {
             var tabs = (RectTransform)Load("fps_pregame_tabs", page).transform;
@@ -676,7 +716,8 @@ namespace ESportsClub.Club
             {
                 bool show = tab == tacticsButton;
                 if (show)
-                    manager ??= new LegacyOpeningFpsTacticManagerView(overview.parent, league, changed, lineupChanged, viewDay, fixture);
+                    manager ??= new LegacyOpeningFpsTacticManagerView(overview.parent, league, changed, lineupChanged,
+                        viewDay, fixture, openContract);
                 overview.Find("FPS Overview Profile")?.gameObject.SetActive(false);
                 overview.gameObject.SetActive(tab == overviewButton);
                 cup?.Root.SetActive(tab == cupTab);

@@ -18,6 +18,7 @@ namespace ESportsClub.Club
     {
         private readonly LegacyOpeningLeague league;
         private readonly Action changed, lineupChanged;
+        private readonly Action<Member, Action> openContract;
         private readonly DateTime viewDay;
         private readonly LegacyOpeningLeague.PlayerFixture fixture;
         private readonly Transform panel, profileParent;
@@ -40,11 +41,12 @@ namespace ESportsClub.Club
         internal int SelectedMap => selectedMap;
 
         internal LegacyOpeningFpsTacticManagerView(Transform parent, LegacyOpeningLeague league, Action changed,
-            Action lineupChanged, DateTime viewDay, LegacyOpeningLeague.PlayerFixture fixture)
+            Action lineupChanged, DateTime viewDay, LegacyOpeningLeague.PlayerFixture fixture, Action<Member, Action> openContract)
         {
             this.league = league;
             this.changed = changed;
             this.lineupChanged = lineupChanged;
+            this.openContract = openContract;
             this.viewDay = viewDay;
             this.fixture = fixture;
             profileParent = parent.parent;
@@ -268,14 +270,30 @@ namespace ESportsClub.Club
             var member = preview ?? league.PlayerTeam.Members[selectedSlot];
             var competition = fixture == null ? league.GetDomesticLeagueName(league.GetEnrolledLeagueId(viewDay))
                 : CompetitionName(league, fixture);
-            editProfileSlot.gameObject.SetActive(!candidates.gameObject.activeSelf);
-            playerDetail.SetEditVisible(!candidates.gameObject.activeSelf);
+            bool canManage = !candidates.gameObject.activeSelf;
+            editProfileSlot.gameObject.SetActive(canManage);
+            playerDetail.SetEditVisible(canManage);
+            playerDetail.BindRenewal(canManage ? OpenStarterContract : null);
             FitCaption(Label(profileFrame.transform, "Title/Text"), member.Draft.PlayerIdentity.Nickname, 20);
             profileFrame.SetActive(true);
             playerDetail.SetVisible(true);
             playerDetail.SetClubAndLeague(league.PlayerClub, competition, league.IdentityEditConfig.Colors);
             playerDetail.Show(member, league, RoleLabel, viewDay);
         }
+
+        private void OpenStarterContract(Member player) => openContract(player, () =>
+        {
+            int slot = league.PlayerTeam.Members.ToList().FindIndex(member => member.Id == player.Id);
+            if (slot >= 0)
+                selectedSlot = slot;
+            RefreshLineup();
+            if (slot < 0)
+            {
+                profileFrame.SetActive(false);
+                return;
+            }
+            OpenProfile();
+        });
 
         private void EditPlayer()
         {
