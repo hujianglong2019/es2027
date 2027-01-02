@@ -184,8 +184,16 @@ namespace ESportsClub.Editor
             var reserve = starters[lane];
             var retained = starters[(lane + 1) % starters.Count];
             var substitute = typeof(LegacyOpeningLeague).GetMethod("TryStartReserve", PrivateInstance);
-            void Start(LegacyOpeningLeague.LeagueMember player) =>
-                Require((bool)substitute.Invoke(league, new object[] { player, lane }), "The lineup must allow a substitution.");
+            var reserves = typeof(LegacyOpeningLeague).GetProperty("Reserves", PrivateInstance);
+            void Start(LegacyOpeningLeague.LeagueMember player)
+            {
+                // Game-one development can replace the LeagueMember. Use the same current
+                // reserve that the lineup picker would pass, never the pre-match instance.
+                var bench = (IEnumerable<LegacyOpeningLeague.LeagueMember>)reserves.GetValue(league);
+                var current = bench.SingleOrDefault(member => member.Id == player.Id);
+                Require(current != null && (bool)substitute.Invoke(league, new object[] { current, lane }),
+                    $"Cannot bring member {player.Id} off the bench in lane {lane} after {league.GetMobaGames(fixture).Count} games.");
+            }
             Start(signing);
             var first = CompleteDraft(league.CreateDueMobaDraft(fixture.Date, _ => false));
             int outgoing = first.Player.Starters[lane].MemberId;
