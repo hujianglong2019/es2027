@@ -1,5 +1,11 @@
 # MOBA 局间战术、换人和 BP 资料
 
+## 1 月 2 日　UI30 普通版次局草稿
+
+09:21 普通版用同输入 Win64 MobaBenchNext 实际另存的第二局手动档，首发 126、122、123、124、125。[未应用草稿](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0921/screens/b04.jpg) → [放弃确认](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0921/screens/b05.jpg)，关窗。重新从标题继续[保留弹窗](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0921/screens/c04.jpg)，继续编辑、点窗口关闭叉[再问](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0921/screens/c06.jpg)，回到编辑并[应用](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0921/screens/c08.jpg)。第二次重启[同一局、同一首发](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0921/screens/d04.jpg)。再[改分路](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0921/screens/d06.jpg)、[放弃](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0921/screens/d07.jpg)、[回原方案](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0921/screens/d09.jpg)。
+
+原手动档未动。打野指令选项 3 → 4，自定义分路掩码 0 → 1，应用后待编辑标记清空。最后两次退出后手动档、续玩档、偏好 3 个文件字节一致。此为局间备战，赛中暂停另核。实屏还查到阵容文字透入编辑器、放弃框下透出指令，后续修订。
+
 ## 1 月 1 日　禁选后改名、换头像和查看克制指南（d8439dd2）
 
 在完成选人后回俱乐部，训练页能改名和换头像。旧版返回时，比赛已使用新身份，名单却仍显示旧头像和 TRUMP。现在刷新双方队徽、昵称、肖像、能力星级及士气，复用已选中的阵容和控制器。MobaSkills 在同一次禁选中学习、装备技巧并改名，实际点击返回。核对同一编号的参赛者与名单均显示新昵称和 11.png，再开赛、结算。

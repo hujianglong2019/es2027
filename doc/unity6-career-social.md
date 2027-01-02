@@ -1,5 +1,11 @@
 # 生涯社交手机与读书会发帖
 
+## 1 月 2 日　UI18 从日程打开手机的背景
+
+`11f4c4a2`。原 `UICareerMain.OpenSNS` 和 `UICareerSNSPhone.Open` 收起主界面，保留场景。[原版训练室](../Program/ESCUnity6/Builds/Session-20261226/NativeUI/Test/EnglishSocialSlideA1080/Window.png)。09:02 的[训练室](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0902/screens/z15.jpg)正常，[日程](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0902/screens/z12.jpg)却只剩深色背景。现在从日程打开，手机只取当前地点的原纹理、取景和宽高比，不带地图按钮、时钟或模糊裁切。关闭后释放引用并回原日程。
+
+09:21 清洁解压。[午间日程](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0921/screens/z10.jpg) → [中文手机](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0921/screens/z11.jpg) → [原日程](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0921/screens/z12.jpg) → [训练室手机](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0921/screens/z14.jpg)。英文[当天动态](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0921/screens/f14.jpg) → [跌级](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0921/screens/f15.jpg) → [返回](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0921/screens/f16.jpg)。另在隔离 Win64 同输入用 FreeNoon、FreeEvening 核对原图、遮挡、返回、未改档，含[简中午间](../Program/ESCUnity6/Builds/Session-20261226/Review-02-0916/Standalone/Screens/FreeNoonScheduleSocial-zh-1280x720.png)和[英文夜间](../Program/ESCUnity6/Builds/Session-20261226/Review-02-0916/Standalone/Screens/FreeEveningScheduleSocial-en-1920x1080.png)，保留 SocialFeed 地图和对话路径。
+
 ## 1 月 2 日　原档社交动态
 
 `1a53ff1c` 读取原 `EMCareerActionManager.cs` 326–335、`EMCareerGame.cs` 1108–1148 写下的 0 型外出帖、1 型升级和 2 型降级。对照外出表 23 条文案和对应英文，校验常量或浮动范围及日期，只恢复记录，不再次增减粉丝。用原版 `AddSNSNotice`、`Fanchange`、`SaveData` 在隔离环境生成六条动态样本（含 −200、+200、0、两次升级和一次降级）以及三条反例。

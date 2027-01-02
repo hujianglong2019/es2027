@@ -1,5 +1,9 @@
 # 经理模式的存档信息卡
 
+## 1 月 2 日　UI71 原档确认层
+
+`073a1ab3`。09:02 实屏[确认框右侧和预览重叠](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0902/screens/f06.jpg)。沿用原 UISaveGames 及 UIDialog，确认时暂时隐藏右侧资料卡，取消恢复进入前可见性与原选择。09:21 [选择](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0921/screens/f05.jpg) → [英文确认](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0921/screens/f06.jpg) → [取消](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0921/screens/f07.jpg) → [滚动预览](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0921/screens/f08.jpg) → [再确认](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0921/screens/f09.jpg) → [再取消](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0921/screens/f10.jpg) → [载入](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0921/screens/f12.jpg)。另有[简中确认](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0921/screens/z06.jpg)、[取消](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0921/screens/z07.jpg)和[载入](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0921/screens/z09.jpg)。两份测试原件字节一致。
+
 ## 1 月 1 日　等待保存进度和原槽保护
 
 `0979f515`。Ledger 的 ManagerPause 在输入 `5e3245317137d0f5` 首次失败。游戏已显示保存进度条，原检查仅等待一帧便枚举新文件。验证现在先要求进度条及写入标记有效，再等实际保存结束、条消失及槽位刷新，超过 15 秒失败。保留另存新槽、覆盖备份、取消、删除、无效阵容载入失败后原俱乐部不变、备战草稿读回的检查，未改实际存档逻辑。

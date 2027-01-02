@@ -1,5 +1,14 @@
 # 1 月 2 日 Win64 阶段试玩
 
+## 09:21 版
+
+[普通程序](../Program/ESCUnity6/Builds/Preview-20270102-0921/Win64/ESportsClub.exe) · [完整 ZIP](../Program/ESCUnity6/Builds/Preview-20270102-0921/ESportsClub-Preview-20270102-0921-Win64.zip) · [桌面 65 项](unity6-jan02-desktop-0921.sha256) · [同输入和解压 301 项](unity6-jan02-preview-0921.sha256)
+
+`073a1ab3`，冻结输入 `bfa404f1f6c2fa0d`，4,561 项，较 09:02 变更 4 份脚本。ZIP 153,023,085 字节，SHA-256 `b4429e996cfe9b383b2cc8eaf3ebe279f0af34031686ad6f9fb7f6db45f11dcf`，150 项解压一致。
+
+- 普通程序 [简中](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0921/screens/z11.jpg) 和 [英文](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0921/screens/f14.jpg) 日程社交已保留原场景，[导入确认层和取消恢复](unity6-manager-save-card.md)通过。另保留[次局未应用草稿及放弃确认两次重启](unity6-manager-tactics.md)。5 次 D3D11 退出码 0、58 张实屏。独立档三路及每个测试进程的音量均为 0。
+- 同源 Win64 10 段含社交 6、MOBA 4，共 518 次输入、279 张图。MOBA 含简英手动交锋、次局换人及世界赛决胜局。本批未含独立俱乐部美术、未验听感、未做同包整轮回归，仍为阶段试玩。
+
 ## 09:02 版
 
 [普通程序](../Program/ESCUnity6/Builds/Preview-20270102-0902/Win64/ESportsClub.exe) · [完整 ZIP](../Program/ESCUnity6/Builds/Preview-20270102-0902/ESportsClub-Preview-20270102-0902-Win64.zip) · [桌面 109 项](unity6-jan02-desktop-0902.sha256) · [同输入和解压 313 项](unity6-jan02-preview-0902.sha256)
