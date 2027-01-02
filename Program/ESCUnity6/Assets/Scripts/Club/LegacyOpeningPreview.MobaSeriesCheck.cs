@@ -228,14 +228,50 @@ namespace ESportsClub.Club
             require(rings.All(r => !r.enabled), "A second rewind must clear every ring.");
         }
 
-        private IEnumerable InspectRoleHints(Transform hud, string prefix, Func<string, IEnumerable> capture,
+        private IEnumerable InspectSpectatorHints(Transform hud, string prefix, Func<string, IEnumerable> capture,
             Action<bool, string> require)
         {
             var ability = hud.Find("Spectator Ability");
             var hero = ability.Find("HeroAbility/Image");
+            var hint = hud.Find("Spectator Ability Hint");
+            var description = hint.Find("content/content").GetComponent<Text>();
+            var names = LegacyTitleGameSettings.English
+                ? new[] { "Solo Kill", "Teamfight", "Farm", "Awareness", "Judgement" }
+                : new[] { "单杀", "团战", "发育", "意识", "判断" };
+            var keywords = LegacyTitleGameSettings.English
+                ? new[] { "duels", "teamfights", "gold", "retreating", "supports" }
+                : new[] { "一对一", "团战", "金币", "撤退", "辅助" };
+            foreach (string side in new[] { "Red", "" })
+            {
+                ClickStandalone(hud.Find("PlayerInfo" + side).GetComponent<Button>());
+                yield return null;
+                var team = prefix + (side == "" ? "Blue" : side);
+                for (int i = 0; i < names.Length; ++i)
+                {
+                    var title = ability.Find($"attribute/ability/txt_abilityName{i + 1}").GetComponent<Text>();
+                    var value = title.transform.Find($"txt_ability{i + 1}").GetComponent<Text>();
+                    var pointer = DraftPointerAt(title.transform);
+                    var shot = team + "Ability" + (i + 1);
+                    require(title.text == names[i] && pointer.pointerCurrentRaycast.gameObject == title.gameObject &&
+                        !value.raycastTarget && title.cachedTextGenerator.characterCountVisible >= title.text.Length,
+                        $"{shot} must show the complete title and receive hover.");
+                    ExecuteEvents.Execute(title.gameObject, pointer, ExecuteEvents.pointerEnterHandler);
+                    if (side == "Red" ? i == 4 : i == 0)
+                        foreach (var step in capture(shot)) yield return step;
+                    require(hint.gameObject.activeInHierarchy && description.text.Contains(keywords[i]) &&
+                        description.preferredHeight <= description.rectTransform.rect.height + 1 &&
+                        hint.GetComponentsInChildren<Graphic>().All(g => !g.raycastTarget),
+                        $"{shot} should explain only the selected attribute and pass clicks through.");
+                    if (side == "" && i == names.Length - 1)
+                        break; // Leave the last hint open while clicking through to hero stats.
+                    ExecuteEvents.Execute(title.gameObject, pointer, ExecuteEvents.pointerExitHandler);
+                    require(!hint.gameObject.activeSelf, $"{shot} must close on pointer exit.");
+                }
+            }
             var board = Resources.Load<LegacyOpeningMobaDraftBoard>("UI/Club/moba_active_draft");
             ClickStandalone(ability.Find("ToggleGroup/hero").GetComponent<Toggle>());
             yield return null;
+            require(!hint.gameObject.activeSelf && hero.gameObject.activeSelf, "Hero stats dismiss the player hint.");
             foreach (string side in new[] { "Red", "" })
             {
                 ClickStandalone(hud.Find("PlayerInfo" + side).GetComponent<Button>());
@@ -762,7 +798,7 @@ namespace ESportsClub.Club
             foreach (var step in Capture("Pause")) yield return step;
             require(home.IsMobaMatchRunning && league.GetMobaGames(fixture).Count == previous, "Pause cannot settle a partial game.");
             if (phase == "MobaCup")
-                foreach (var step in InspectRoleHints(hud, "Live", Capture, require)) yield return step;
+                foreach (var step in InspectSpectatorHints(hud, "Live", Capture, require)) yield return step;
             bool charts = phase is "MobaCup" or "MobaCupNext" or "MobaChartsNext";
             if (charts)
             {
@@ -863,7 +899,7 @@ namespace ESportsClub.Club
             if (phase == "MobaCupNext")
             {
                 var viewed = home.GetComponentsInChildren<RectTransform>().Single(t => t.name == "MOBA Spectator");
-                foreach (var step in InspectRoleHints(viewed, "Replay", Capture, require)) yield return step;
+                foreach (var step in InspectSpectatorHints(viewed, "Replay", Capture, require)) yield return step;
             }
             if (firstBlood != null)
             {

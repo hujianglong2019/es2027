@@ -117,9 +117,10 @@ namespace ESportsClub.Club
                 heroHints[i] = icon.GetComponent<LegacyOpeningMobaDraftHeroHint>();
             }
 
-            void EnableHeroHints(bool enabled)
+            void EnableSpectatorHints(bool enabled)
             {
                 heroDetail.Hide();
+                details.EnableAbilityHints(enabled);
                 foreach (var hint in heroHints)
                     hint.enabled = enabled;
             }
@@ -168,7 +169,7 @@ namespace ESportsClub.Club
                 controlsSprites ??= Resources.LoadAll<Sprite>("UI/fps").ToDictionary(sprite => sprite.name);
                 pause.image.sprite = controlsSprites[playback.Paused ? "btn_play" : "btn_pause"];
                 speedValue.text = $"X{playback.Speed}";
-                EnableHeroHints(!details.OverlayOpen && !playback.TacticsOpen && !playback.BattleOpen && !playback.FinishTransitionOpen);
+                EnableSpectatorHints(!details.OverlayOpen && !playback.TacticsOpen && !playback.BattleOpen && !playback.FinishTransitionOpen);
                 if (playback.TacticsOpen || playback.FinishTransitionOpen)
                     return;
                 economy.interactable = details.OpenChart != LiveChart.Economy;
@@ -214,7 +215,7 @@ namespace ESportsClub.Club
                 bool restoringOrder = playback.PendingBattle.tick != 0;
                 playback.BattleRequested += battle =>
                 {
-                    EnableHeroHints(false);
+                    EnableSpectatorHints(false);
                     if (restoringOrder || !Application.isPlaying)
                     {
                         restoringOrder = false;
@@ -237,7 +238,7 @@ namespace ESportsClub.Club
             setPlaybackControls = enabled =>
             {
                 if (!enabled)
-                    EnableHeroHints(false);
+                    EnableSpectatorHints(false);
                 pause.interactable = speed.interactable = finish.interactable = economy.interactable = statistics.interactable = enabled;
                 if (battleMode != null)
                     battleMode.interactable = enabled;

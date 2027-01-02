@@ -26,8 +26,8 @@ namespace ESportsClub.Club
             ? new[] { "Fighter", "Mage", "Assassin", "Tank", "Marksman", "Support" }
             : new[] { "战士", "法师", "刺客", "坦克", "射手", "辅助" };
         private readonly string[] AbilityNames = English
-            ? new[] { "Laning", "Teamfights", "Last hitting", "Awareness", "Judgment" }
-            : new[] { "对线", "团战", "补刀", "意识", "判断" };
+            ? new[] { "Solo Kill", "Teamfight", "Farm", "Awareness", "Judgement" }
+            : new[] { "单杀", "团战", "发育", "意识", "判断" };
         private readonly Starter[] starters;
         private readonly Sprite[] portraits;
         private readonly int perSide;
@@ -46,6 +46,7 @@ namespace ESportsClub.Club
         }
         private readonly RectTransform[] attackParts, healthParts;
         private readonly Text[] values;
+        private readonly LegacyOpeningTrainingHint[] abilityHints;
         private readonly Text heroLevel, attackValue, healthValue;
         private readonly Text[] heroRoles;
         private readonly LegacyOpeningMobaPlot radar;
@@ -131,12 +132,17 @@ namespace ESportsClub.Club
                     ShowHero(true);
             });
             var playerAbility = At(player, "ability");
+            var abilityHint = LegacyOpeningTrainingHint.Create(parent, font, "Spectator Ability Hint");
             values = new Text[AbilityNames.Length];
+            abilityHints = new LegacyOpeningTrainingHint[AbilityNames.Length];
             for (int i = 0; i < values.Length; i++)
             {
-                var line = At(playerAbility, $"txt_abilityName{i + 1}");
-                line.GetComponent<Text>().text = AbilityNames[i];
-                values[i] = GetText(line, $"txt_ability{i + 1}");
+                var title = Caption(playerAbility, $"txt_abilityName{i + 1}", AbilityNames[i]);
+                title.raycastTarget = true;
+                abilityHints[i] = title.gameObject.AddComponent<LegacyOpeningTrainingHint>();
+                abilityHints[i].Bind(abilityHint, false, i);
+                values[i] = GetText(title.transform, $"txt_ability{i + 1}");
+                values[i].raycastTarget = false;
             }
             radar = At(playerAbility, "abilityValue").gameObject.AddComponent<LegacyOpeningMobaPlot>();
             radar.raycastTarget = false;
@@ -188,13 +194,22 @@ namespace ESportsClub.Club
             RefreshAttributes();
         }
 
-        private static void Caption(Transform root, string path, string caption)
+        internal void EnableAbilityHints(bool enabled)
+        {
+            if (abilityHints == null)
+                return;
+            foreach (var hint in abilityHints)
+                hint.enabled = enabled;
+        }
+
+        private static Text Caption(Transform root, string path, string caption)
         {
             var label = At(root, path).GetComponent<Text>();
             label.resizeTextMaxSize = label.fontSize;
             label.resizeTextMinSize = Math.Min(12, label.fontSize);
             label.resizeTextForBestFit = true;
             label.text = caption;
+            return label;
         }
 
         private void ShowHero(bool visible)
