@@ -1,5 +1,11 @@
 # 选手状态与康复中心
 
+## 1 月 2 日　系列赛终局的身体和心理消耗
+
+`106483d9`。原 EMCompetitionMatch.cs 中 SimMatch 未决胜时直接返回，胜负确定后双方各调用一次 EMTeam.EndMatch。EMTeam.cs 1300–1312 只遍历最后的五名首发，EMTeamMember.EndMatch 再按比赛类型和体能条件计算消耗。发行版相同，EMTeam.EndMatch 读取 members 后循环到 5。修复 FPS 没有计入消耗、MOBA 给上过场又被换下的人重复计入的差异。出场奖金、士气及统计仍各自按原逻辑结算。
+
+[专项](unity6-jan02-series-fitness.sha256)包含两项目、四段 Win64，476 次指针操作、278 图。核对 [FPS 决胜图](../Program/ESCUnity6/Builds/Session-20261226/Review-02-1429/Standalone/Screens/FpsCupFinalMap-zh-1280x720.png)、[MOBA 次局轮换](../Program/ESCUnity6/Builds/Session-20261226/Review-02-1429/Standalone/Screens/MobaBenchNextBenchProfile-en-1920x1080.png)。另有 FpsMatchMail、FpsCalendar、InjuryLineup 三项 Editor 检查。友谊和联赛验证结算时点、被换下者和连按，BO3 中途 1 比 1 重开不能透支下一局。MOBA 伤员为受控样本，不能代替自然受伤的赛季组合。
+
 ## 原版入口与取舍
 
 在原版隔离副本打开康复中心，分别核对未建成和已建成的一级设施。两者默认都显示信息页。后者显式请求第二页后，`_tabList` 仍未激活。另在测试副本单独显示这块原版隐藏内容，留下 `InspectDormantList` 和点击选手后的 `Profile` 对照图。隐藏名单显示 WORD、STRINGS 等键名，不作为可直接操作的原版入口证据。

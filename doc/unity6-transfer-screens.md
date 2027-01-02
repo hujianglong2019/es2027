@@ -1,5 +1,11 @@
 # 转会中心与自由市场还原
 
+## 1 月 2 日　续约中查看当前俱乐部
+
+`6e1d76be` 从原 UIContractPlayerNew.Open 使用的侧栏 contractSelf/clubicon/Name 进入当日名单，点队员查看本人资料再返回，保留报价、滚动位置与剩余耐心。确认层打开后入口不可穿透。只给侧栏队名加原链接。
+
+`13077386` 查明自由市场从球探页打开时，原转会按钮会保留在不可见的 CanvasGroup 下。复验要求只能是原按钮，透明、不可交互且不拦截指针，同时核对前景球员姓名、返回、费用和最终签署。[八组 Win64](unity6-jan02-renewal-club.sha256)，PlayerRenew、FpsRenew、MobaRelationRenew、FpsRelationRenew 各简中 720p 与英文 1080p，344 次指针操作、166 图。[关系页续约查本队](../Program/ESCUnity6/Builds/Session-20261226/Review-02-1451/Standalone/Screens/MobaRelationRenewRenewalClub-zh-1280x720.png) · [FPS 队员](../Program/ESCUnity6/Builds/Session-20261226/Review-02-1451/Standalone/Screens/FpsRenewRenewalClubPlayer-en-1920x1080.png) · [回到原报价](../Program/ESCUnity6/Builds/Session-20261226/Review-02-1451/Standalone/Screens/FpsRenewRenewalClubReturn-en-1920x1080.png)。
+
 ## 1 月 2 日　自由签约前核费及取消后再谈
 
 原 UIContractPlayerNew.Transfer、SignPlayer 调出 UIFinanceExpense。EMDataFunction 与 EMTeamMemberContract 的再谈判断以第 15 日为界。现在直接接触、球探信入口都先核实签字费和为零的转会费。取消不扣钱、不扣耐心，原操作编号 0–4 不变，5 记录放弃本次签约。第 14 日仍不可谈，第 15 日再按实际资格开放。原选手如已签走，仍会拒绝。

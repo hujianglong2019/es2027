@@ -6,9 +6,9 @@
 
 主线 `fd4a16f0` 已显示排班地图点，但保存只认网吧固定的午间时段。复现时从宿舍进入网吧，卢明拒绝接待或玩家拒绝聊天后续读都回到宿舍。现在地图、交谈存档与继续游戏共用排班。仅看地图不写盘，交谈后离开再继续能点卢明，换日清除旧地点。旧档导入入口和格式未改。
 
-三项轻编译通过（警告 8/8/1）。临时 .NET 测试替换 Unity 资源、JSON、语言和随机接口，真实对话与存读通过 653 项断言，覆盖简英、未排班、属性 179/180、拒绝与接受。接受后分别进入 6 月 22 日训练、24 日 LG 赛前。赵峰邀约回归 885 项通过。未运行 Unity 或游戏。
+三项轻编译通过（警告 8/8/1）。临时 .NET 测试替换 Unity 资源、JSON、语言和随机接口，真实对话与存读通过 653 项断言，覆盖简英、未排班、属性 179/180、拒绝与接受。接受后分别进入 6 月 22 日训练、24 日 LG 赛前。赵峰邀约回归 885 项通过。这组轻检在 Unity 外执行。
 
-Win64 待验。独立 `PhoneVisit.json` 副本先跑 `ContactQueue -checkNetbarVisit`，同档再跑 `ContactReload -checkNetbarVisit`。6 月 21 日晚宿舍 → 基地 → 城市 → 网吧 → 卢明 → 第二项“还好吧，我还不是很累。” → 继续游戏 → 返回日程 → 外出。检查 NetbarCity、NetbarVisit、NetbarChoice、NetbarReload 和 NetbarReturn，确认时间不变，卢明仍可交谈。
+[中英 Win64 续读通过](unity6-jan02-evening-cafe.sha256)，含解锁共 5 段、45 次指针操作、12 图。[到网吧](../Program/ESCUnity6/Builds/Session-20261226/Review-02-1501/Standalone/Screens/ContactQueueNetbarVisit-zh-1280x720.png) → [交谈](../Program/ESCUnity6/Builds/Session-20261226/Review-02-1501/Standalone/Screens/ContactQueueNetbarChoice-en-1920x1080.png) → [重启返回网吧](../Program/ESCUnity6/Builds/Session-20261226/Review-02-1501/Standalone/Screens/ContactReloadNetbarReturn-zh-1280x720.png)。独立 `PhoneVisit.json` 副本先跑 `ContactQueue -checkNetbarVisit`，同档再跑 `ContactReload -checkNetbarVisit`。6 月 21 日晚宿舍 → 基地 → 城市 → 网吧 → 卢明 → 第二项“还好吧，我还不是很累。” → 继续游戏 → 返回日程 → 外出。检查 NetbarCity、NetbarVisit、NetbarChoice、NetbarReload 和 NetbarReturn，确认时间不变，卢明仍可交谈。
 
 ## 晚间读档
 

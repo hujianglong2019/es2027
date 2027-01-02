@@ -1,5 +1,11 @@
 # ES2027 Unity 6 后续验收交接
 
+## 1 月 2 日　14:58 普通版与后续改动
+
+[试玩程序和 30 张实屏](unity6-jan02-preview.md)的代码点为 `fd4a16f0`。简中桌面从[原版经理档](unity6-original-import.md)进入，实际签赞助、从流水打开合同回单、退出重开、读回训练和完工信。源档、手动槽和设置保持原样。另核了生涯日程和短信、续约查人、赛后消耗、观战双语。处理 6 月邀请后，完整 RosterPreview 通过。
+
+普通包之后，已单独核[经理 BP 分层返回](unity6-manager-draft-detail.md)、[晚间卢明续读](unity6-career-scene-resume.md)、[满员团建查人](unity6-team-building.md)，战棋 25201 修了魔攻符号并验预览、施放和消退。当前仍需追查剧情更早的正常存档时点、经理档中途状态、比赛与经营组合、同一最终包的验收。未纳入独立的基地美术草稿，不打试玩标签。
+
 ## 1 月 2 日　13:14 版之后
 
 新增[招聘满岗提示](unity6-staff-profiles.md)和[4 月 11 日至 14 日旧档](unity6-story-free-time.md)，首薪后 7,200G 读回。补[游轮挑战赛](unity6-fps-match-day.md)锁约、同日赛程和奖金连续复核。仍在检查自由选手签字费、在疗换人与早期原档。最新普通包见[预览](unity6-jan02-preview.md)，不打标签。

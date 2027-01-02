@@ -6,9 +6,9 @@
 
 接回发行版短信树 `8130766495508341612`，从宿舍通知进入手机，回应后记录等级和日期。赴约按当期排班到场，拒绝留在宿舍。简英短信同步显示会面地点和玩家昵称。五级跳转 `6611591903662281533` 引用了卢明的短信树，自动邀约跳过该级，保留原手动入口。
 
-三项轻编译通过（警告 8/8/1）。临时 .NET 隔离测试用发行表和 PhoneVisit 副本，替换 Unity 资源、JSON、语言和随机接口，实际邀约与存读逻辑通过 885 项断言，覆盖简英、午晚、赴约、拒绝、排队及读档。未运行 Unity 或游戏。
+三项轻编译通过（警告 8/8/1）。临时 .NET 隔离测试用发行表和 PhoneVisit 副本，替换 Unity 资源、JSON、语言和随机接口，实际邀约与存读逻辑通过 885 项断言，覆盖简英、午晚、赴约、拒绝、排队及读档。这组轻检在 Unity 外执行。
 
-Win64 待验。用独立 `PhoneVisit.json` 副本先跑 `ContactQueue -checkCoachCall`，再沿用该档跑 `ContactReload -checkCoachCall`。6 月 13 日午间宿舍 → 赵峰短信 → 同意 → 城市赛场 → 重开继续 → 点赵峰交谈。两阶段同加 `-checkCoachEvening` 验晚间训练室，同加 `-checkCoachDecline` 验拒绝后仍可用宿舍电脑。简英检查 CoachMessage、CoachReply、CoachArrival 和赴约后的 CoachTalk。
+[Win64 已验](unity6-jan02-career-coach.sha256)。中英各跑午间赴约、晚间赴约、拒绝三条，均关进程后重开。含解锁共 13 段、65 次指针操作、28 图。[中文短信](../Program/ESCUnity6/Builds/Session-20261226/Review-02-1446/Standalone/Screens/ContactQueueCoachMessage-zh-1280x720.png)、[赴约重开](../Program/ESCUnity6/Builds/Session-20261226/Review-02-1446/Standalone/Screens/ContactReloadCoachTalk-en-1920x1080.png)。用独立 `PhoneVisit.json` 副本先跑 `ContactQueue -checkCoachCall`，再沿用该档跑 `ContactReload -checkCoachCall`。6 月 13 日午间宿舍 → 赵峰短信 → 同意 → 城市赛场 → 重开继续 → 点赵峰交谈。两阶段同加 `-checkCoachEvening` 验晚间训练室，同加 `-checkCoachDecline` 验拒绝后仍可用宿舍电脑。简英检查 CoachMessage、CoachReply、CoachArrival 和赴约后的 CoachTalk。
 
 ## 12 月 30 日　既有联系人
 

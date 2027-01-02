@@ -1,5 +1,11 @@
 # 队内关系与团建
 
+## 1 月 2 日　活动满员后仍能比较队员
+
+`389c1f08`。原 UITeamBuilding 的第二排十个参与者先展示资料，再尝试加入。队伍达到上限时仍允许查看合格队友，关档案保留原名单，先撤一个人才能补入。发起人、关系与忙碌限制保留。[MOBA 查人](../Program/ESCUnity6/Builds/Session-20261226/Review-02-1506/Standalone/Screens/MobaTeamFullPartyInspect-zh-1280x720.png) · [FPS 换人](../Program/ESCUnity6/Builds/Session-20261226/Review-02-1506/Standalone/Screens/FpsTeamFullPartySwap-en-1920x1080.png)。
+
+[MobaTeam、FpsTeam 各简英](unity6-jan02-activity-full.sha256)，454 次指针操作、212 图。十人队选第十人为发起人，第二项活动选前三人，点第四人查资料不会超员或替换，撤第一人再补第四人可确认。取消后没扣钱、没增加计划。
+
 ## 1 月 1 日　满员名单与两项诉求同时到达
 
 `2fc233ee`。原版名单、邀请和收折对照见下一节。Win64-Test 简中、英文各 1280×720、1920×1080。证据根均为 `Program/ESCUnity6/Builds/Session-20261226`。

@@ -4,7 +4,7 @@
 
 原版 `UICareerMain.prefab` 第 3248 行绑定 `OpenOpTeam`。`UICareerMain.cs` 的 `OnDateChanged` 从次日开始找第一场 PlayMatch，`OpenOpTeam` 按对方名单打开第一名选手。原版没有迁移版的整页日程。主线 `aabde6b3` 已有场景比赛卡，日程页的下一场比赛只读。现在点日程的对方队徽或“查看对手 / Scout”可打开同一名单，返回资料页上一级时仍在日程。没有后续赛事时两个入口随比赛信息隐藏。
 
-Win64 复验用 `CareerRoster` 的 `FreeNoon` 副本。4 月 14 日午间进宿舍 → 返回日程 → 点对方队徽 → 向左切到末位 → 返回 → 查看对手（应从第一位重新打开）→ Esc → 外出，仍在原宿舍。检查点 `ScheduleScout`、`ScheduleOpponent` 会核对简英按钮、队名、首末两人、对手无食品操作和存档不变。第二次返回调用 Esc 对应处理函数。已过轻编译，简英 720p、1080p 的实际命中、截图和实体按键待总控验证。
+Win64 复验用 `CareerRoster` 的 `FreeNoon` 副本。4 月 14 日午间进宿舍 → 返回日程 → 点对方队徽 → 向左切到末位 → 返回 → 查看对手（应从第一位重新打开）→ Esc → 外出，仍在原宿舍。检查点 `ScheduleScout`、`ScheduleOpponent` 会核对简英按钮、队名、首末两人、对手无食品操作和存档不变。第二次返回调用 Esc 对应处理函数。[简英 720p、1080p](unity6-jan02-career-opponent.sha256)四组及解锁共 5 段，247 次指针操作、136 图。核对[日程](../Program/ESCUnity6/Builds/Session-20261226/Review-02-1425/Standalone/Screens/CareerRosterScheduleScout-en-1920x1080.png)和[下一场对手](../Program/ESCUnity6/Builds/Session-20261226/Review-02-1425/Standalone/Screens/CareerRosterScheduleOpponent-zh-1280x720.png)。Esc 调用返回处理，未实按键盘。
 
 ## 1 月 2 日　UI167 第一次晨训
 

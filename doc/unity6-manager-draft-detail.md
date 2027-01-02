@@ -1,5 +1,9 @@
 # 经理禁选的双方资料与英雄技巧
 
+## 1 月 2 日　经理 BP 分层返回
+
+`3dda9213`。原 UIHeroBanPick.OpenBPDetail、OpenRestraint 用 top 层打开，俱乐部按 Esc 先关顶层。现在[手动首禁](../Program/ESCUnity6/Builds/Session-20261226/Review-02-1459/Standalone/Screens/MobaCupDraftPending-zh-1280x720.png) → [详情对比](../Program/ESCUnity6/Builds/Session-20261226/Review-02-1459/Standalone/Screens/MobaCupDraftCompare-en-1920x1080.png)，名单或筛选展开时先收一级，再退回原入口。退出技巧克制页也保留本轮选择，不把预览当作提交。[英雄技巧](../Program/ESCUnity6/Builds/Session-20261226/Review-02-1459/Standalone/Screens/MobaCupBrowseSkills-zh-1280x720.png) · [返回](../Program/ESCUnity6/Builds/Session-20261226/Review-02-1459/Standalone/Screens/MobaCupPickGuideReturn-en-1920x1080.png)。[MobaCup、MobaCupNext 中英四段](unity6-jan02-draft-escape.sha256)，383 次指针操作、287 图，覆盖 Esc 对应方法和 uGUI Cancel 事件，实体键待验。
+
 ## 1 月 2 日　禁选两侧士气与已治疗的次局上场
 
 7ea3c87d 依原 UIBanPickNew、UIMoraleHint 及 UIMoraleDetail 接回两侧士气提示。本队可看原因，对手只显示档位。移开即关闭，建议和选手资料仍可点。[本队](../Program/ESCUnity6/Builds/Session-20261226/Review-02-1343/Standalone/Screens/MobaBenchNextDraftMorale-zh-1280x720.png) · [对手](../Program/ESCUnity6/Builds/Session-20261226/Review-02-1343/Standalone/Screens/MobaBenchNextRivalMorale-en-1920x1080.png)。

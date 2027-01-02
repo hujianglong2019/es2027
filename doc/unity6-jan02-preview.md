@@ -1,5 +1,15 @@
 # 1 月 2 日 Win64 阶段试玩
 
+## 14:58 版
+
+[普通程序](../Program/ESCUnity6/Builds/Preview-20270102-1458/Win64/ESportsClub.exe) · [完整 ZIP](../Program/ESCUnity6/Builds/Preview-20270102-1458/ESportsClub-Preview-20270102-1458-Win64.zip) · [校验](../Program/ESCUnity6/Builds/Preview-20270102-1458/ESportsClub-Preview-20270102-1458-Win64.zip.sha256) · [构建、桌面和存档清单](unity6-jan02-1458.sha256)
+
+`fd4a16f0`，输入 `06ed60c46289385b`。压缩包 153,034,297 字节，解压后 150 个文件与构建逐项相同。新增 [原版施工和秘书](unity6-original-import.md)、[赛后消耗](unity6-health-center.md)、[续约查本队](unity6-transfer-screens.md)、[生涯查对手](unity6-career-schedule.md)、[赵峰短信](unity6-career-invitations.md)、[观战五项说明](unity6-localization-review.md)，含此前的项目成员和收支分类。随后提交的经理 BP 返回、晚间网吧和团建查人尚未打入这版。
+
+本地解压副本，普通版 1280×720 简中，窗口截图随 Windows 缩放。两个进程都正常退出，游戏三项音量和进程音量均为零，共 30 张图。用发行版测试副本生成的 MOBA 档，从[预览](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-1458R/screens/r05-info.jpg)和[确认](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-1458R/screens/r06-confirm.jpg)进入 1 月 19 日，核对[休息室剩三天](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-1458R/screens/r10-rest.jpg)、[训练剩七天](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-1458R/screens/r13-training.jpg)。1 月 20 日[签约](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-1458R/screens/r16-sign.jpg) → [邮件明细](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-1458R/screens/r17-receipt.jpg) → [赛季流水](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-1458R/screens/r18-flow.jpg) → [联赛赞助明细](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-1458R/screens/r19-detail.jpg) → [原信](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-1458R/screens/r20-back.jpg)。旧施工支出 2,500，签约款 44,000，余额 341,500。
+
+关窗重启，选[继续游戏](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-1458R/screens/s03-manager.jpg)，同一名选手的[训练还剩六天](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-1458R/screens/s05-course.jpg)，[休息室剩两天](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-1458R/screens/s07-rest.jpg)。推进到 1 月 22 日从[完工信](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-1458R/screens/s09-advance.jpg)点进[俱乐部建设](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-1458R/screens/s10-finished.jpg)，一级休息室已运营，月维护费 313。原档副本、转换当日的手动档与静音设置均未变，续玩档只有一笔已付合同、一条施工记录，训练仍是 10101，余额仍为 341,500。未覆盖整季或全部版本的旧档。
+
 ## 14:12 版
 
 [普通程序](../Program/ESCUnity6/Builds/Preview-20270102-1412/Win64/ESportsClub.exe) · [完整 ZIP](../Program/ESCUnity6/Builds/Preview-20270102-1412/ESportsClub-Preview-20270102-1412-Win64.zip) · [桌面和包体 31 项校验](unity6-jan02-desktop-1412.sha256)

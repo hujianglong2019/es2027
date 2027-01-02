@@ -2858,6 +2858,10 @@ Player Register 改为 Player Registration，增加与同屏其他未开放服�
 
 中文原混有 1st、Kills/场、Assists/场，改用“第 1 名”“场均击杀”“场均助攻”。英语使用 Kills per match、Assists per match，按出场数选择 match 或 matches。MVP 分值按赛季总击杀加 0.3 倍总助攻、除以至少为一的总死亡数计算，改称“赛季评分”，不再写作逐场平均。只修显示和文字适配，原赛果与计算保留。[双语实屏与名次](unity6-league-competition.md)。
 
+## L251　MOBA 观战与录像的五项能力（2027 年 1 月 2 日）
+
+原 MobaUIPlayerInfo.PlayerSeleted 经 ShowAblility 打开 UITeamMemberItemAttribute，标题按发行资源 strings.lua 与 english.po。把“对线、补刀”改回“单杀、发育”，团战、意识、判断保留。英文为 Solo Kill、Teamfight、Farm、Awareness、Judgement。原 Laning 与 Last hitting 缩窄或改变了指标含义。悬停解释沿用训练页，切英雄及开启遮罩时收起，数值与评分未改。[实赛红方](../Program/ESCUnity6/Builds/Session-20261226/Review-02-1435/Standalone/Screens/MobaCupLiveRedAbility5-zh-1280x720.png) · [录像蓝方](../Program/ESCUnity6/Builds/Session-20261226/Review-02-1435/Standalone/Screens/MobaCupNextReplayBlueAbility1-en-1920x1080.png) · [四段 Win64 与 Editor](unity6-jan02-ability-hints.sha256)。
+
 ## L250　日历同日赛程与完赛数（2027 年 1 月 2 日）
 
 旧标题“AI 对局 / AI matches”、格内“AI 5/5”只说明后台模拟方式。实际入口可查当日其他俱乐部，分子是已结算场数。修订为“同日赛程 / Other matches”和“其他 5/5 / Other 5/5”。待赛不显示猜测比分。路径为经理日历 → 日期内右侧计数 → 对手 → 返回。[简中](../Program/ESCUnity6/Builds/Session-20261226/Review-02-1408/Standalone/Screens/MobaTableOtherMatches-zh-1280x720.png)、[英文](../Program/ESCUnity6/Builds/Session-20261226/Review-02-1408/Standalone/Screens/FpsTableCalendarBack-en-1920x1080.png)，4f41f11a 已过两项目两语言，详见[日历](unity6-calendar-meeting.md)。
