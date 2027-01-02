@@ -624,7 +624,9 @@ namespace ESportsClub.Club
             foreach (var step in capture(stage)) yield return step;
             var hint = GameObject.Find("Sponsor Star Hint");
             var text = hint?.transform.Find("content/content").GetComponent<Text>();
-            require(text != null && text.text == LegacyTitleGameSettings.Localize($"{level:F2}星", $"{level:F2} Stars") &&
+            string value = FormattableString.Invariant($"{level:F2}");
+            string suffix = LegacyTitleGameSettings.Localize("星", Mathf.RoundToInt(level * 100) == 100 ? " star" : " stars");
+            require(text != null && text.text == value + suffix &&
                 text.cachedTextGenerator.characterCountVisible == text.text.Length &&
                 hint.GetComponentsInChildren<Graphic>().All(g => !g.raycastTarget), stage + " two-decimal hint");
             if (select != null)

@@ -245,8 +245,9 @@ namespace ESportsClub.Club
                 hoveredStars = strip;
                 starHint.SetAsLastSibling();
                 starHint.gameObject.SetActive(true);
-                string value = Mathf.Clamp(level, 0, 5).ToString("F2");
-                LegacyOpeningTrainingHint.DisplayText(starHint, strip, Localize(value + "星", value + " Stars"));
+                string value = Mathf.Clamp(level, 0, 5).ToString("F2", System.Globalization.CultureInfo.InvariantCulture);
+                string unit = value == "1.00" ? " star" : " stars";
+                LegacyOpeningTrainingHint.DisplayText(starHint, strip, value + Localize("星", unit));
             };
             if (hoveredStars == strip)
                 hover.Show();
