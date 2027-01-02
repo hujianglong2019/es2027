@@ -2021,6 +2021,23 @@ namespace ESportsClub.Editor
                 InvokeRegionalCup(view, "Show", sample, Color.white, sample.OpeningDate);
                 Click("Open Season Finance");
                 Click("Finance Expense MatchRevenue");
+                var categories = canvas.GetComponentsInChildren<ScrollRect>().Single(s => s.name == "Finance Journal Categories");
+                var list = categories.content;
+                int matchIndex = Array.IndexOf(values, Enum.Parse(kinds, "MatchRevenue"));
+                string matchIncome = "Finance Category " + matchIndex;
+                const string matchExpense = "Finance Category MatchExpense";
+                Require(categories.verticalScrollbar != null && categories.vertical && !categories.horizontal &&
+                    list.childCount == values.Length + 1 && list.rect.height > categories.viewport.rect.height &&
+                    list.anchoredPosition.y + categories.viewport.rect.height >= list.rect.height - 1 &&
+                    list.Find(matchExpense + "/Cost").GetComponent<Text>().text == "-$1" &&
+                    list.Find(matchIncome + "/Cost").GetComponent<Text>().text == "+$1",
+                    "Reveal the final expense without netting out the separate positive match subtotal.");
+                for (int i = 0; i < list.childCount; i++)
+                {
+                    var item = (RectTransform)list.GetChild(i);
+                    Require(Mathf.Approximately(item.rect.height, 30) && Mathf.Approximately(item.anchoredPosition.y, -32 * i),
+                        "Use the original item height and gap throughout the scrollable category list.");
+                }
                 Require(Label("Finance Transaction 0 1").text == "Net match costs" &&
                     Label("Finance Transaction 0 2").text == "Net match result" &&
                     !canvas.GetComponentsInChildren<Text>().Any(t => t.name == "Finance Transaction 1 1"),
@@ -2031,15 +2048,23 @@ namespace ESportsClub.Editor
                     !canvas.GetComponentsInChildren<Text>().Any(t => t.name == "Finance Transaction 1 1"),
                     "The positive match row must only open credits.");
                 Click("All Finance Categories");
-                float previousBottom = 0.818f;
+                Require(list.anchoredPosition.y == 0, "All transactions must return to the first category.");
+                Click(matchExpense);
+                Require(Label("Finance Transaction 0 1").text == "Net match costs" &&
+                    !canvas.GetComponentsInChildren<Text>().Any(t => t.name == "Finance Transaction 1 1"),
+                    "From all transactions, select only the debit even when equal match proceeds exist.");
+                Click(matchIncome);
+                Require(Label("Finance Transaction 0 1").text == "Net match income" &&
+                    !canvas.GetComponentsInChildren<Text>().Any(t => t.name == "Finance Transaction 1 1"),
+                    "Switch directly from the debit to the positive match proceeds.");
                 for (int i = 0; i < values.Length; i++)
                 {
                     string name = $"Finance Category {i}";
-                    var bounds = (RectTransform)canvas.GetComponentsInChildren<Button>().Single(b => b.name == name).transform;
-                    Require(bounds.anchorMin.y >= 0 && bounds.anchorMax.y <= previousBottom &&
-                        bounds.anchorMax.y > bounds.anchorMin.y, "All finance categories must fit without overlapping.");
-                    previousBottom = bounds.anchorMin.y;
+                    var bounds = (RectTransform)list.Find(name);
                     Click(name);
+                    float top = bounds.anchoredPosition.y + list.anchoredPosition.y;
+                    Require(top <= 1 && top - bounds.rect.height >= -categories.viewport.rect.height - 1,
+                        "Keep the selected category inside the viewport.");
                     if (values.GetValue(i).ToString() is "OtherIncome" or "OtherExpense" or "ContractPenalty")
                     {
                         var kind = values.GetValue(i).ToString();

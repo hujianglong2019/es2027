@@ -31,7 +31,8 @@ namespace ESportsClub.Club
         private readonly Font font;
         private readonly Text opening, income, expense, net, closing, cutover, empty, transactionPage;
         private readonly Button priorPeriod, nextPeriod, priorPage, nextPage, allCategories;
-        private readonly Button[] categories = new Button[Enum.GetValues(typeof(Kind)).Length];
+        private readonly ScrollRect categoryScroll;
+        private readonly List<(Kind Kind, bool Credit, Button Overview, Button Journal)> categories = new();
         private readonly Text[][] transactions = new Text[8][];
         private readonly RectTransform receipt;
         private readonly Text receiptHeading, receiptLines, receiptTotal;
@@ -75,7 +76,6 @@ namespace ESportsClub.Club
         internal RectTransform CurrentReport { get; }
         private readonly Dropdown seasonPicker, journalPicker;
         private readonly Button earlier, later, details, backToOverview;
-        private readonly List<(Kind Kind, bool Credit, Button Button)> overviewRows = new();
 
         internal LegacyOpeningSeasonFinanceView(Transform parent, Font font, Action current, Action close)
         {
@@ -122,13 +122,6 @@ namespace ESportsClub.Club
             var option = seasonPicker.template.Find("Viewport/Content/Item/Item Background").GetComponent<Image>();
             option.enabled = true;
             option.color = seasonPicker.image.color;
-            foreach (var kind in LegacyOpeningFinanceLedger.OriginalIncome)
-                AddOverviewRow(kind, true);
-            foreach (var kind in LegacyOpeningFinanceLedger.OriginalExpense)
-                AddOverviewRow(kind, false);
-            // Separate treatment and negative net match proceeds follow the original seven expense rows.
-            AddOverviewRow(Kind.Treatment, false);
-            AddOverviewRow(Kind.MatchRevenue, false);
             card = Rect("Season Finance", shell, overview.anchorMin, overview.anchorMax);
             card.pivot = overview.pivot;
             card.sizeDelta = overview.sizeDelta;
@@ -157,15 +150,25 @@ namespace ESportsClub.Club
             Line("Finance Categories Heading", summary, "收支分类", 21, .045f, .91f, .97f, .99f);
             allCategories = CategoryButton("All Finance Categories", summary, "全部收支", () => ShowDetails(null, null));
             Fit((RectTransform)allCategories.transform, .015f, .818f, .985f, .9f);
-            for (int row = 0; row < categories.Length; row++)
-            {
-                int index = row;
-                categories[row] = CategoryButton($"Finance Category {row}", summary, "", () =>
-                {
-                    var key = CurrentCategories()[index].Key;
-                    ShowDetails(key, key == category ? incomeOnly : null);
-                });
-            }
+            // Copy the original season viewport and scrollbar before populating either list.
+            categoryScroll = UnityEngine.Object.Instantiate(overview.Find("Scroll ViewIncome").GetComponent<ScrollRect>(),
+                summary, false);
+            categoryScroll.name = "Finance Journal Categories";
+            Fit((RectTransform)categoryScroll.transform, .015f, .01f, .974f, .807f);
+            // The containing band already draws the background. The prefab's rotated copy is 515px wide.
+            categoryScroll.transform.Find("bg").gameObject.SetActive(false);
+            categoryScroll.verticalScrollbar.handleRect.parent.gameObject.SetActive(true);
+            categoryScroll.movementType = ScrollRect.MovementType.Clamped;
+            categoryScroll.scrollSensitivity = 32;
+            categoryScroll.content.sizeDelta = Vector2.zero;
+            categoryScroll.content.anchoredPosition = Vector2.zero;
+            foreach (var kind in LegacyOpeningFinanceLedger.OriginalIncome)
+                AddCategory(kind, true);
+            foreach (var kind in LegacyOpeningFinanceLedger.OriginalExpense)
+                AddCategory(kind, false);
+            // Separate treatment and negative net match proceeds follow the original seven expense rows.
+            AddCategory(Kind.Treatment, false);
+            AddCategory(Kind.MatchRevenue, false);
 
             var detail = Band("Finance Transactions", ledger, "bg", .325f, .09f, .995f, .695f);
             Line("Finance Transactions Heading", detail, "流水明细", 21, .023f, .91f, .96f, .99f);
@@ -425,7 +428,7 @@ namespace ESportsClub.Club
             return string.IsNullOrEmpty(leagueName) ? title : title + " · " + leagueName;
         }
 
-        private void AddOverviewRow(Kind kind, bool credit)
+        private void AddCategory(Kind kind, bool credit)
         {
             var viewport = overview.Find(credit ? "Scroll ViewIncome/Viewport" : "Scroll ViewPay/Viewport");
             var template = (RectTransform)viewport.Find(credit ? "Item (1)" : "Item (2)");
@@ -438,8 +441,22 @@ namespace ESportsClub.Club
             background.color = new Color(1, 1, 1, 0.09f);
             var button = row.gameObject.AddComponent<Button>();
             button.targetGraphic = background;
-            button.onClick.AddListener(() => ShowDetails(kind, kind == Kind.MatchRevenue ? credit : (bool?)null));
-            overviewRows.Add((kind, credit, button));
+            void Select() => ShowDetails(kind, credit);
+            button.onClick.AddListener(Select);
+
+            var content = categoryScroll.content;
+            string key = kind == Kind.MatchRevenue && !credit ? "MatchExpense" : ((int)kind).ToString();
+            var journal = CategoryButton("Finance Category " + key, content, "", Select, template);
+            var item = (RectTransform)journal.transform;
+            // UIFinance/SeasonFinance uses 30px items with a 2px gap in both UIScrollView2 lists.
+            float top = categories.Count == 0 ? 0 : content.sizeDelta.y + 2;
+            item.anchorMin = new Vector2(0, 1);
+            item.anchorMax = new Vector2(1, 1);
+            item.pivot = new Vector2(.5f, 1);
+            item.sizeDelta = new Vector2(0, template.rect.height);
+            item.anchoredPosition = new Vector2(0, -top);
+            content.sizeDelta = new Vector2(0, top + item.rect.height);
+            categories.Add((kind, credit, button, journal));
         }
 
         internal void ShowCurrent() => SelectTab(false);
@@ -498,10 +515,9 @@ namespace ESportsClub.Club
             Field("LossCal/Title").text = Localize("总支出", "Total expenses");
             Field("LossCal/Cost").text = Cash(-report.Expense);
 
-            var totals = report.Entries.GroupBy(entry => (entry.kind, IsCredit(entry)))
-                .ToDictionary(group => group.Key, group => group.Sum(entry => entry.amount));
+            var totals = Totals(report);
             int credits = 0, debits = 0;
-            foreach (var (kind, credit, button) in overviewRows)
+            foreach (var (kind, credit, button, _) in categories)
             {
                 int index = credit ? credits++ : debits++;
                 var row = (RectTransform)button.transform;
@@ -532,7 +548,7 @@ namespace ESportsClub.Club
             pageIndex = page;
             card.gameObject.SetActive(true);
             backToOverview.GetComponentInChildren<Text>().text = Localize("返回赛季总览", "Back to season overview");
-            Refresh();
+            Refresh(revealCategory: true);
         }
 
         internal void ClosePrizeClub() => closePrizeClub?.Invoke();
@@ -561,7 +577,7 @@ namespace ESportsClub.Club
             category = null;
             incomeOnly = null;
             pageIndex = 0;
-            Refresh();
+            Refresh(revealCategory: true);
         }
 
         private void MovePage(int offset)
@@ -572,10 +588,9 @@ namespace ESportsClub.Club
 
         private LegacyOpeningFinanceLedger.SeasonReport Report() => league.FinanceLedger.Report(periods[periodIndex], day);
 
-        private IGrouping<Kind, LegacyOpeningFinanceLedger.Entry>[] CurrentCategories() => Group(Report());
-
-        private static IGrouping<Kind, LegacyOpeningFinanceLedger.Entry>[] Group(LegacyOpeningFinanceLedger.SeasonReport report) =>
-            report.Entries.GroupBy(entry => entry.kind).OrderBy(group => group.Key).ToArray();
+        private static Dictionary<(Kind, bool), long> Totals(LegacyOpeningFinanceLedger.SeasonReport report) =>
+            report.Entries.GroupBy(entry => (entry.kind, IsCredit(entry)))
+                .ToDictionary(group => group.Key, group => group.Sum(entry => entry.amount));
 
         private static int Occurrence(CashEntry[] entries, int index)
         {
@@ -634,7 +649,7 @@ namespace ESportsClub.Club
             return -1;
         }
 
-        private void Refresh(bool restorePosition = false)
+        private void Refresh(bool restorePosition = false, bool revealCategory = false)
         {
             receipt.gameObject.SetActive(false);
             ledger.gameObject.SetActive(true);
@@ -658,25 +673,31 @@ namespace ESportsClub.Club
                 LegacyTitleGameSettings.Localize("旧档余额调整 ", "Legacy balance adjustment ") + Cash(report.LegacyAdjustment, true);
 
             allCategories.image.color = category == null ? ActiveColor : ButtonColor;
-            var summary = Group(report);
-            float step = Mathf.Min(0.085f, 0.79f / Math.Max(1, summary.Length));
-            for (int index = 0; index < categories.Length; index++)
+            allCategories.transform.Find("Title").GetComponent<Text>().text = Localize("全部收支", "All transactions");
+            var totals = Totals(report);
+            categoryScroll.StopMovement();
+            if (revealCategory && category == null)
+                categoryScroll.content.anchoredPosition = Vector2.zero;
+            foreach (var (kind, credit, _, button) in categories)
             {
-                var button = categories[index];
-                button.gameObject.SetActive(index < summary.Length);
-                if (index >= summary.Length)
-                    continue;
-                var group = summary[index];
-                float top = 0.807f - index * step;
-                var bounds = (RectTransform)button.transform;
-                Fit(bounds, .015f, top - step * .93f, .985f, top);
-                button.image.color = group.Key == category ? ActiveColor : ButtonColor;
-                bool? credit = group.Key == category ? incomeOnly : null;
-                long subtotal = group.Where(entry => credit == null || (IsCredit(entry)) == credit).Sum(entry => entry.amount);
-                button.transform.Find("Title").GetComponent<Text>().text = CategoryName(group.Key, credit);
+                bool selected = kind == category && (incomeOnly == null || incomeOnly == credit);
+                button.image.color = selected ? ActiveColor : ButtonColor;
+                button.interactable = totals.TryGetValue((kind, credit), out long subtotal);
+                var title = button.transform.Find("Title").GetComponent<Text>();
+                title.text = CategoryName(kind, credit);
+                title.color = button.interactable ? Color.white : Muted;
                 var amount = button.transform.Find("Cost").GetComponent<Text>();
                 amount.text = Cash(subtotal, true);
                 amount.color = subtotal > 0 ? IncomeColor : subtotal < 0 ? ExpenseColor : Muted;
+                if (selected && revealCategory)
+                {
+                    var row = (RectTransform)button.transform;
+                    float top = -row.anchoredPosition.y;
+                    float bottom = top + row.rect.height;
+                    float offset = Mathf.Clamp(categoryScroll.content.anchoredPosition.y,
+                        Mathf.Max(0, bottom - categoryScroll.viewport.rect.height), top);
+                    categoryScroll.content.anchoredPosition = new Vector2(0, offset);
+                }
             }
 
             var entries = report.Entries.Where(entry => (category == null || entry.kind == category) &&
@@ -1330,10 +1351,11 @@ namespace ESportsClub.Club
             return button;
         }
 
-        private Button CategoryButton(string name, RectTransform parent, string caption, Action click)
+        private Button CategoryButton(string name, RectTransform parent, string caption, Action click,
+            RectTransform source = null)
         {
             // Use the season report's UIClubFinanceIncomeItem columns even in the narrow journal list.
-            var source = (RectTransform)overview.Find("Scroll ViewIncome/Viewport/Item (1)");
+            source ??= (RectTransform)overview.Find("Scroll ViewIncome/Viewport/Item (1)");
             var item = UnityEngine.Object.Instantiate(source, parent, false);
             item.gameObject.SetActive(true);
             var button = item.gameObject.AddComponent<Button>();

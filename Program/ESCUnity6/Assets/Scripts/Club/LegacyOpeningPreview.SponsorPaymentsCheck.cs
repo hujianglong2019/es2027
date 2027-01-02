@@ -4,6 +4,7 @@ using System.Collections;
 using System.IO;
 using System.Linq;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace ESportsClub.Club
@@ -78,6 +79,28 @@ namespace ESportsClub.Club
                 yield return null;
                 press("Open League Payment Ledger");
                 foreach (var step in capture("Ledger" + i)) yield return step;
+                var income = button("Finance Category 0");
+                var categories = income.GetComponentInParent<ScrollRect>();
+                require(categories.name == "Finance Journal Categories" && categories.verticalScrollbar.isActiveAndEnabled &&
+                    categories.verticalScrollbar.handleRect.gameObject.activeInHierarchy &&
+                    categories.verticalNormalizedPosition > .99f && income.IsInteractable() &&
+                    income.transform.Find("Title").GetComponent<Text>().text ==
+                        LegacyTitleGameSettings.Localize("赞助收入", "Sponsorship"),
+                    "The paid renewal must reveal the first original income category.");
+                var pointer = LetterPointer(income, require);
+                pointer.scrollDelta = Vector2.down;
+                ExecuteEvents.ExecuteHierarchy(income.gameObject, pointer, ExecuteEvents.scrollHandler);
+                yield return null;
+                require(categories.verticalNormalizedPosition is > .01f and < .99f,
+                    "Use the wheel over the category itself to scroll the journal.");
+                LetterPointer(categories.verticalScrollbar.handleRect.GetComponent<Image>(), require);
+                categories.verticalScrollbar.value = 0;
+                foreach (var step in capture("ExpenseCategories" + i)) yield return step;
+                var expense = categories.content.Find("Finance Category MatchExpense").GetComponent<Button>();
+                LetterPointer(expense, require);
+                require(expense.transform.Find("Title").GetComponent<Text>().text ==
+                        LegacyTitleGameSettings.Localize("比赛净支出", "Net match costs") &&
+                    categories.verticalNormalizedPosition < .01f, "Reach the final expense without changing the active filter.");
                 var transaction = home.GetComponentsInChildren<Button>().Single(b =>
                     b.name.StartsWith("Finance Transaction ", StringComparison.Ordinal) &&
                     b.GetComponent<Text>()?.text == "> " +
@@ -90,6 +113,15 @@ namespace ESportsClub.Club
                     details.text.Contains(LegacyTitleGameSettings.FormatDate(day)), "Keep the issue and posting dates distinct.");
                 press("Back To Season Report");
                 yield return null;
+                require(categories.verticalNormalizedPosition < .01f && transaction.GetComponent<Text>().text.StartsWith("> ") &&
+                    league.Balance == expected, "Returning to the same renewal must not reset the category scroll or post cash.");
+                press("All Finance Categories");
+                yield return null;
+                require(categories.verticalNormalizedPosition > .99f, "All transactions should reveal the first category.");
+                ClickStandalone(income);
+                yield return null;
+                require(transaction.GetComponent<Text>().text.StartsWith("> "),
+                    "Selecting sponsorship again must still identify the same payment.");
                 press("Close Finance");
                 foreach (var step in capture("Return" + i)) yield return step;
                 require(Selected(i) && league.Balance == expected, "Return to the matching paid row.");
