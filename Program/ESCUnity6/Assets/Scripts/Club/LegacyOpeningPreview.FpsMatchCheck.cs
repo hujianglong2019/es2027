@@ -6,6 +6,8 @@ using ESportsClub.Simulation;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
+using Email = ESportsClub.Club.LegacyOpeningSettings.EmailType;
+using Kind = ESportsClub.Club.LegacyOpeningFinanceLedger.Kind;
 
 namespace ESportsClub.Club
 {
@@ -893,6 +895,126 @@ namespace ESportsClub.Club
             Debug.Log($"FPS decider settled once: {result.PlayerRounds}-{result.OpponentRounds}, " +
                 $"won {won}, bonus {bill.bonus}, net {bill.Net}, credit +3, uses {uses}->{remaining}, " +
                 $"series morale {result.SeriesMorale} for {result.MatchMorale.Length} players.");
+            foreach (var step in CheckFpsCupChampionship(press, button, capture, require))
+                yield return step;
+        }
+
+        private IEnumerable CheckFpsCupChampionship(Action<string> press, Func<string, Button> button,
+            Func<string, IEnumerable> capture, Action<bool, string> require)
+        {
+            // The live decider can go either way. Use controlled scores on a separate Cruise Challenge draw.
+            const int cupId = 1004, prize = 30000, points = 10;
+            var state = CreateShopClub(1729);
+            state.ManagerTutorial.SetEnabled(false);
+            state.Settings.SetEmailEnabled(Email.MatchResult, false);
+            state.Settings.SetEmailEnabled(Email.PlayerExtraPotential, false);
+            state.Settings.SetEmailEnabled(Email.LeagueSponsorGet, false);
+            state.Settings.SetEmailEnabled(Email.CupSponsorRemind, false);
+            state.Settings.SetEmailEnabled(Email.CupSecretaryEnd, true);
+            state.Settings.SetEmailAutoConfirmed(Email.CupSecretaryEnd, false);
+            var cup = state.GetOpeningCup(cupId);
+            var first = cup.FirstDay;
+            var semiDay = first.AddDays(1);
+            var finalDay = cup.LastDay;
+            var delivery = finalDay.AddDays(1);
+            require(cup.Register(state.OpeningDate), "Register for the 2017 Cruise Challenge.");
+            LegacyOpeningLeague.PlayerFixture Due(DateTime day) => state.GetDuePlayerFixture(day, _ => false);
+            var qualifier = Due(first);
+            require(qualifier?.CompetitionId == cupId && qualifier.BestOf == 1, "Start with the BO1 qualifier.");
+            var sponsors = state.CupSponsors;
+            sponsors.ProcessCalendarDay(first);
+            var offer = sponsors.Offers(0).First(item => sponsors.Terms(item, qualifier).Cash > 0);
+            var terms = sponsors.Terms(offer, qualifier);
+            require(sponsors.TrySignForCup(qualifier, 0, offer.Id, first), "Sign an eligible regional sponsor.");
+            int uses = sponsors.Active(0).Remaining;
+            // Check the lock before the first score. A recorded map also blocks selection on its own.
+            sponsors.Lock(qualifier);
+            require(!sponsors.TrySelect(qualifier, -1) && state.TryRecordFpsMatch(qualifier, 1729, 16, 9),
+                "The qualifier must keep the signed contract.");
+            var friendly = Due(semiDay);
+            require(friendly?.IsFriendly == true && state.TryRecordFpsMatch(friendly, 1729, 16, 9) &&
+                sponsors.Active(0).Remaining == uses, "Play the same-day friendly without consuming a cup contract.");
+            var semi = Due(semiDay);
+            int[] maps = { 1, 2, 3 };
+            require(semi?.CompetitionId == cupId && state.TrySetFpsSeriesMaps(semi, maps) &&
+                state.TryRecordFpsMatch(semi, 1729, 16, 9, 1) && state.TryRecordFpsMatch(semi, 1730, 9, 16, 2) &&
+                Due(finalDay) == null, "A split semifinal must leave the final unseeded.");
+            static LegacyOpeningLeague Restore(string json) =>
+                JsonUtility.FromJson<LegacyOpeningSave.Checkpoint>(json).Restore().League;
+            state = Restore(JsonUtility.ToJson(state.CaptureCheckpoint(semiDay)));
+            semi = Due(semiDay);
+            require(semi?.CompetitionId == cupId && state.GetFpsSeriesScore(semi) == (1, 1) &&
+                state.CupSponsors.Selected(semi) == 0 && !state.CupSponsors.TrySelect(semi, -1) &&
+                state.TryRecordFpsMatch(semi, 1731, 16, 9, 3), "Resume the locked semifinal and reach the final.");
+            var final = Due(finalDay);
+            require(final?.CompetitionId == cupId && state.CupSponsors.Selected(final) == 0 &&
+                state.TrySetFpsSeriesMaps(final, maps) && state.TryRecordFpsMatch(final, 1732, 16, 9, 1) &&
+                state.TryRecordFpsMatch(final, 1733, 16, 9, 2), "Win the best-of-three final under the same contract.");
+            state.AdvanceOpeningCupThrough(finalDay);
+            require(state.GetOpeningCup(cupId).FinalRank() == 1 && state.CupSponsors.Active(0).Remaining == uses &&
+                state.CupRewards.ForEdition(cupId, delivery) == null, "Wait for the day after the final to settle.");
+            long balance = state.Balance;
+            int score = state.CupPoints;
+            const string claim = "Confirm Cup Reward";
+            foreach (bool paid in new[] { false, true })
+            {
+                state.AdvanceOpeningCupThrough(delivery);
+                var award = state.CupRewards.ForEdition(cupId, delivery);
+                var receipt = state.CupSponsors.Receipt(cupId, 1, delivery);
+                require(award?.Rank == 1 && award.IsClaimed == paid && award.Points == points &&
+                    award.SponsorCash == terms.Cash && award.Cash == prize + terms.Cash &&
+                    receipt.Sponsor?.Id == offer.Id && receipt.Target == terms.Rank && receipt.Bonus == terms.Cash &&
+                    state.CupSponsors.Active(0).Remaining == uses - 1, "Settle one sponsor use for the winning edition.");
+                var view = Instantiate(Resources.Load<LegacyOpeningHomeView>("UI/Club/game_main"), transform, false);
+                home.gameObject.SetActive(false);
+                try
+                {
+                    view.Show(state, delivery);
+                    yield return null;
+                    if (button("Close Mailbox") == null)
+                    {
+                        var nav = view.GetComponentsInChildren<LegacyOpeningHomeNav>().Single(n => n.name == "email");
+                        ClickStandalone(nav.GetComponentInChildren<Button>());
+                        yield return null;
+                    }
+                    var row = view.GetComponentsInChildren<LegacyOpeningMailGroup>()
+                        .Single(group => group.name == "Cup Reward Mail").Row;
+                    ScrollTo(row);
+                    yield return null;
+                    ClickStandalone(row.GetComponent<Button>());
+                    yield return null;
+                    string Label(string name) => view.GetComponentsInChildren<Text>().Single(label => label.name == name).text;
+                    require(award.IsRead && (button(claim) == null) == paid && Label("Cup Reward Points") == "+10",
+                        "Reopen the champion statement with its correct claim status and regional points.");
+                    string checkpoint = null;
+                    if (!paid)
+                    {
+                        require(state.Balance == balance && state.CupPoints == score, "Reading must not pay a manual award.");
+                        foreach (var step in capture("ChampionPending")) yield return step;
+                        view.CheckpointChanged += date => checkpoint = JsonUtility.ToJson(state.CaptureCheckpoint(date));
+                        press(claim);
+                        yield return null;
+                        require(checkpoint != null && button(claim) == null, "Claiming must checkpoint the paid letter.");
+                    }
+                    var entries = state.FinanceLedger.Report(state.OpeningDate, delivery).Entries
+                        .Where(entry => state.CupRewards.RecordedAward(entry) == award).ToArray();
+                    require(Label("Cup Reward Status") == LegacyTitleGameSettings.Localize("奖励已入账", "Reward credited") &&
+                        award.ClaimedOn == delivery && !state.CupRewards.TryClaimOn(award, delivery) &&
+                        state.Balance == balance + prize + terms.Cash && state.CupPoints == score + points &&
+                        entries.Length == 2 && entries.Any(e => e.kind == Kind.TournamentPrize && e.amount == prize) &&
+                        entries.Any(e => e.kind == Kind.Sponsorship && e.amount == terms.Cash),
+                        "Credit the cup prize, sponsor bonus and points only once across a checkpoint.");
+                    foreach (var step in capture(paid ? "ChampionReopened" : "ChampionPaid")) yield return step;
+                    if (!paid) state = Restore(checkpoint);
+                }
+                finally
+                {
+                    view.gameObject.SetActive(false);
+                    Destroy(view.gameObject);
+                    home.gameObject.SetActive(true);
+                }
+            }
+            Debug.Log($"FPS Cruise Challenge credited once after reload: prize {prize}, sponsor {terms.Cash}, points {points}.");
         }
 
         private IEnumerable InspectManagerMatchLoading(LegacyOpeningLeague.PlayerFixture fixture, bool fps,
