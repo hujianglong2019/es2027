@@ -204,6 +204,49 @@ namespace ESportsClub.Editor
         }
 
         // Four isolated Unity 5 SaveData fixtures carry 500 fans and 2,000 G. The original GetSalary adds 4,700.
+        private static DateTime ExerciseBeforeQualifier(object career, Func<object> reload, string input, string path)
+        {
+            string label = Path.GetFileNameWithoutExtension(input);
+            var date = new DateTime(2017, 4, int.Parse(label.Substring(5, 2)));
+            bool noon = label.EndsWith("Noon", StringComparison.Ordinal);
+            int Money(object state) => (int)ReadRegionalCup(state, "Money");
+            float Experience(object state) => (float)InvokeRegionalCup(state, "AccumulatedExperience", 0);
+            float start = Experience(career);
+            Require((DateTime)ReadRegionalCup(career, "Date") == date && Money(career) == 2000 &&
+                (int)ReadRegionalCup(career, "CareerFans") == 500 &&
+                (bool)ReadRegionalCup(career, "IsNoonFreeTime") == noon &&
+                (bool)ReadRegionalCup(career, "CanVisitFreeTime") &&
+                !(bool)ReadRegionalCup(career, "QualifiedForPreliminaries"),
+                "An imported free period may not prepay the salary or assume a qualification.");
+            var qualifier = new DateTime(2017, 4, 15);
+            LegacyPlayerCareerAprilValidation.Reach(career, qualifier, "PracticeLineup", path);
+            var lineup = reload();
+            Require(Money(lineup) == 2000 && !(bool)ReadRegionalCup(lineup, "QualifiedForPreliminaries") &&
+                (string)ReadRegionalCup(ReadRegionalCup(lineup, "Node"), "id") == "qualifier:lineup" &&
+                Mathf.Approximately(Experience(lineup) - start, date.Day switch
+                {
+                    11 => 18.4f, 12 => 11.2f, 13 => 7.2f, _ => 0f
+                }),
+                "Replay only the remaining training days and reach the unplayed FFG qualifier.");
+            Debug.Log($"Before qualifier {label}: 2,000 G, {Experience(lineup) - start} new experience, FFG lineup.");
+            if (label != "April11Noon")
+                return qualifier;
+
+            LegacyPlayerCareerLiveValidation.WinImportedQualifier(path);
+            var winner = reload();
+            Require(Money(winner) == 2500 && (bool)ReadRegionalCup(winner, "QualifiedForPreliminaries") &&
+                !(bool)InvokeRegionalCup(winner, "ConfirmPracticeResult"), "A reloaded qualifier pays the prize once.");
+            var payday = new DateTime(2017, 4, 18);
+            LegacyPlayerCareerAprilValidation.Reach(winner, payday, "CalendarNoonFree", path);
+            var paid = reload();
+            Require((bool)ReadRegionalCup(paid, "QualifiedForPreliminaries") && Money(paid) == 7200 &&
+                (int)ReadRegionalCup(paid, "CareerSalary") == 4700, "Retain the qualifier and pay a single salary.");
+            LegacyPlayerCareerAprilValidation.Reach(paid, payday.AddDays(1), "CalendarNoonFree", path);
+            Require(Money(reload()) == 7200, "Do not repeat either receipt after the first payday.");
+            Debug.Log("Imported qualifier and first payday reloaded: 2,000 + 500 + 4,700 G.");
+            return payday.AddDays(1);
+        }
+
         private static DateTime ExerciseFirstWeekend(object career, Func<object> reload, string input, string path)
         {
             string label = Path.GetFileNameWithoutExtension(input);
@@ -483,6 +526,10 @@ namespace ESportsClub.Editor
                 var feedSlots = string.IsNullOrEmpty(feed) ? Array.Empty<string>() :
                     new[] { "Social", "FuturePost", "InvalidAmount", "Unknown" }
                         .Select(label => Path.Combine(feed, label + ".savCareer")).ToArray();
+                string early = Environment.GetEnvironmentVariable("ES2027_STORY_BEFORE_QUALIFIER");
+                var earlySlots = string.IsNullOrEmpty(early) ? Array.Empty<string>() :
+                    Enumerable.Range(11, 5).SelectMany(day => new[] { "Noon", "Evening" }
+                        .Select(period => Path.Combine(early, $"April{day}{period}.savCareer"))).ToArray();
                 string weekend = Environment.GetEnvironmentVariable("ES2027_STORY_FIRST_WEEKEND");
                 var weekendSlots = string.IsNullOrEmpty(weekend) ? Array.Empty<string>() :
                     new[] { "April16Noon", "April16Evening", "April17Noon", "April17Evening" }
@@ -492,7 +539,7 @@ namespace ESportsClub.Editor
                 string noodles = Meal("Noodles"), diner = Meal("Diner"), invalidMeal = Meal("Invalid");
                 var extra = new[] { trade, orders, invite, phone, queue, mentor, high, low, noodles, diner, invalidMeal }
                     .Where(file => !string.IsNullOrEmpty(file)).Concat(places).Concat(noonPlaces)
-                    .Concat(weekendSlots).Concat(feedSlots).ToArray();
+                    .Concat(weekendSlots).Concat(feedSlots).Concat(earlySlots).ToArray();
                 var originals = Directory.EnumerateFiles(fixtures, "*.savCareer").OrderBy(path => path).Concat(extra);
                 foreach (string original in originals)
                 {
@@ -515,6 +562,13 @@ namespace ESportsClub.Editor
                     {
                         Require(ReadRegionalCup(slot, "Open") == null && before.SequenceEqual(File.ReadAllBytes(path)),
                             "A future post, unknown caption or mismatched fan reward must not create a playable slot.");
+                        unsupported++;
+                        continue;
+                    }
+                    if (earlySlots.Skip(8).Contains(original))
+                    {
+                        Require(ReadRegionalCup(slot, "Open") == null && before.SequenceEqual(File.ReadAllBytes(path)),
+                            "No free period is available on the qualifier day.");
                         unsupported++;
                         continue;
                     }
@@ -543,6 +597,11 @@ namespace ESportsClub.Editor
                     {
                         string file = Path.Combine(profile, (string)ReadRegionalCup(ReadRegionalCup(entry, "Store"), "FileName"));
                         date = ExerciseImportedFeed(resumed, () => Resume(entry), file);
+                    }
+                    else if (earlySlots.Contains(original))
+                    {
+                        string file = Path.Combine(profile, (string)ReadRegionalCup(ReadRegionalCup(entry, "Store"), "FileName"));
+                        date = ExerciseBeforeQualifier(resumed, () => Resume(entry), original, file);
                     }
                     else if (weekendSlots.Contains(original))
                     {

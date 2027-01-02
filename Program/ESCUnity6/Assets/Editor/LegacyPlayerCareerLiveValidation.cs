@@ -302,6 +302,28 @@ namespace ESportsClub.Editor
             finally { UnityEngine.Random.state = random; }
         }
 
+        internal static void WinImportedQualifier(string path)
+        {
+            var random = UnityEngine.Random.state;
+            try
+            {
+                int seed = Prepare(Load(path), 1, true);
+                object career = Load(path);
+                object match = typeof(LegacyPlayerCareerQualifierValidation).GetMethod("OpenMatch", Static)
+                    .Invoke(null, new object[] { career, seed });
+                LegacyCareerPracticeMatchValidation.ResolveMatch(match, focusFire: true);
+                if (((LegacyMobaMatchClock.Finish)Property(match, "Result")).WinnerSide != 0)
+                    throw new InvalidOperationException("The imported FFG lineup did not qualify.");
+                Invoke(career, "RecordPracticeResult", match);
+                career = Load(path);
+                if ((int)Property(career, "Money") != 2000)
+                    throw new InvalidOperationException("Do not pay the qualifier prize before confirmation.");
+                Invoke(career, "ConfirmPracticeResult");
+                Debug.Log($"Imported qualifier won: seed {seed}, {Property(match, "TickCount")} ticks.");
+            }
+            finally { UnityEngine.Random.state = random; }
+        }
+
         internal static void VerifyImportedMatch(string path, DateTime date)
         {
             var random = UnityEngine.Random.state;

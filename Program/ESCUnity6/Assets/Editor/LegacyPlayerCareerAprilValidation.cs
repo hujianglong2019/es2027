@@ -376,7 +376,8 @@ namespace ESportsClub.Editor
                     case "TrainingResult":
                         float before = (float)Call(career, "AccumulatedExperience", 0);
                         Do(career, "SettleTraining");
-                        float expected = date.Day is 20 or 24 or 27 ? 7.2f : 4f;
+                        // The last dialogue option also gives the player the April 12 and 14 bonus.
+                        float expected = date.Day is 12 or 14 or 20 or 24 or 27 ? 7.2f : 4f;
                         Require(Mathf.Approximately((float)Call(career, "AccumulatedExperience", 0) - before, expected),
                             $"{date:MM/dd} must settle the correct authored training experience.");
                         break;

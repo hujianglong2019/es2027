@@ -200,7 +200,7 @@ namespace ESportsClub.Club
             float afterLaterLadder = save.ladder.history?.Skip(save.qualifier.priorLadderGames).Sum(receipt => LadderExperienceValue(save, receipt, 0)) ?? 0;
             float afterLaterFriendlies = save.eveningPractice.receipts?.Where(receipt => receipt.dayOffset > QualifierDayOffset)
                 .Sum(receipt => ExperienceFor(save, receipt, 0)) ?? 0;
-            float afterLaterTraining = CalendarTrainingPlanExperience(save.calendar, CareerCalendar.authoredDays.Length) +
+            float afterLaterTraining = CalendarTrainingPlanExperience(save.calendar, TrainingHistoryCount(save, QualifierDayOffset)) +
                 AprilExperience(save, 0) + MayExperience(save, 0) + QuizExperience(save, 0, QualifierDayOffset);
             float afterMatch = AccumulatedExperience(save, 0) - afterLaterLadder - afterLaterFriendlies - afterLaterTraining -
                 QualifierExperience(save.april.preliminary, 0) - QualifierExperience(save.may.knockout, 0) - QualifierExperience(save.may.acGame, 0) - QualifierExperience(save.may.june.ibox, 0) -
@@ -224,7 +224,7 @@ namespace ESportsClub.Club
         {
             var match = save.qualifier;
             bool wonStage = save.node.StartsWith(QualifierWin, StringComparison.Ordinal) ||
-                ImportDay(save) == 0 && save.calendar.dayOffset > QualifierDayOffset;
+                ImportDay(save) < QualifierDayOffset && save.calendar.dayOffset > QualifierDayOffset;
             bool lostStage = save.node.StartsWith(QualifierLoss, StringComparison.Ordinal);
             if (!wonStage && !lostStage)
                 return match.seed == 0 && match.hero == 0 && match.priorLadderGames == 0 &&

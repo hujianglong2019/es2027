@@ -755,12 +755,13 @@ namespace ESportsClub.Club
             if (april.earlyTrainingAwards is { Length: > 0 } earlyAwards)
             {
                 const int player = 1, teammate = 1 << 18;
-                if (ImportDay(save) > 0 || earlyAwards.Length != EarlyTrainingDays.Length ||
+                if (earlyAwards.Length != EarlyTrainingDays.Length ||
                     (earlyAwards[0] & ~(player | teammate)) != 0 || earlyAwards[0] == (player | teammate) ||
                     (earlyAwards[1] & ~(player | teammate)) != 0)
                     return false;
                 for (int index = 0; index < earlyAwards.Length; index++)
-                    if (earlyAwards[index] != 0 && date < EarlyTrainingDays[index])
+                    if (earlyAwards[index] != 0 &&
+                        (EarlyTrainingDays[index] <= ImportDay(save) || date < EarlyTrainingDays[index]))
                         return false;
             }
             if (date <= SalaryDayOffset)

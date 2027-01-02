@@ -320,7 +320,9 @@ namespace ESportsClub.Club
         }
 
         // The first regular weekend starts after the qualifier. Its noon and evening saves predate payday.
-        private static bool CanImportFreeTime(int day, bool noon) => day >= QualifierWeekendOffset &&
+        // April 11–14 already have the regular noon and evening periods. On the 15th
+        // both slots belong to the qualifier, even if a copy still points at the dorm.
+        private static bool CanImportFreeTime(int day, bool noon) => day >= 1 &&
             day < FinalDay && !IsOfficialDay(day) && (!noon || day != MayInterviewDay && day != JuneLadderDay);
 
         private static bool ValidImportedSkills(Checkpoint save, ImportedMember member)
