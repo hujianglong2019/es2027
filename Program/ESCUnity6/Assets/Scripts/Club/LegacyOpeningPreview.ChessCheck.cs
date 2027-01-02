@@ -616,6 +616,7 @@ namespace ESportsClub.Club
             press("Player Career Chess Talent");
             yield return null;
             CheckChessSelection(button("Player Career Chess Talent").transform, require);
+            CheckCircle("Original Chess Cast Range", active.Location, 1f);
             press("Player Career Chess Current Hero");
             yield return null;
             require(button("Show Career Combatant Base") != null, "Current hero did not open the original battle panel.");
@@ -687,9 +688,25 @@ namespace ESportsClub.Club
             CheckMarkers(caster);
             press("Player Career Chess Talent");
             yield return null;
-            var self = board.Capture().ActivePiece.Location;
-            require(board.GetLegalTalentTargets().Contains(self), "The shield must be usable on the caster.");
+            var beforeShield = board.Capture().ActivePiece;
+            var self = beforeShield.Location;
+            CheckCircle("Original Chess Cast Range", self, 1f);
+            var adjacentAlly = board.Capture().Pieces.Single(piece => piece.Side == beforeShield.Side &&
+                (piece.Location - self).sqrMagnitude == 1);
+            Aim(adjacentAlly.Location);
+            Tap(adjacentAlly.Location);
+            require(board.GetLegalTalentTargets().SequenceEqual(new[] { self }) &&
+                GameObject.Find("Original Chess Effect Area") == null &&
+                GameObject.Find("Player Career Chess Target Hint").GetComponent<Text>().text.Contains(
+                    LegacyTitleGameSettings.Localize("点击自己的英雄", "Click your hero")),
+                "An adjacent ally inside the ring must not receive a self shield.");
+            foreach (var item in WaitForScreen(snapshot("ChessShieldRange"))) yield return item;
+            press("Player Career Chess Move");
+            require(GameObject.Find("Original Chess Cast Range") == null && board.LastTalent == null &&
+                board.Capture().ActivePiece.Spirit == beforeShield.Spirit, "Canceling shield aim must be free.");
+            press("Player Career Chess Talent");
             Aim(self);
+            CheckCircle("Original Chess Cast Range", self, 1f);
             require(Tip(caster).gameObject.activeInHierarchy, "The shield must aim at its caster immediately.");
             foreach (var step in WaitForTargetAnimation()) yield return step;
             RequireTip(caster, false);

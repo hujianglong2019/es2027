@@ -132,6 +132,8 @@ namespace ESportsClub.Simulation
 
         internal float? ActiveTalentRange => TryTalent(ActiveTalentId, out var talent)
             ? CastRange(actors[activeIndex].Participant, talent) : null;
+        // ShowSkill draws the authored radius even when only the caster can be selected.
+        internal float? ActiveTalentRingRadius => TryTalent(ActiveTalentId, out var talent) ? talent.Range : null;
         internal TalentTarget? ActiveTalentTarget => TryTalent(ActiveTalentId, out var talent) ? talent.Target : null;
         internal float ActiveTalentArea => TryTalent(ActiveTalentId, out var talent) &&
             talent.Target == TalentTarget.EnemyArea ? talent.Area : 0f;

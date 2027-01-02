@@ -1159,9 +1159,11 @@ namespace ESportsClub.Club
                 float area = casting ? board.ActiveTalentArea : 0f;
                 if (hovered.HasValue)
                     recipients = casting ? board.PreviewTalentTargets(hovered.Value) : new[] { hovered.Value };
-                stage.HighlightSkill(frame, range, targets, hovered, area, recipients);
+                stage.HighlightSkill(frame, casting ? board.ActiveTalentRingRadius : range, targets, hovered, area, recipients);
                 string action = casting ? talentName.text : attackName.text;
                 string prompt = targets.Count == 0 ? Localize("无可选目标", "No valid targets") :
+                    !hovered.HasValue && casting && board.ActiveTalentTarget == TalentTarget.Self ?
+                        Localize("点击自己的英雄", "Click your hero") :
                     !hovered.HasValue ? Localize("选择目标", "Select a target") :
                     Localize($"目标 {recipients.Count} 人", recipients.Count == 1 ? "1 target" : $"{recipients.Count} targets");
                 if (!casting && hovered.HasValue)
