@@ -1,52 +1,101 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using UnityEngine;
 using UnityEngine.UI;
-using static ESportsClub.Club.LegacyOpeningScheduleView;
+using Panel = ESportsClub.Club.LegacyOpeningSocialPanel;
+using Team = ESportsClub.Club.LegacyOpeningLeague.LeagueTeam;
+using static ESportsClub.Club.LegacyTitleGameSettings;
 
 namespace ESportsClub.Club
 {
+    // The calendar links to the other fixtures on the same date. Use the league's
+    // actual ScheduleItem, including the club badges, date, time, rank and score.
     internal sealed class LegacyOpeningAiResultsView
     {
-        private readonly RectTransform root;
-        private readonly Text date;
-        private readonly Text[] header;
-        private readonly Font font;
-        private readonly List<Text[]> rows = new();
+        private readonly Transform panel, template;
+        private readonly ScrollRect list;
+        private readonly List<RectTransform> rows = new();
+        private LegacyOpeningLeague league;
+        private DateTime today;
+        private Action closeClub;
 
         internal LegacyOpeningAiResultsView(Transform parent, Font font)
         {
-            this.font = font;
-            root = Rect("AI Match Results", parent, new Vector2(0.03f, 0.08f), new Vector2(0.97f, 0.865f));
-            date = Label("AI Match Date", root, font, string.Empty, 20, new Vector2(0, 0.895f), Vector2.one);
-            header = BuildRow("AI Match Header", 0.77f, 0.88f);
-            Close();
-        }
-
-        internal void Show(LegacyOpeningLeague league, DateTime day)
-        {
-            header[0].text = header[2].text = LegacyTitleGameSettings.Localize("队伍", "Team");
-            header[1].text = LegacyTitleGameSettings.Localize("赛果", "Result");
-            date.text = LegacyTitleGameSettings.FormatDate(day);
-            var fixtures = league.GetAiFixturesOn(day).ToArray();
-            for (int i = 0; i < fixtures.Length; i++)
+            panel = parent;
+            var source = Resources.Load<GameObject>("UI/Club/league_competition").transform.Find("Schedule/Scroll View");
+            var root = Panel.Clone(source, parent, "AI Match Results");
+            Panel.Place(root, 39, 110, 1022, 746);
+            list = root.GetComponent<ScrollRect>();
+            list.horizontal = false;
+            list.vertical = true;
+            list.scrollSensitivity = 52;
+            template = root.Find("ScheduleItem");
+            template.gameObject.SetActive(false);
+            foreach (var text in template.GetComponentsInChildren<Text>(true))
             {
-                if (i == rows.Count)
-                    rows.Add(BuildRow("AI Game " + (i + 1), 0.64f - i * 0.13f, 0.76f - i * 0.13f));
-                var row = rows[i];
-                var fixture = fixtures[i];
-                row[0].text = league.ResolveFixtureClub(fixture.ScheduledClub1Id).Name;
-                row[1].text = Score(league, fixture) ?? LegacyTitleGameSettings.Localize("待赛", "Upcoming");
-                row[2].text = league.ResolveFixtureClub(fixture.ScheduledClub2Id).Name;
-                row[0].transform.parent.gameObject.SetActive(true);
+                text.font = font;
+                text.supportRichText = false;
+                text.raycastTarget = false;
             }
-            for (int i = fixtures.Length; i < rows.Count; i++)
-                rows[i][0].transform.parent.gameObject.SetActive(false);
-            root.gameObject.SetActive(true);
         }
 
-        internal void Close() => root.gameObject.SetActive(false);
+        internal void Show(LegacyOpeningLeague state, DateTime date, DateTime currentDate)
+        {
+            league = state;
+            today = currentDate;
+            var games = league.GetAiFixturesOn(date).ToArray();
+            var table = league.GetStandings(date < today ? date : today);
+            list.gameObject.SetActive(true);
+            Panel.SetHeight(list.content, 102 * games.Length);
+            Panel.ResetScroll(list.transform);
+            for (int i = 0; i < games.Length; i++)
+            {
+                if (rows.Count == i)
+                    rows.Add(LegacyOpeningStandingsView.CloneFixtureRow(template, list.content, "AI Game " + (i + 1), i));
+                var row = rows[i];
+                row.gameObject.SetActive(true);
+                var match = games[i];
+                Panel.Copy(row, "Time/date").text = FormatDate(match.Date);
+                Panel.Copy(row, "Time/time").text = match.Date.ToString("HH:mm", CultureInfo.InvariantCulture);
+                var score = Panel.Copy(row, "VS/score");
+                score.text = Score(league, match) ?? "–";
+                LegacyOpeningExpenseDialog.FitLine(score, 13, 20);
+                Bind(row.Find("Team"), league.ResolveFixtureClub(match.ScheduledClub1Id), "clubicon");
+                Bind(row.Find("Team2"), league.ResolveFixtureClub(match.ScheduledClub2Id), "clubicon (1)");
+            }
+            for (int i = games.Length; i < rows.Count; i++)
+                rows[i].gameObject.SetActive(false);
+
+            void Bind(Transform side, Team team, string icon)
+            {
+                int rank = table.Rows.FirstOrDefault(item => item.TeamId == team.Id).Rank;
+                LegacyOpeningStandingsView.BindFixtureSide(side, team, icon, league, rank, null);
+                var name = Panel.Copy(side, "teamname");
+                name.raycastTarget = true;
+                if (!name.TryGetComponent(out Button link))
+                    link = name.gameObject.AddComponent<Button>();
+                link.targetGraphic = name;
+                link.onClick.RemoveAllListeners();
+                link.onClick.AddListener(() => OpenClub(link, team.Id));
+            }
+        }
+
+        private void OpenClub(Button source, int teamId)
+        {
+            if (closeClub != null || !source.isActiveAndEnabled || !source.IsInteractable())
+                return;
+            LegacyTitleSettingsView.PlayClick();
+            closeClub = LegacyOpeningCupView.OpenClubLink(source, panel, "Calendar League Team", league, today,
+                teamId, null, () => closeClub = null);
+        }
+
+        internal void Close()
+        {
+            closeClub?.Invoke();
+            list.gameObject.SetActive(false);
+        }
 
         internal static string Score(LegacyOpeningLeague league, LegacyRegularSchedule.Fixture fixture)
         {
@@ -65,20 +114,6 @@ namespace ESportsClub.Club
                 return null;
             int wins = fixture.MatchType / 2 + 1;
             return result.WinnerSide == 0 ? $"{wins}-{result.LosingWins}" : $"{result.LosingWins}-{wins}";
-        }
-
-        private Text[] BuildRow(string name, float bottom, float top)
-        {
-            var row = Rect(name, root, new Vector2(0.1f, bottom), new Vector2(0.9f, top));
-            var background = row.gameObject.AddComponent<Image>();
-            background.color = new Color(0.14f, 0.20f, 0.29f, 1f);
-            background.raycastTarget = false;
-            return new[]
-            {
-                Label("Team 1", row, font, string.Empty, 20, new Vector2(0.03f, 0), new Vector2(0.42f, 1)),
-                Label("Score", row, font, string.Empty, 20, new Vector2(0.42f, 0), new Vector2(0.58f, 1)),
-                Label("Team 2", row, font, string.Empty, 20, new Vector2(0.58f, 0), new Vector2(0.97f, 1))
-            };
         }
     }
 }

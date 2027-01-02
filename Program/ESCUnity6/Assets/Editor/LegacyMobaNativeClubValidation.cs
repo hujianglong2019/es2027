@@ -184,10 +184,12 @@ namespace ESportsClub.Editor
                     Click(Bound<Button>(home, "dateButton"));
                     var schedule = home.transform.Find("Club Schedule/Schedule Panel");
                     var scheduleDay = schedule.Find("Days").GetChild(GridIndex(day));
-                    var scoreCell = scheduleDay.Find("Kickoff").GetComponent<Text>();
+                    var scoreCell = scheduleDay.Find("Text_Score").GetComponent<Text>();
+                    var kickoff = scheduleDay.Find("Kickoff").GetComponent<Text>();
                     string score = played.WinnerSide == 0 ? "1-0" : "0-1";
-                    Require(scoreCell.text.StartsWith(score, StringComparison.Ordinal) && RendersFullLabel(scoreCell),
-                        "The visible club calendar must show the actual BO1 score on the played date.");
+                    Require(scoreCell.isActiveAndEnabled && scoreCell.text == score && RendersFullLabel(scoreCell) &&
+                        kickoff.text.Contains(":") && !kickoff.text.Contains(score) && RendersFullLabel(kickoff),
+                        "Show the actual BO1 result beside the crest and leave the kickoff time on its own line.");
                     var standings = LegacyOpeningStandingsValidation.Check(league, day, played);
                     LegacyOpeningStandingsValidation.CheckView(schedule, league, standings, played);
                     Click(scheduleDay.GetComponent<Button>());

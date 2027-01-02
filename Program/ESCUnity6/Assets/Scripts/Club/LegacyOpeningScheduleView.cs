@@ -11,8 +11,6 @@ namespace ESportsClub.Club
 {
     internal sealed partial class LegacyOpeningScheduleView
     {
-        private static readonly Color MatchSurface = new(0.17f, 0.29f, 0.41f, 1f);
-        private static readonly Color TodaySurface = new(0.22f, 0.40f, 0.52f, 1f);
         private static readonly Color Muted = new(0.60f, 0.69f, 0.79f, 1f);
         private const int Columns = 7, Rows = 6;
 
@@ -106,12 +104,25 @@ namespace ESportsClub.Club
             if (showCup != null)
                 cupButton = MakeButton("Open Club Cup", panel, font, "杯赛", .26f, .32f, () => showCup());
             standingsToggleLabel = standingsToggle.GetComponentInChildren<Text>();
-            resumeFixture = MakeButton("Resume MOBA Fixture", overlay, font, "", 0.18f, 0.82f,
-                () => enterFixture?.Invoke(dueFixture));
-            var resumeRect = (RectTransform)resumeFixture.transform;
-            resumeRect.anchorMin = new Vector2(0.18f, 0.02f);
-            resumeRect.anchorMax = new Vector2(0.82f, 0.088f);
-            resumeFixture.targetGraphic.color = TodaySurface;
+            // Reuse the home toolbar's own control, leaving both its shortcuts and Continue uncovered.
+            var nextDay = Resources.Load<GameObject>("UI/Club/game_main").GetComponentsInChildren<Button>(true)
+                .Single(item => item.name == "Btn_Next");
+            var resumeRect = LegacyOpeningSocialPanel.Clone(nextDay.transform, overlay, "Resume MOBA Fixture");
+            resumeRect.anchorMin = new Vector2(.487f, .0075f);
+            resumeRect.anchorMax = new Vector2(.837f, .052f);
+            resumeRect.offsetMin = resumeRect.offsetMax = Vector2.zero;
+            resumeRect.Find("icon").gameObject.SetActive(false);
+            resumeRect.Find("kuang").gameObject.SetActive(true);
+            var resumeLabel = LegacyOpeningSocialPanel.Copy(resumeRect, "Text");
+            resumeLabel.font = font;
+            resumeLabel.supportRichText = false;
+            resumeLabel.alignment = TextAnchor.MiddleCenter;
+            resumeLabel.rectTransform.anchorMin = Vector2.zero;
+            resumeLabel.rectTransform.anchorMax = Vector2.one;
+            resumeLabel.rectTransform.anchoredPosition = Vector2.zero;
+            resumeLabel.rectTransform.sizeDelta = new Vector2(-20, -4);
+            LegacyOpeningExpenseDialog.FitLine(resumeLabel, 14, 21);
+            resumeFixture = LegacyOpeningSocialPanel.Wire(resumeRect, resumeRect.name, () => enterFixture?.Invoke(dueFixture));
             resumeFixture.gameObject.SetActive(false);
 
             var weekday = new[] { "星期日", "星期一", "星期二", "星期三", "星期四", "星期五", "星期六" };
@@ -155,6 +166,10 @@ namespace ESportsClub.Club
                 var opponent = MoveLabel(cell.Find("clubicon (1)/name"), cell, "Opponent", 77, -117, 150, 23, 18);
                 // UICalenderDay binds the opponent's club link, independent of the date's match action.
                 int slot = index;
+                var competition = artwork[slot].League;
+                var competitionLink = competition.gameObject.AddComponent<Button>();
+                competitionLink.targetGraphic = competition;
+                competitionLink.onClick.AddListener(() => OpenCalendarLeague(competitionLink, slot));
                 var opponentLink = opponent.gameObject.AddComponent<Button>();
                 opponentLink.targetGraphic = opponent;
                 opponentLink.onClick.AddListener(() => OpenCalendarOpponent(opponentLink, slot));
@@ -234,6 +249,7 @@ namespace ESportsClub.Club
         {
             OnDismissed = null;
             closeCalendarOpponent?.Invoke();
+            aiResults?.Close();
             HideMatchDetail();
             archive?.Close();
             root.SetActive(false);
@@ -533,6 +549,17 @@ namespace ESportsClub.Club
             OnCupDay?.Invoke(cup);
         }
 
+        private void OpenCalendarLeague(Button source, int index)
+        {
+            // UICompetitionIcon links the abbreviation to the competition, separately from playing the match.
+            if (closeCalendarOpponent != null || !source.isActiveAndEnabled || !source.IsInteractable() ||
+                !grid.gameObject.activeInHierarchy || dayFixtures[index] is not { Length: 1 } fixtures ||
+                !fixtures[0].RegularFixture.HasValue)
+                return;
+            LegacyTitleSettingsView.PlayClick();
+            SetStandingsOpen(true, fixtures[0].Date.Date);
+        }
+
         private void OpenCalendarOpponent(Button source, int index)
         {
             if (closeCalendarOpponent != null || !source.isActiveAndEnabled || !source.IsInteractable() ||
@@ -589,11 +616,13 @@ namespace ESportsClub.Club
         {
             var day = CalendarStart().AddDays(index);
             aiResultsOpen = true;
-            title.text = Localize("AI 对局", "AI matches");
-            standingsToggleLabel.text = Localize("赛程", "Fixtures");
+            title.text = Localize("同日赛程", "Other matches");
+            standingsToggleLabel.text = Localize("返回日历", "Calendar");
             SetCalendarVisible(false);
+            monthTitle.gameObject.SetActive(true);
+            monthTitle.text = LegacyTitleGameSettings.FormatDate(day);
             aiResults ??= new LegacyOpeningAiResultsView(panel, font);
-            aiResults.Show(league, day);
+            aiResults.Show(league, day, today);
         }
 
         internal Action<DateTime, int> OnWorldCup { get; set; }
@@ -610,7 +639,7 @@ namespace ESportsClub.Club
         private void ToggleStandings() =>
             SetStandingsOpen(!standingsOpen && !aiResultsOpen && matchDay?.IsOpen != true && worldCup?.IsOpen != true);
 
-        private void SetStandingsOpen(bool open)
+        private void SetStandingsOpen(bool open, DateTime? competitionDay = null)
         {
             aiResultsOpen = false;
             aiResults?.Close();
@@ -627,8 +656,8 @@ namespace ESportsClub.Club
             {
                 standings ??= new LegacyOpeningStandingsView(panel, font, league.Teams.Count, title, OpenResult,
                     fixture => enterFixture?.Invoke(fixture));
-                var monthEnd = month.AddMonths(1).AddDays(-1);
-                var tableDay = monthEnd < today ? monthEnd : today;
+                var cutoff = competitionDay ?? month.AddMonths(1).AddDays(-1);
+                var tableDay = cutoff < today ? cutoff : today;
                 var table = league.GetStandings(tableDay);
                 if (league.GameType == LegacyOpeningConfig.Game.FPS)
                 {
@@ -943,7 +972,7 @@ namespace ESportsClub.Club
                 {
                     int settled = aiFixtures.Count(ai => isFps ?
                         league.GetFpsAiWinnerSide(ai).HasValue : league.GetAiResult(ai) != null);
-                    cell.AiCount.text = FormattableString.Invariant($"AI {settled}/{aiFixtures.Length}");
+                    cell.AiCount.text = Localize("其他 ", "Other ") + FormattableString.Invariant($"{settled}/{aiFixtures.Length}");
                 }
                 var fixtures = activeDay ? league.GetScheduledPlayerFixtures(day).ToArray() : Array.Empty<LegacyOpeningLeague.PlayerFixture>();
                 dayFixtures[index] = fixtures;
@@ -951,6 +980,9 @@ namespace ESportsClub.Club
                 // An empty day or a multi-match count must never intercept the date button.
                 cell.Opponent.raycastTarget = fixtures.Length == 1;
                 cell.Opponent.GetComponent<Button>().enabled = fixtures.Length == 1;
+                var competition = artwork[index].League;
+                bool linked = fixtures.Length == 1 && fixture.RegularFixture.HasValue;
+                competition.raycastTarget = competition.GetComponent<Button>().enabled = linked;
                 bool hasResult = fixture != null && (isFps ?
                     showFpsResult != null && league.GetFpsMatchResult(fixture) != null :
                     league.GetLatestMobaGame(fixture) != null);
@@ -984,7 +1016,34 @@ namespace ESportsClub.Club
                         ? fixture.Date.ToString("HH:mm", CultureInfo.InvariantCulture) : FixtureScoreOrTime(league, fixture);
                     cell.Kickoff.text = fixture == null ? string.Empty : time + " · " + FixturePhase(league, fixture);
                 }
+                MarkLink(competition, linked);
+                MarkLink(cell.Opponent, fixtures.Length == 1);
             }
+        }
+
+        // The original TMP links are italic and underlined. The converted Text has
+        // no underline style, so draw only as far as the caption, never across the cell.
+        private static void MarkLink(Text label, bool linked)
+        {
+            label.fontStyle = linked ? FontStyle.Italic : FontStyle.Normal;
+            var line = (RectTransform)label.transform.Find("Underline");
+            if (!linked)
+            {
+                if (line != null)
+                    line.gameObject.SetActive(false);
+                return;
+            }
+            if (line == null)
+            {
+                var bottom = new Vector2(.5f, 0);
+                line = Rect("Underline", label.transform, bottom, bottom);
+                var graphic = line.gameObject.AddComponent<Image>();
+                graphic.color = label.color;
+                graphic.raycastTarget = false;
+            }
+            line.anchoredPosition = new Vector2(0, 2);
+            line.sizeDelta = new Vector2(Mathf.Min(label.preferredWidth, label.rectTransform.rect.width), 1.25f);
+            line.gameObject.SetActive(true);
         }
 
         internal static string FixtureScoreOrTime(LegacyOpeningLeague league, LegacyOpeningLeague.PlayerFixture fixture)
@@ -1011,18 +1070,31 @@ namespace ESportsClub.Club
         private static DateTime MonthOf(DateTime value) => new(value.Year, value.Month, 1);
 
         private static Button MakeButton(string name, Transform parent, Font font, string caption, float left, float right,
-            UnityEngine.Events.UnityAction click)
+            Action click)
         {
-            var bounds = new Vector2(left, .946f);
-            var top = new Vector2(right, .985f);
-            var rect = Rect(name, parent, bounds, top);
-            var background = rect.gameObject.AddComponent<Image>();
-            background.color = MatchSurface;
-            var button = rect.gameObject.AddComponent<Button>();
-            button.targetGraphic = background;
-            button.onClick.AddListener(click);
-            Label("Label", rect, font, caption, 20, Vector2.zero, Vector2.one);
-            return button;
+            var tabs = parent.Find("UICenter/TabsBg");
+            var rect = LegacyOpeningSocialPanel.Clone(tabs.Find("Btn_Select"), parent, name);
+            // Btn_Select is a translucent highlight. Its original TabsBg keeps the text
+            // legible against the light and dark sections of the blurred clubhouse.
+            var background = rect.GetComponent<Image>();
+            var strip = tabs.GetComponent<Image>();
+            background.sprite = strip.sprite;
+            background.type = strip.type;
+            background.color = strip.color;
+            rect.anchorMin = new Vector2(left, .942f);
+            rect.anchorMax = new Vector2(right, .986f);
+            rect.offsetMin = rect.offsetMax = Vector2.zero;
+            var label = LegacyOpeningSocialPanel.Clone(tabs.Find("1 (0)/Text"), rect, "Label");
+            label.anchorMin = Vector2.zero;
+            label.anchorMax = Vector2.one;
+            label.offsetMin = label.offsetMax = Vector2.zero;
+            var text = label.GetComponent<Text>();
+            text.font = font;
+            text.alignment = TextAnchor.MiddleCenter;
+            text.raycastTarget = false;
+            text.text = caption;
+            LegacyOpeningExpenseDialog.FitLine(text, 12, 20);
+            return LegacyOpeningSocialPanel.Wire(rect, name, click);
         }
 
         internal static RectTransform Rect(string name, Transform parent, Vector2 minimum, Vector2 maximum)

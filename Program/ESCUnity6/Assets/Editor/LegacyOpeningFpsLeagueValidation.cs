@@ -195,10 +195,11 @@ namespace ESportsClub.Editor
                     "Keep the start time and display the final round score only once.");
                 var ai = score.transform.parent.GetComponentsInChildren<Text>()
                     .Single(label => label.name == "AI Coverage");
-                Require(ai.text == "AI 5/5", "The completed date must show its five resolved AI matches.");
+                Require(ai.text == "其他 5/5", "The completed date must show its five resolved AI matches.");
                 ai.GetComponentInParent<Button>().onClick.Invoke();
-                var aiScores = canvas.GetComponentsInChildren<Text>().Where(label =>
-                    label.name == "Score" && label.transform.parent.name.StartsWith("AI Game ", StringComparison.Ordinal)).ToArray();
+                var aiScores = canvas.transform.Find("Club Schedule/Schedule Panel/AI Match Results")
+                    .GetComponent<ScrollRect>().content.GetComponentsInChildren<Text>().Where(label =>
+                        label.name == "score" && label.transform.parent.name == "VS").ToArray();
                 Require(aiScores.Length == 5 && aiScores.All(label => label.text is "1-0" or "0-1"),
                     "FPS background results must show the map winner of each original fixture.");
                 Invoke(view, "Show", league, day);

@@ -61,11 +61,7 @@ namespace ESportsClub.Club
             fixtures = new RectTransform[matches.Length];
             for (int i = 0; i < fixtures.Length; i++)
             {
-                var row = fixtures[i] = Panel.Clone(template, fixtureList.content, "League Fixture " + (i + 1));
-                Panel.Place(row, 4, i * 102, 996, 92);
-                row.Find("Team/cpName").gameObject.SetActive(false);
-                row.Find("Team2/cpName").gameObject.SetActive(false);
-                Panel.Copy(row, "VS/VS").text = "VS";
+                fixtures[i] = CloneFixtureRow(template, fixtureList.content, "League Fixture " + (i + 1), i);
             }
         }
 
@@ -153,30 +149,46 @@ namespace ESportsClub.Club
 
             void ShowSide(Transform side, Team team, string icon, string division, int? slot)
             {
-                var name = Panel.Copy(side, "teamname");
-                name.supportRichText = false;
-                name.text = team?.Name ?? "";
-                LegacyOpeningExpenseDialog.FitLine(name, 11, 19);
-                var competitionName = Panel.Copy(side, "cpName");
-                competitionName.gameObject.SetActive(extra);
-                competitionName.text = division ?? "";
-                LegacyOpeningExpenseDialog.FitLine(competitionName, 10, 16);
-                int rank = slot ?? (viewedDivision?.Incomplete == true ? 0 :
+                int rank = slot ?? (team == null || viewedDivision?.Incomplete == true ? 0 :
                     standings.Rows.FirstOrDefault(item => item.TeamId == team.Id).Rank);
-                var label = Panel.Copy(side, "rank");
-                label.text = rank == 0 ? "–" : extra && !English ? $"第{rank}名" : RankName(rank);
-                LegacyOpeningExpenseDialog.FitLine(label, 11, 17);
-                label.color = rank switch
-                {
-                    1 => new Color32(250, 104, 68, 255), 2 => new Color32(241, 186, 58, 255),
-                    3 => new Color32(170, 223, 77, 255), _ => Color.white
-                };
-                var badge = LegacyClubBadgeView.BindOriginal(side.Find(icon));
-                if (team == null)
-                    badge.ShowUnknownClub(unknownClub);
-                else
-                    badge.ShowFigure(team.BadgeFigure, league.IdentityEditConfig.Colors);
+                BindFixtureSide(side, team, icon, league, rank, unknownClub, extra, division);
             }
+        }
+
+        internal static RectTransform CloneFixtureRow(Transform template, Transform content, string name, int index)
+        {
+            var row = Panel.Clone(template, content, name);
+            Panel.Place(row, 4, index * 102, 996, 92);
+            var versus = Panel.Copy(row, "VS/VS");
+            versus.text = "VS";
+            LegacyOpeningExpenseDialog.FitLine(versus, 13, 21);
+            return row;
+        }
+
+        internal static void BindFixtureSide(Transform side, Team team, string icon, LegacyOpeningLeague league,
+            int rank, Sprite unknownClub, bool extra = false, string division = null)
+        {
+            var name = Panel.Copy(side, "teamname");
+            name.supportRichText = false;
+            name.text = team?.Name ?? "";
+            LegacyOpeningExpenseDialog.FitLine(name, 11, 19);
+            var competitionName = Panel.Copy(side, "cpName");
+            competitionName.gameObject.SetActive(extra);
+            competitionName.text = division ?? "";
+            LegacyOpeningExpenseDialog.FitLine(competitionName, 10, 16);
+            var label = Panel.Copy(side, "rank");
+            label.text = rank == 0 ? "–" : extra && !English ? $"第{rank}名" : RankName(rank);
+            LegacyOpeningExpenseDialog.FitLine(label, 11, 17);
+            label.color = rank switch
+            {
+                1 => new Color32(250, 104, 68, 255), 2 => new Color32(241, 186, 58, 255),
+                3 => new Color32(170, 223, 77, 255), _ => Color.white
+            };
+            var badge = LegacyClubBadgeView.BindOriginal(side.Find(icon));
+            if (team == null)
+                badge.ShowUnknownClub(unknownClub);
+            else
+                badge.ShowFigure(team.BadgeFigure, league.IdentityEditConfig.Colors);
         }
     }
 }

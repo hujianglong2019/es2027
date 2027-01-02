@@ -134,7 +134,7 @@ namespace ESportsClub.Editor
             int cellIndex = day.Day - 1 + (int)new DateTime(day.Year, day.Month, 1).DayOfWeek;
             var aiButton = calendar.GetChild(cellIndex).Find("AI Schedule").GetComponent<Button>();
             var aiBadge = aiButton.GetComponentInChildren<Text>();
-            Require(aiBadge.text == "AI 5/5" && Renders(aiBadge), "The first league day must advertise all five settled AI fixtures.");
+            Require(aiBadge.text == "其他 5/5" && Renders(aiBadge), "The first league day must advertise all five settled AI fixtures.");
             Click(aiButton);
             var aiResults = schedule.Find("AI Match Results");
             Require(aiResults.gameObject.activeInHierarchy && !calendar.gameObject.activeSelf,
@@ -142,13 +142,13 @@ namespace ESportsClub.Editor
             for (int i = 0; i < aiFixtures.Length; i++)
             {
                 var fixture = aiFixtures[i];
-                var row = aiResults.Find("AI Game " + (i + 1));
+                var row = aiResults.GetComponent<ScrollRect>().content.Find("AI Game " + (i + 1));
                 var result = league.GetAiResult(fixture);
-                var score = row.Find("Score").GetComponent<Text>();
+                var score = row.Find("VS/score").GetComponent<Text>();
                 int wins = fixture.MatchType / 2 + 1;
                 string series = result.WinnerSide == 0 ? $"{wins}-{result.LosingWins}" : $"{result.LosingWins}-{wins}";
-                Require(row.Find("Team 1").GetComponent<Text>().text == league.ResolveFixtureClub(fixture.ScheduledClub1Id).Name &&
-                    row.Find("Team 2").GetComponent<Text>().text == league.ResolveFixtureClub(fixture.ScheduledClub2Id).Name &&
+                Require(row.Find("Team/teamname").GetComponent<Text>().text == league.ResolveFixtureClub(fixture.ScheduledClub1Id).Name &&
+                    row.Find("Team2/teamname").GetComponent<Text>().text == league.ResolveFixtureClub(fixture.ScheduledClub2Id).Name &&
                     score.text == series && Renders(score),
                     "Each AI score row must display the actual scheduled opponents and the stored result.");
             }

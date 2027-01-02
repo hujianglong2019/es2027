@@ -890,6 +890,87 @@ namespace ESportsClub.Club
                 press("Toggle Standings");
                 foreach (var step in Capture("Calendar")) yield return step;
             }
+            else if (level == 2)
+            {
+                var panel = home.transform.Find("Club Schedule/Schedule Panel");
+                var days = panel.Find("Days");
+                int index = day.Day - 1 + (int)new DateTime(day.Year, day.Month, 1).DayOfWeek;
+                var badge = days.GetChild(index).Find("AI Schedule").GetComponent<Button>();
+                var coverage = badge.GetComponentInChildren<Text>();
+                require(coverage.text == LegacyTitleGameSettings.Localize("其他 5/5", "Other 5/5") &&
+                    coverage.cachedTextGenerator.characterCountVisible >= coverage.text.Length,
+                    "Show all five recorded results on the calendar.");
+                ClickStandalone(badge);
+                foreach (var step in Capture("OtherMatches")) yield return step;
+                var list = panel.Find("AI Match Results").GetComponent<ScrollRect>();
+                var games = source.GetAiFixturesOn(day).ToArray();
+                require(games.Length == 5 && list.content.childCount == games.Length && !days.gameObject.activeSelf,
+                    "Open the other five fixtures in the original competition schedule list.");
+                for (int i = 0; i < games.Length; i++)
+                {
+                    var row = list.content.GetChild(i);
+                    Text Value(string path) => row.Find(path).GetComponent<Text>();
+                    var game = games[i];
+                    var first = source.ResolveFixtureClub(game.ScheduledClub1Id);
+                    var second = source.ResolveFixtureClub(game.ScheduledClub2Id);
+                    var left = Value("Team/teamname");
+                    var right = Value("Team2/teamname");
+                    require(left.text == first.Name && right.text == second.Name &&
+                        Value("Time/date").text == LegacyTitleGameSettings.FormatDate(game.Date) &&
+                        Value("Time/time").text == game.Date.ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture) &&
+                        Value("VS/score").text == LegacyOpeningAiResultsView.Score(source, game) &&
+                        left.cachedTextGenerator.characterCountVisible >= left.text.Length &&
+                        right.cachedTextGenerator.characterCountVisible >= right.text.Length,
+                        "Show the actual opponents, time and result of each scheduled fixture.");
+                    if (i == 0)
+                        foreach (var step in InspectClubLink(left, first.Id, press, button, Capture, require, "HomeClub"))
+                            yield return step;
+                    if (i == games.Length - 1)
+                        foreach (var step in InspectClubLink(right, second.Id, press, button, Capture, require, "AwayClub"))
+                            yield return step;
+                }
+                press("Toggle Standings");
+                foreach (var step in Capture("CalendarBack")) yield return step;
+                require(!list.gameObject.activeSelf && badge.isActiveAndEnabled,
+                    "Restore the same calendar month and date button after visiting both clubs.");
+                var resume = button(fps ? "Resume FPS Fixture" : "Resume MOBA Fixture");
+                var caption = resume.GetComponentInChildren<Text>();
+                Vector3[] toolbar = new Vector3[4];
+                ((RectTransform)resume.transform).GetWorldCorners(toolbar);
+                Vector3[] nextDay = new Vector3[4];
+                ((RectTransform)home.CheckContinueButton.transform).GetWorldCorners(nextDay);
+                require(toolbar[0].x > Screen.width * .475f && toolbar[2].x < nextDay[0].x &&
+                    caption.cachedTextGenerator.characterCountVisible >= caption.text.Length,
+                    "Keep the entire fixture shortcut between the home navigation and Continue.");
+                var upcoming = source.RegularFixtures.Select(item => item.Date.Date)
+                    .First(value => value > day && value.Month == day.Month && source.GetAiFixturesOn(value).Any());
+                var futureDay = days.GetChild(index + (upcoming - day).Days);
+                ClickStandalone(futureDay.Find("AI Schedule").GetComponent<Button>());
+                foreach (var step in Capture("Upcoming")) yield return step;
+                var pending = source.GetAiFixturesOn(upcoming).ToArray();
+                require(list.gameObject.activeInHierarchy && pending.Length == 5 &&
+                    pending.All(item => LegacyOpeningAiResultsView.Score(source, item) == null) &&
+                    Enumerable.Range(0, pending.Length).All(i =>
+                        list.content.GetChild(i).Find("VS/score").GetComponent<Text>().text == "–") &&
+                    source.GetStandings(day).SettledAiMatches == 5,
+                    "Viewing a later round clears the old score cells without simulating a single match.");
+                press("Toggle Standings");
+                yield return null;
+                var competition = futureDay.Find("Competition").GetComponent<Button>();
+                require(competition.isActiveAndEnabled && competition.GetComponent<Text>().raycastTarget &&
+                    !days.GetChild(0).Find("Competition").GetComponent<Button>().enabled,
+                    "Only the single league fixture has a competition link.");
+                ClickStandalone(competition);
+                foreach (var step in Capture("CalendarLeague")) yield return step;
+                require(panel.Find("League Standings").gameObject.activeInHierarchy && !days.gameObject.activeSelf &&
+                    panel.Find("Schedule Title").GetComponent<Text>().text == competition.GetComponent<Text>().text &&
+                    pending.All(item => LegacyOpeningAiResultsView.Score(source, item) == null),
+                    "The competition link opens this league's current standings without starting the next match.");
+                press("Toggle Standings");
+                yield return null;
+                require(resume.isActiveAndEnabled && competition.isActiveAndEnabled && badge.isActiveAndEnabled,
+                    "Return to the same month with the pending match shortcut intact.");
+            }
             press("Toggle Standings");
             foreach (var step in Capture("Overview")) yield return step;
             var page = home.transform.Find("Club Schedule/Schedule Panel/League Standings");
