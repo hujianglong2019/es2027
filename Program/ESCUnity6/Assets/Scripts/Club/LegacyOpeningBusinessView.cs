@@ -14,6 +14,8 @@ namespace ESportsClub.Club
     internal sealed class LegacyOpeningBusinessView
     {
         private readonly RectTransform root, sponsorPanel, comparison;
+        private readonly RectTransform starHint;
+        private RectTransform hoveredStars;
         private readonly Transform cup, leagueSection, tabs;
         private readonly Text heading, score, comparisonTitle, comparisonHint;
         private readonly LegacyOpeningClubTip cupHelp, leagueHelp;
@@ -171,6 +173,7 @@ namespace ESportsClub.Club
                 Place(row, -24, 259 - j * 190, 1098.9f, 188.2f);
                 rows[j] = Bind(row, $"Compare Cup Sponsor {j}", () => Compare(comparingSlot, index));
             }
+            starHint = LegacyOpeningTrainingHint.Create(root, font, "Sponsor Star Hint");
             Close();
         }
 
@@ -218,6 +221,41 @@ namespace ESportsClub.Club
             var strip = parent.Find("overall/starMask");
             for (int i = 0; i < strip.childCount; i++)
                 strip.GetChild(i).GetComponent<Image>().fillAmount = Mathf.Clamp01(level - i);
+        }
+
+        // UIOverallStar uses UIHintCustom on the five stars. The offer row still owns the click.
+        private void BindStarHint(Transform parent, float level)
+        {
+            var strip = (RectTransform)parent.Find("overall/bg");
+            if (!strip.TryGetComponent<LegacyTeamMoodTarget>(out var hover))
+            {
+                var hit = strip.GetComponent<Image>() ?? strip.gameObject.AddComponent<Image>();
+                hit.color = Color.clear;
+                hit.raycastTarget = true;
+                hover = strip.gameObject.AddComponent<LegacyTeamMoodTarget>();
+                hover.Hide = () =>
+                {
+                    if (hoveredStars != strip) return;
+                    hoveredStars = null;
+                    if (starHint) starHint.gameObject.SetActive(false);
+                };
+            }
+            hover.Show = () =>
+            {
+                hoveredStars = strip;
+                starHint.SetAsLastSibling();
+                starHint.gameObject.SetActive(true);
+                string value = Mathf.Clamp(level, 0, 5).ToString("F2");
+                LegacyOpeningTrainingHint.DisplayText(starHint, strip, Localize(value + "星", value + " Stars"));
+            };
+            if (hoveredStars == strip)
+                hover.Show();
+        }
+
+        private void ShowStars(Transform parent, float level)
+        {
+            Stars(parent, level);
+            BindStarHint(parent, level);
         }
 
         private static void Place(Transform node, float x, float y, float width, float height)
@@ -347,7 +385,7 @@ namespace ESportsClub.Club
             RefreshCupHeader();
             Copy(cup, "Image/text").text = Localize("杯赛赞助", "Cup sponsors");
             Copy(cup, "CupStars").text = Localize("对杯赛赞助商的吸引力", "Cup sponsor appeal");
-            Stars(cup.Find("CupStars"), LegacyOpeningCupSponsors.Attraction(points));
+            ShowStars(cup.Find("CupStars"), LegacyOpeningCupSponsors.Attraction(points));
             bool editable = fixture != null && sponsors.CanSelect(fixture);
             int selection = fixture == null ? -1 : sponsors.Selected(fixture);
             if (fixture != null)
@@ -682,7 +720,7 @@ namespace ESportsClub.Club
             var leagueTitle = Copy(leagueSection, "Image/text");
             leagueTitle.text = Localize("联赛赞助", "League sponsors");
             Copy(leagueSection, "LeagueStars").text = Localize("对联赛赞助商的吸引力", "League sponsor appeal");
-            Stars(leagueSection.Find("LeagueStars"), sponsors.AttractionOn(day));
+            ShowStars(leagueSection.Find("LeagueStars"), sponsors.AttractionOn(day));
             var item = leagueSection.Find("LeagueSponserItem/Item");
             item.gameObject.SetActive(active);
             var notice = Copy(leagueSection, "LeagueSponserItem/Tip");
@@ -752,7 +790,7 @@ namespace ESportsClub.Club
             if (!active)
                 return;
             Brand(item, "Icon", offer.Icon, offer.SponsorId, offer.DisplayName);
-            Stars(item, offer.Attraction);
+            ShowStars(item, offer.Attraction);
             void Field(string path, string title, string value)
             {
                 Copy(item, path).text = title;
@@ -788,7 +826,10 @@ namespace ESportsClub.Club
         };
 
         private void ShowCard(Transform item, LegacyOpeningCupSponsors.Offer offer, int uses, bool signed, bool selected)
-            => BindCupCard(item, offer, uses, signed, selected, league.CupSponsors.CupTier(fixture));
+        {
+            BindCupCard(item, offer, uses, signed, selected, league.CupSponsors.CupTier(fixture));
+            BindStarHint(item, offer.Level);
+        }
 
         internal static void BindCupCard(Transform item, LegacyOpeningCupSponsors.Offer offer, int uses,
             bool signed, bool selected, int tier, bool historical = false)

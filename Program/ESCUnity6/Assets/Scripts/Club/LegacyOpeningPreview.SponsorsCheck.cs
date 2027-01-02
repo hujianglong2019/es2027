@@ -608,6 +608,39 @@ namespace ESportsClub.Club
             require(!hint.activeInHierarchy, stage + " pointer exit");
         }
 
+        private static IEnumerable InspectSponsorStars(Transform source, float level, string stage,
+            Func<string, IEnumerable> capture, Action<bool, string> require, Button select = null)
+        {
+            var strip = (RectTransform)source.Find("overall/bg");
+            var camera = strip.GetComponentInParent<Canvas>().worldCamera;
+            var pointer = new PointerEventData(EventSystem.current)
+            {
+                position = RectTransformUtility.WorldToScreenPoint(camera, strip.TransformPoint(strip.rect.center))
+            };
+            var hits = new System.Collections.Generic.List<RaycastResult>();
+            EventSystem.current.RaycastAll(pointer, hits);
+            require(hits.Count > 0 && hits[0].gameObject.transform.IsChildOf(strip), stage + " star hit");
+            ExecuteEvents.ExecuteHierarchy(hits[0].gameObject, pointer, ExecuteEvents.pointerEnterHandler);
+            foreach (var step in capture(stage)) yield return step;
+            var hint = GameObject.Find("Sponsor Star Hint");
+            var text = hint?.transform.Find("content/content").GetComponent<Text>();
+            require(text != null && text.text == LegacyTitleGameSettings.Localize($"{level:F2}星", $"{level:F2} Stars") &&
+                text.cachedTextGenerator.characterCountVisible == text.text.Length &&
+                hint.GetComponentsInChildren<Graphic>().All(g => !g.raycastTarget), stage + " two-decimal hint");
+            if (select != null)
+            {
+                EventSystem.current.RaycastAll(pointer, hits);
+                require(hits.Count > 0 && ExecuteEvents.GetEventHandler<IPointerClickHandler>(hits[0].gameObject) ==
+                    select.gameObject && select.IsInteractable(), stage + " offer click through stars");
+                pointer.pointerCurrentRaycast = pointer.pointerPressRaycast = hits[0];
+                ExecuteEvents.ExecuteHierarchy(hits[0].gameObject, pointer, ExecuteEvents.pointerDownHandler);
+                ExecuteEvents.ExecuteHierarchy(hits[0].gameObject, pointer, ExecuteEvents.pointerUpHandler);
+                ExecuteEvents.ExecuteHierarchy(hits[0].gameObject, pointer, ExecuteEvents.pointerClickHandler);
+            }
+            ExecuteEvents.ExecuteHierarchy(hits[0].gameObject, pointer, ExecuteEvents.pointerExitHandler);
+            require(!hint.activeInHierarchy, stage + " pointer exit");
+        }
+
         private IEnumerable InspectLeagueQuotes(Action<string> press, Func<string, Button> button,
             Func<string, IEnumerable> capture, Action<bool, string> require)
         {
@@ -758,6 +791,14 @@ namespace ESportsClub.Club
             cash = league.Balance;
             press("Open Cup Sponsors");
             foreach (var step in capture("Signed")) yield return step;
+            if (!endorsement)
+            {
+                var item = button("Explain League Appeal").transform.parent.Find("LeagueSponserItem/Item");
+                foreach (var step in InspectSponsorStars(item, offer.Attraction, "LeagueContractStars", capture, require))
+                    yield return step;
+                require(league.Balance == cash && sponsor.ContractOn(day).Offer.Key == offer.Key,
+                    "Inspecting a signed sponsor must not claim another payment.");
+            }
             press("Open Business Publicity");
             foreach (var step in capture("Publicity")) yield return step;
             press("Set Publicity Plan");
@@ -1054,8 +1095,19 @@ namespace ESportsClub.Club
             press("Switch Cup Sponsor Contract");
             yield return null;
             CheckRow(5, true);
+            var choice = button("Compare Cup Sponsor 1");
+            foreach (var step in InspectSponsorStars(choice.transform, league.CupSponsors.Offers(1)[1].Level,
+                         "OfferStars", capture, require, choice)) yield return step;
+            CheckRow(4, true);
+            CheckRow(5, false);
             press("Back To Cup Sponsors");
             foreach (var step in capture("Business")) yield return step;
+            foreach (var step in InspectSponsorStars(button("Explain Cup Appeal").transform.parent.Find("CupStars"),
+                         LegacyOpeningCupSponsors.Attraction(league.CupSponsors.Score(home.CurrentDate)),
+                         "CupAppealStars", capture, require)) yield return step;
+            foreach (var step in InspectSponsorStars(button("Explain League Appeal").transform.parent.Find("LeagueStars"),
+                         league.LeagueSponsors.AttractionOn(home.CurrentDate), "LeagueAppealStars", capture, require))
+                yield return step;
             press("Close Business");
             foreach (var step in capture("Acknowledged")) yield return step;
             require(Logo(3).IsInteractable() && Logo(5).IsInteractable() && league.CupSponsors.AvailableOfferCount == 6,
@@ -1070,6 +1122,8 @@ namespace ESportsClub.Club
             require(contract.Offer is { Id: 22, BrandId: 8, SponsorId: 1 } && contract.Remaining == 1 &&
                 league.Balance == balance && league.CupSponsors.Active(0).Offer == null,
                 "Signing must preserve the sponsor and contract even with duplicate logos.");
+            foreach (var step in InspectSponsorStars(button("Review Cup Sponsor 1").transform.parent.Find("item"),
+                         contract.Offer.Level, "CupContractStars", capture, require)) yield return step;
             press("Close Business");
             foreach (var step in capture("SignedMail")) yield return step;
             Text Status(int index) => Logo(index).transform.Find("Offer Status").GetComponent<Text>();
