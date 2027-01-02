@@ -260,14 +260,21 @@ namespace ESportsClub.Club
                     item.Day >= window && item.Day <= day.Date);
         }
 
+        internal string CapacityBlock(Campaign report, Date day)
+        {
+            var method = MethodFor(report);
+            return league.StaffOn(method.Role, day).Count() >= league.StaffCapacity(method.Role, day)
+                ? method.DisplayRole + Localize("已满", " slots are full.") : "";
+        }
+
         internal string SignBlock(Campaign report, int id, Date day)
         {
             if (report == null || !campaigns.Contains(report) || !report.delivered || report.finished ||
                 EndsOn(report) > day.Date || report.candidates == null || !report.candidates.Contains(id) || IsHired(id, day))
                 return Localize("当前无法签约。", "Signing is unavailable.");
-            var method = MethodFor(report);
-            if (league.StaffOn(method.Role, day).Count() >= league.StaffCapacity(method.Role, day))
-                return method.DisplayRole + Localize("席位已满。", " slots are full.");
+            string full = CapacityBlock(report, day);
+            if (full.Length != 0)
+                return full;
             if (IsRetired(id, day))
                 return Localize("该职员目前已退休。", "This applicant has retired.");
             if (RecentlyDeparted(id, day))

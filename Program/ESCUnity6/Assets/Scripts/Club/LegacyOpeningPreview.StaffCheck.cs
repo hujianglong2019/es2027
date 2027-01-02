@@ -335,6 +335,35 @@ namespace ESportsClub.Club
             require(mailbox.GetComponent<CanvasGroup>().alpha > 0 && model.IsHired(id, day) &&
                 !Row(index, "Open Staff Candidate Contract").IsInteractable() &&
                 league.Balance == funds, "Acknowledge a single new appointment without a duplicate fee.");
+            var remaining = model.Candidate(pool[1 - index]);
+            int patience = model.Patience(remaining, day);
+            var recruit = Row(1 - index, "Open Staff Candidate Contract");
+            require(recruit.IsInteractable() && league.StaffOn(role, day).Count() == league.StaffCapacity(role, day),
+                "The other candidate remains selectable after filling the last unlocked slot.");
+            ClickStandalone(recruit);
+            foreach (var step in Capture("Full")) yield return step;
+            var ok = button("Dismiss Staff Capacity Notice");
+            string full = role == Role.Coach ? LegacyTitleGameSettings.Localize("教练已满", "Coach slots are full.") :
+                LegacyTitleGameSettings.Localize("分析师已满", "Analyst slots are full.");
+            require(ok != null && ok.IsInteractable() && button("Submit Staff Contract") == null &&
+                !button("Close Staff Contract Profile").IsInteractable() && mailbox.GetComponent<CanvasGroup>().alpha > 0,
+                "Block negotiation with the original notice over the selected profile and its recruitment letter.");
+            var box = ok.transform.parent.parent;
+            require(box.GetComponentsInChildren<Button>().Length == 1 && ((RectTransform)ok.transform).anchoredPosition == Vector2.zero &&
+                box.Find("content").GetComponent<Text>().text == full &&
+                ok.GetComponentInChildren<Text>().text == LegacyTitleGameSettings.Localize("确定", "OK"),
+                "Show the full role and one centered OK button.");
+            press("Dismiss Staff Capacity Notice");
+            yield return null;
+            require(button("Dismiss Staff Capacity Notice") == null && button("Close Staff Contract Profile").IsInteractable() &&
+                home.GetComponentsInChildren<Transform>().Single(t => t.name == "Original Staff Profile Header")
+                    .Find("name/name").GetComponent<Text>().text == remaining.Name,
+                "Dismiss only the warning and keep the other applicant's details.");
+            press("Close Staff Contract Profile");
+            yield return null;
+            require(Row(1 - index, "Open Staff Candidate Contract") == recruit && !campaign.finished &&
+                !model.IsHired(remaining.Id, day) && model.Patience(remaining, day) == patience && league.Balance == funds,
+                "Return to the same pending letter without a fee, offer or appointment.");
             ClickStandalone(Row(index, "Inspect Staff Candidate"));
             foreach (var step in Capture("Incumbent")) yield return step;
             require(button("Open Staff Renewal Offer") != null && button("Edit Profile Staff") != null,

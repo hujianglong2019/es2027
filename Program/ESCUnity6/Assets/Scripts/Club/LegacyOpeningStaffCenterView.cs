@@ -19,7 +19,7 @@ namespace ESportsClub.Club
         private readonly RectTransform root;
         private readonly Font font;
         private readonly Action changed, scout;
-        private GameObject center, recruitment, expense, contract;
+        private GameObject center, recruitment, expense, contract, capacityNotice;
         private readonly Dictionary<GameObject, Action> captionRefresh = new();
 
         private void RefreshPanelCaptions(GameObject panel)
@@ -76,8 +76,39 @@ namespace ESportsClub.Club
 
         internal void OpenOffer(LegacyOpeningLeague state, DateTime date, Campaign from, int id)
         {
-            if (OpenCandidateProfile(state, date, from, id))
+            // Content_StaffRecruitResult opens the profile before SignUpStaff checks the role's vacancies.
+            if (!OpenCandidateProfile(state, date, from, id))
+                return;
+            string full = league.StaffRecruitment.CapacityBlock(from, day);
+            if (full.Length == 0)
+            {
                 ShowOffer(state, date, from, id, false);
+                return;
+            }
+            if (capacityNotice == null)
+            {
+                capacityNotice = Instantiate("Title/dialog", root, "Staff Capacity Notice", font);
+                var shade = capacityNotice.GetComponent<Image>();
+                shade.enabled = shade.raycastTarget = true;
+                shade.color = new Color(0, 0, 0, .6f);
+                var box = capacityNotice.transform.Find("Animation");
+                box.Find("title").gameObject.SetActive(false);
+                box.Find("Image (1)").gameObject.SetActive(false);
+                box.Find("btn/btnCancel").gameObject.SetActive(false);
+                var ok = Bind(box, "btn/btnConfirm", "Dismiss Staff Capacity Notice", () =>
+                {
+                    capacityNotice.SetActive(false);
+                    profileControls.interactable = true;
+                });
+                ((RectTransform)ok.transform).anchoredPosition = Vector2.zero;
+            }
+            var panel = capacityNotice.transform.Find("Animation");
+            panel.localScale = staffProfile.transform.localScale;
+            panel.Find("content").GetComponent<Text>().text = full;
+            panel.Find("btn/Dismiss Staff Capacity Notice").GetComponentInChildren<Text>(true).text = Localize("确定", "OK");
+            profileControls.interactable = false;
+            capacityNotice.transform.SetAsLastSibling();
+            capacityNotice.SetActive(true);
         }
 
         private void ShowOffer(LegacyOpeningLeague state, DateTime date, Campaign from, int id, bool renew)
@@ -121,6 +152,8 @@ namespace ESportsClub.Club
                 expense.SetActive(false);
             if (dismissal != null)
                 dismissal.SetActive(false);
+            if (capacityNotice != null)
+                capacityNotice.SetActive(false);
             var teamPage = profileTeamPage;
             profileTeamPage = null;
             if (teamPage?.IsOpen == true)
