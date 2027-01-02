@@ -691,15 +691,22 @@ namespace ESportsClub.Club
             var beforeShield = board.Capture().ActivePiece;
             var self = beforeShield.Location;
             CheckCircle("Original Chess Cast Range", self, 1f);
-            var adjacentAlly = board.Capture().Pieces.Single(piece => piece.Side == beforeShield.Side &&
-                (piece.Location - self).sqrMagnitude == 1);
-            Aim(adjacentAlly.Location);
-            Tap(adjacentAlly.Location);
+            // Formation rolls may leave all four adjacent cells empty. Check both
+            // a cell on the ring and an actual teammate in this player's formation.
+            var shieldAlly = board.Capture().Pieces.Where(piece => piece.IsAlive && piece.Side == beforeShield.Side &&
+                piece.Location != self).OrderBy(piece => (piece.Location - self).sqrMagnitude).First();
+            var neighbor = self + (self.x > 0 ? Vector2Int.left : Vector2Int.right);
+            Aim(neighbor);
+            Tap(neighbor);
+            require(board.LastTalent == null && board.Capture().ActivePiece.Spirit == beforeShield.Spirit &&
+                GameObject.Find("Original Chess Cast Range") != null, "Clicking the edge cannot cast a self shield.");
+            Aim(shieldAlly.Location);
+            Tap(shieldAlly.Location);
             require(board.GetLegalTalentTargets().SequenceEqual(new[] { self }) &&
                 GameObject.Find("Original Chess Effect Area") == null &&
                 GameObject.Find("Player Career Chess Target Hint").GetComponent<Text>().text.Contains(
                     LegacyTitleGameSettings.Localize("点击自己的英雄", "Click your hero")),
-                "An adjacent ally inside the ring must not receive a self shield.");
+                "A teammate cannot receive a self shield.");
             foreach (var item in WaitForScreen(snapshot("ChessShieldRange"))) yield return item;
             press("Player Career Chess Move");
             require(GameObject.Find("Original Chess Cast Range") == null && board.LastTalent == null &&
