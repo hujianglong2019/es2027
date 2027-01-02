@@ -44,16 +44,16 @@ namespace ESportsClub.Club
             foreach (var fixture in fixtures)
             {
                 if (fixture.Date.Date > day.Date) continue;
-                if (division?.ForeignResults != null)
+                if (division?.DivisionResults != null)
                 {
-                    if (!division.ForeignResults.TryGetValue(fixture.MatchId, out var game)) continue;
+                    if (!division.DivisionResults.TryGetValue(fixture.MatchId, out var game)) continue;
                     if (game.Team1Players.Count == 0 || game.Team2Players.Count == 0)
                     {
                         missing++;
                         continue;
                     }
-                    int home = division.ForeignSide(fixture.ScheduledClub1Id).Id;
-                    int away = division.ForeignSide(fixture.ScheduledClub2Id).Id;
+                    int home = division.RegisteredClub(fixture.ScheduledClub1Id).Id;
+                    int away = division.RegisteredClub(fixture.ScheduledClub2Id).Id;
                     foreach (var line in game.Team1Players)
                         Add(line.MemberId, home, fixture.Date, line.Kills, line.Deaths, line.Assists);
                     foreach (var line in game.Team2Players)
@@ -84,7 +84,7 @@ namespace ESportsClub.Club
                         Add(line.MemberId, second, fixture.Date, line.Kills, line.Deaths, line.Assists);
                 }
             }
-            if (division?.ForeignResults != null) return totals;
+            if (division?.DivisionResults != null) return totals;
             foreach (var game in GetMatchArchive(day))
             {
                 var match = game.Match;
@@ -170,7 +170,13 @@ namespace ESportsClub.Club
                 if (lastRound < NextSeasonStartDate && !StartsInHigherLeague)
                 {
                     // The opening bottom division stores its companion's ranking and playoff separately.
-                    if (lower.LeagueId != config.LeagueId) return;
+                    if (lower.LeagueId != config.LeagueId)
+                    {
+                        tie.Upper = topLeague?.Ranking?[tie.UpperRank - 1];
+                        tie.Lower = promotionLeague?.Ranking?[tie.LowerRank - 1];
+                        if (tie.Date.Date <= day) tie.Result = topPromotionAiPlayoffResult;
+                        return;
+                    }
                     player ??= promotionPlayoffFixture;
                     tie.Upper = promotionLeague.Ranking?[tie.UpperRank - 1];
                     var lowerTable = leagueId == lower.LeagueId ? table : GetStandings(day);
@@ -210,7 +216,8 @@ namespace ESportsClub.Club
         {
             var totals = RegularPlayerTotals(division?.Fixtures ?? GetActiveRegularFixtures(table.ThroughDate),
                 table.ThroughDate, out missing, division);
-            foreach (var team in table.Rows.Select(entry => GetMatchTeam(entry.TeamId)))
+            var rosters = division?.Teams.ToDictionary(team => team.Id);
+            foreach (var team in table.Rows.Select(entry => rosters == null ? GetMatchTeam(entry.TeamId) : rosters[entry.TeamId]))
             {
                 foreach (var member in team.Members)
                 {

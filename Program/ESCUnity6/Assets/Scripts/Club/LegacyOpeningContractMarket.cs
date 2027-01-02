@@ -1185,14 +1185,16 @@ namespace ESportsClub.Club
             internal readonly LeagueTeam[] Teams;
             internal readonly LegacyOpeningStandings Table;
             internal readonly IReadOnlyList<LegacyRegularSchedule.Fixture> Fixtures;
-            internal readonly IReadOnlyDictionary<int, LegacyOpeningAiMatchResult> ForeignResults;
+            internal readonly IReadOnlyDictionary<int, LegacyOpeningAiMatchResult> DivisionResults;
 
-            // Foreign schedules use club slots from their own region, not the player's slot map.
-            internal LeagueTeam ForeignSide(int slot) => Teams.First(team => team.OriginalSlotClubId == slot);
+            internal bool Incomplete => DivisionResults != null && Table.SettledMatches < Table.DueMatches;
 
-            internal string ForeignScore(LegacyRegularSchedule.Fixture match)
+            // The signed club slot is local to this competition.
+            internal LeagueTeam RegisteredClub(int slot) => Teams.First(team => team.OriginalSlotClubId == slot);
+
+            internal string RecordedScore(LegacyRegularSchedule.Fixture match)
             {
-                if (!ForeignResults.TryGetValue(match.MatchId, out var game)) return null;
+                if (!DivisionResults.TryGetValue(match.MatchId, out var game)) return null;
                 int wins = match.MatchType / 2 + 1;
                 return game.WinnerSide == 0 ? $"{wins}-{game.LosingWins}" : $"{game.LosingWins}-{wins}";
             }
@@ -1200,7 +1202,7 @@ namespace ESportsClub.Club
             internal TransferDivision(LegacyOpeningConfig definition, LeagueTeam[] teams, LegacyOpeningStandings table,
                 IReadOnlyList<LegacyRegularSchedule.Fixture> fixtures, IReadOnlyDictionary<int, LegacyOpeningAiMatchResult> results)
             {
-                (Definition, Teams, Table, Fixtures, ForeignResults) = (definition, teams, table, fixtures, results);
+                (Definition, Teams, Table, Fixtures, DivisionResults) = (definition, teams, table, fixtures, results);
             }
         }
 
@@ -1214,9 +1216,18 @@ namespace ESportsClub.Club
                 return null;
             var field = GetSignedClubIds(fixtures).Select(slot => ResolveAiRetirementClub(world, slot))
                 .Select(team => team.Id == PlayerTeam.Id ? PlayerTeam : GetAiRosterOn(team, day)).ToArray();
-            var results = world?.Results.Values.Where(result => result.Fixture.SeasonId == fixtures[0].SeasonId &&
+            IEnumerable<LegacyOpeningAiMatchResult> recorded = world?.Results.Values;
+            if (world == null && day.Date < NextSeasonStartDate && !StartsInHigherLeague && leagueId != config.LeagueId)
+            {
+                // The two higher divisions of a bottom-tier start are saved with the promotion data.
+                // Do not run CompleteCompanionLeague just because a manager opened a player profile.
+                var middle = GetMiddleRoster();
+                var companion = middle.Config.LeagueId == leagueId ? middle : GetTopRoster();
+                recorded = companion.Results ?? Array.Empty<LegacyOpeningAiMatchResult>();
+            }
+            var results = recorded?.Where(result => result.Fixture.SeasonId == fixtures[0].SeasonId &&
                 result.Fixture.Date.Date <= day.Date).ToDictionary(result => result.Fixture.MatchId);
-            var standings = world == null ? CalculateStandings(fixtures, day.Date) :
+            var standings = results == null ? CalculateStandings(fixtures, day.Date) :
                 WorldAiTable(fixtures, day.Date, field, results.Values);
             return new TransferDivision(division, field, standings, fixtures, results);
         }

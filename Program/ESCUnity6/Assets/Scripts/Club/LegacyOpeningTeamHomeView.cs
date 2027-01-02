@@ -481,7 +481,7 @@ namespace ESportsClub.Club
 
         private void ShowTable()
         {
-            bool partialResults = sellerDivision?.ForeignResults != null && table.SettledMatches < table.DueMatches;
+            bool partialResults = sellerDivision?.Incomplete == true;
             bool draws = table.Rows.Any(row => row.Draws > 0);
             string[] headings = English ? new[] { "Standings", "Team", "W", "L", "Pts", "Win %" } :
                 new[] { "联赛排名", "战队", "胜", "负", "积分", "胜率" };
@@ -629,26 +629,19 @@ namespace ESportsClub.Club
             else
             {
                 var fixtures = sellerDivision?.Fixtures ?? league.GetActiveRegularFixtures(day);
-                var foreign = sellerDivision?.ForeignResults;
-                var clubs = foreign == null ? null : teams.ToDictionary(team => team.OriginalSlotClubId);
+                bool regional = sellerDivision?.DivisionResults != null;
                 foreach (var fixture in fixtures.OrderBy(item => item.Date))
                 {
                     var sides = fixture.GetClubModeSides(league.PlayerTeam.OriginalSlotClubId);
-                    var left = clubs == null ? league.ResolveFixtureClub(sides.Club1Id) : clubs[fixture.ScheduledClub1Id];
-                    var right = clubs == null ? league.ResolveFixtureClub(sides.Club2Id) : clubs[fixture.ScheduledClub2Id];
+                    var left = regional ? sellerDivision.RegisteredClub(fixture.ScheduledClub1Id) : league.ResolveFixtureClub(sides.Club1Id);
+                    var right = regional ? sellerDivision.RegisteredClub(fixture.ScheduledClub2Id) : league.ResolveFixtureClub(sides.Club2Id);
                     if (left.Id != Club.Id && right.Id != Club.Id)
                         continue;
                     string score = null;
                     if (fixture.Date.Date <= day)
                     {
-                        if (foreign != null)
-                        {
-                            if (foreign.TryGetValue(fixture.MatchId, out var result))
-                            {
-                                int wins = fixture.MatchType / 2 + 1;
-                                score = result.WinnerSide == 0 ? $"{wins}-{result.LosingWins}" : $"{result.LosingWins}-{wins}";
-                            }
-                        }
+                        if (regional)
+                            score = sellerDivision.RecordedScore(fixture);
                         else if (left.Id == league.PlayerTeam.Id)
                         {
                             var match = league.FindScheduledPlayerFixture(fixture.Date, fixture.SeasonId, fixture.MatchId);

@@ -229,6 +229,49 @@ namespace ESportsClub.Club
                 "Reading the final table cannot play the pending match.");
         }
 
+        private IEnumerable InspectRivalFinals(Action<string> press, Func<string, Button> button,
+            Func<string, IEnumerable> capture, Action<bool, string> require)
+        {
+            var day = home.CurrentDate;
+            // Only the fixture may settle games. Opening a player cannot simulate any outstanding rounds.
+            league.AdvancePromotionThrough(day);
+            var local = league.LeagueOptions.Single(option => option.Level == 3);
+            var foreign = league.TransferDivisions().First(item => item.Level == 4 &&
+                !league.LeagueOptions.Any(option => option.Id == item.LeagueId));
+            var overseas = league.GetWorldTopDivisionStandings(foreign.LeagueId, day);
+            require(overseas.SettledMatches > 0 && !league.ContractMarket.WindowOpen(day), "Finish the spring leagues.");
+            ClickStandalone(home.GetComponentsInChildren<LegacyOpeningHomeNav>()
+                .Single(n => n.name == "scouting").GetComponentInChildren<Button>());
+            yield return null;
+            press("Open Listed Transfers");
+            yield return null;
+            press("All Transfer Players");
+            yield return null;
+            foreach (var id in new[] { local.Id, foreign.LeagueId })
+            {
+                var current = league.GetTransferDivision(id, day);
+                require(current.Table.SettledMatches == current.Fixtures.Count && current.Table.SettledMatches > 0,
+                    $"Missing stored results in {id}: {current.Table.SettledMatches}/{current.Fixtures.Count}");
+                var player = current.Teams[0].Members[0];
+                league.ContractMarket.ToggleFollow(player.Id);
+                press("Toggle Followed Listings");
+                yield return null;
+                press("Registered Rival");
+                yield return null;
+                foreach (var step in InspectRivalLeague(current, player, id == local.Id ? "Higher" : "Overseas",
+                    press, button, capture, require)) yield return step;
+                press("Close Listed Profile");
+                yield return null;
+                league.ContractMarket.ToggleFollow(player.Id);
+                press("Toggle Followed Listings");
+                yield return null;
+            }
+            press("Dismiss Contract Market");
+            yield return null;
+            if (button("Close Free Market") != null) press("Close Free Market");
+            yield return null;
+        }
+
         private IEnumerable InspectDecidedPromotion(Action<string> press, Func<string, Button> button,
             Func<string, IEnumerable> capture, Action<bool, string> require, bool defending)
         {
@@ -840,6 +883,8 @@ namespace ESportsClub.Club
             {
                 foreach (var step in InspectPromotion(press, Capture, require, page, table, clubName))
                     yield return step;
+                if (!winter && level == 2)
+                    foreach (var step in InspectRivalFinals(press, button, Capture, require)) yield return step;
                 foreach (var step in InspectDecidedPromotion(press, button, Capture, require, winter))
                     yield return step;
                 if (phase == "MobaTableEnd")

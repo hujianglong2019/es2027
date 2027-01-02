@@ -251,8 +251,8 @@ namespace ESportsClub.Club
 
         private (LegacyOpeningLeague.LeagueTeam, LegacyOpeningLeague.LeagueTeam) FixtureSides(Match match)
         {
-            if (viewedDivision?.ForeignResults != null)
-                return (viewedDivision.ForeignSide(match.ScheduledClub1Id), viewedDivision.ForeignSide(match.ScheduledClub2Id));
+            if (viewedDivision?.DivisionResults != null)
+                return (viewedDivision.RegisteredClub(match.ScheduledClub1Id), viewedDivision.RegisteredClub(match.ScheduledClub2Id));
             // Player results always put the player first, even in the second schedule slot.
             var sides = match.GetClubModeSides(league.PlayerTeam.OriginalSlotClubId);
             return (league.ResolveFixtureClub(sides.Club1Id), league.ResolveFixtureClub(sides.Club2Id));
@@ -310,8 +310,8 @@ namespace ESportsClub.Club
                     }
                     else
                     {
-                        score = (viewedDivision?.ForeignResults != null
-                            ? viewedDivision.ForeignScore(match)
+                        score = (viewedDivision?.DivisionResults != null
+                            ? viewedDivision.RecordedScore(match)
                             : LegacyOpeningAiResultsView.Score(league, match)) ?? score;
                     }
                 }
@@ -343,7 +343,7 @@ namespace ESportsClub.Club
             this.standings = standings;
             // Keep the season context on the ranking panel. UICompetitionDetail uses the
             // same league abbreviation above all four tabs, including the overview.
-            rankingTitle.text = scheduleTitle.text;
+            rankingTitle.text = division?.Incomplete == true ? Localize("已记录赛果", "Recorded games") : scheduleTitle.text;
             viewedDivision = division;
             competition = division == null
                 ? state.LeagueOptions.Single(x => x.Id == state.GetEnrolledLeagueId(standings.ThroughDate))
@@ -409,7 +409,7 @@ namespace ESportsClub.Club
                 var tint = entry.IsPlayer ? PlayerText : Color.white;
                 foreach (var field in fields)
                     field.color = tint;
-                fields[0].text = entry.Rank.ToString(CultureInfo.InvariantCulture);
+                fields[0].text = division?.Incomplete == true ? "—" : entry.Rank.ToString(CultureInfo.InvariantCulture);
                 fields[1].text = entry.TeamName;
                 if (!entry.IsPlayer) fields[1].color = new Color32(110, 235, 255, 255);
                 badges[i].ShowFigure(league.GetMatchTeam(entry.TeamId).BadgeFigure, league.IdentityEditConfig.Colors);

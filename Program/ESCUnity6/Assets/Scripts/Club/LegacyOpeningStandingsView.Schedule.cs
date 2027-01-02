@@ -161,7 +161,8 @@ namespace ESportsClub.Club
                 competitionName.gameObject.SetActive(extra);
                 competitionName.text = division ?? "";
                 LegacyOpeningExpenseDialog.FitLine(competitionName, 10, 16);
-                int rank = slot ?? standings.Rows.FirstOrDefault(item => item.TeamId == team.Id).Rank;
+                int rank = slot ?? (viewedDivision?.Incomplete == true ? 0 :
+                    standings.Rows.FirstOrDefault(item => item.TeamId == team.Id).Rank);
                 var label = Panel.Copy(side, "rank");
                 label.text = rank == 0 ? "–" : extra && !English ? $"第{rank}名" : RankName(rank);
                 LegacyOpeningExpenseDialog.FitLine(label, 11, 17);

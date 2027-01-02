@@ -1089,6 +1089,88 @@ namespace ESportsClub.Club
             }
         }
 
+        private IEnumerable InspectRivalLeague(LegacyOpeningLeague.TransferDivision current,
+            LegacyOpeningLeague.LeagueMember rival, string stage, Action<string> press, Func<string, Button> button,
+            Func<string, IEnumerable> Capture, Action<bool, string> require)
+        {
+            var day = home.CurrentDate;
+            long cash = league.Balance;
+            int points = league.CupPoints;
+            var market = league.ContractMarket;
+            var profile = button("Close Listed Profile");
+            var side = home.GetComponentsInChildren<Text>().Single(t => t.name == "Listed Name");
+            var sheet = side.transform.parent.parent.Find("Free Agent Information/Scroll View").GetComponent<ScrollRect>();
+            var name = sheet.content.Find("person/competition/Name").GetComponent<Text>();
+            var link = name.GetComponent<Button>();
+            var definition = current.Definition;
+            require(side.text == rival.Draft.PlayerIdentity.Nickname && link != null && link.IsInteractable() &&
+                name.text == definition.LeagueDisplayName && name.raycastTarget, "Link the registered division of this rival.");
+            ScrollTo(name.rectTransform);
+            foreach (var step in Capture(stage + "Player")) yield return step;
+            float position = sheet.verticalNormalizedPosition;
+            ClickStandalone(link);
+            foreach (var step in Capture(stage + "League")) yield return step;
+            var root = name.GetComponentInParent<Canvas>().rootCanvas.transform;
+            var frame = root.Find("Player League Details/Player Competition");
+            var page = frame.Find("League Standings");
+            var table = page.Find("Home/TeamRank/Rank").GetComponent<ScrollRect>().content;
+            var names = current.Table.Rows.Select((row, i) => table.Find("Standing " + (i + 1) + "/clubicon/Team")
+                .GetComponent<Text>().text == row.TeamName);
+            require(!link.IsInteractable() && !profile.IsInteractable() && names.All(matches => matches) &&
+                frame.Find("UICenter/Title/Player League Title").GetComponent<Text>().text == definition.LeagueAbbreviation &&
+                !current.Table.Rows.Any(row => row.IsPlayer) && current.Table.Rows.Any(row => row.TeamId == rival.TeamId),
+                "Show this league's full table and block the market while it is displayed.");
+            if (current.Table.SettledMatches > 0)
+            {
+                require(current.Table.SettledMatches == current.Fixtures.Count &&
+                    current.Table.Rows.All(row => row.Wins + row.Losses == current.Fixtures.Count * 2 / current.Teams.Length),
+                    "Both completed companion and world schedules must contain every result.");
+                int kills = current.DivisionResults.Values.SelectMany(game => game.Team1Players.Concat(game.Team2Players))
+                    .GroupBy(line => line.MemberId).Max(lines => lines.Sum(player => player.Kills));
+                require(kills > 0 && page.Find("Home/StatsKill/Stats/Viewport/Content/Top 1/value")
+                    .GetComponent<Text>().text == kills.ToString(), "The kill leader must use this division's own games.");
+            }
+            foreach (string tab in new[] { "Schedule", "Stat", "About", "Home" })
+            {
+                press("Competition " + tab);
+                yield return null;
+                require(page.Find(tab).gameObject.activeInHierarchy, "Rival league page " + tab);
+                if (tab == "Schedule")
+                {
+                    var rows = page.Find("Schedule/Scroll View").GetComponent<ScrollRect>().content;
+                    var clubs = rows.Cast<Transform>().Where(row => row.gameObject.activeInHierarchy)
+                        .SelectMany(row => new[] { row.Find("Team/teamname"), row.Find("Team2/teamname") })
+                        .Select(label => label.GetComponent<Text>().text).OrderBy(team => team);
+                    require(clubs.SequenceEqual(current.Table.Rows.Select(row => row.TeamName).OrderBy(team => team)),
+                        "Every team on the scheduled round must belong to this division.");
+                    if (current.Table.SettledMatches > 0)
+                    {
+                        var round = current.Fixtures.Where(f => f.RoundIndex == current.Fixtures[^1].RoundIndex)
+                            .OrderBy(f => f.Date).ToArray();
+                        for (int i = 0; i < round.Length; i++)
+                        {
+                            var game = current.DivisionResults[round[i].MatchId];
+                            int wins = game.Fixture.MatchType / 2 + 1;
+                            string score = game.WinnerSide == 0 ? $"{wins}-{game.LosingWins}" : $"{game.LosingWins}-{wins}";
+                            var row = rows.Find("League Fixture " + (i + 1));
+                            require(row.Find("VS/score").GetComponent<Text>().text == score &&
+                                row.Find("Team/teamname").GetComponent<Text>().text == current.Teams
+                                    .Single(t => t.OriginalSlotClubId == game.Fixture.ScheduledClub1Id).Name,
+                                "Keep the score attached to the home and away slots of the signed division.");
+                        }
+                    }
+                }
+                if (tab != "Home") foreach (var step in Capture(stage + tab)) yield return step;
+            }
+            press("Close Team Member League");
+            yield return null;
+            require(button("Close Listed Profile") == profile && link.IsInteractable() && profile.IsInteractable() &&
+                Mathf.Abs(sheet.verticalNormalizedPosition - position) < .01f && market.IsFollowed(rival.Id) &&
+                market.FindOffer(rival.TeamId, rival.Id, day) == null && home.CurrentDate == day &&
+                league.Balance == cash && league.CupPoints == points,
+                "Return to the filtered profile without settling or creating a bid.");
+        }
+
         private IEnumerator InspectTransferMarket(string phase, Action<string> press, Func<string, Button> button,
             Func<string, string> snapshot, Action<bool, string> require)
         {
@@ -1180,57 +1262,6 @@ namespace ESportsClub.Club
             {
                 foreach (var step in InspectReportHistory(press, button, Capture, require)) yield return step;
                 yield break;
-            }
-
-            IEnumerable InspectRivalLeague(LegacyOpeningLeague.TransferDivision current,
-                LegacyOpeningLeague.LeagueMember rival, string stage)
-            {
-                var profile = button("Close Listed Profile");
-                var side = home.GetComponentsInChildren<Text>().Single(t => t.name == "Listed Name");
-                var sheet = side.transform.parent.parent.Find("Free Agent Information/Scroll View").GetComponent<ScrollRect>();
-                var name = sheet.content.Find("person/competition/Name").GetComponent<Text>();
-                var link = name.GetComponent<Button>();
-                var definition = current.Definition;
-                require(side.text == rival.Draft.PlayerIdentity.Nickname && link != null && link.IsInteractable() &&
-                    name.text == definition.LeagueDisplayName && name.raycastTarget, "Link the registered division of this rival.");
-                ScrollTo(name.rectTransform);
-                foreach (var step in Capture(stage + "Player")) yield return step;
-                float position = sheet.verticalNormalizedPosition;
-                ClickStandalone(link);
-                foreach (var step in Capture(stage + "League")) yield return step;
-                var root = name.GetComponentInParent<Canvas>().rootCanvas.transform;
-                var frame = root.Find("Player League Details/Player Competition");
-                var page = frame.Find("League Standings");
-                var table = page.Find("Home/TeamRank/Rank").GetComponent<ScrollRect>().content;
-                var names = current.Table.Rows.Select((row, i) => table.Find("Standing " + (i + 1) + "/clubicon/Team")
-                    .GetComponent<Text>().text == row.TeamName);
-                require(!link.IsInteractable() && !profile.IsInteractable() && names.All(matches => matches) &&
-                    frame.Find("UICenter/Title/Player League Title").GetComponent<Text>().text == definition.LeagueAbbreviation &&
-                    !current.Table.Rows.Any(row => row.IsPlayer) && current.Table.Rows.Any(row => row.TeamId == rival.TeamId),
-                    "Show this league's full table and block the market while it is displayed.");
-                foreach (string tab in new[] { "Schedule", "Stat", "About", "Home" })
-                {
-                    press("Competition " + tab);
-                    yield return null;
-                    require(page.Find(tab).gameObject.activeInHierarchy, "Rival league page " + tab);
-                    if (tab == "Schedule")
-                    {
-                        var rows = page.Find("Schedule/Scroll View").GetComponent<ScrollRect>().content;
-                        var clubs = rows.Cast<Transform>().Where(row => row.gameObject.activeInHierarchy)
-                            .SelectMany(row => new[] { row.Find("Team/teamname"), row.Find("Team2/teamname") })
-                            .Select(label => label.GetComponent<Text>().text).OrderBy(team => team);
-                        require(clubs.SequenceEqual(current.Table.Rows.Select(row => row.TeamName).OrderBy(team => team)),
-                            "Every team on the scheduled round must belong to this division.");
-                    }
-                    if (tab != "Home") foreach (var step in Capture(stage + tab)) yield return step;
-                }
-                press("Close Team Member League");
-                yield return null;
-                require(button("Close Listed Profile") == profile && link.IsInteractable() && profile.IsInteractable() &&
-                    Mathf.Abs(sheet.verticalNormalizedPosition - position) < .01f && market.IsFollowed(rival.Id) &&
-                    market.FindOffer(rival.TeamId, rival.Id, day) == null && home.CurrentDate == day &&
-                    league.Balance == cash && league.CupPoints == points,
-                    "Return to the filtered profile without settling or creating a bid.");
             }
 
             IEnumerable InspectSeller(int teamId, bool reviewing)
@@ -1643,7 +1674,7 @@ namespace ESportsClub.Club
                 var rivals = league.DirectTransferSellers(day).SelectMany(t => t.Team.Members).ToArray();
                 var abroad = league.DirectTransferSellers(day).First(entry => entry.Division.Division != config.Division);
                 var field = league.GetTransferDivision(abroad.Division.LeagueId, day);
-                require(field.ForeignResults != null && field.Table.Rows.Any(row => row.TeamId == abroad.Team.Id) &&
+                require(field.DivisionResults != null && field.Table.Rows.Any(row => row.TeamId == abroad.Team.Id) &&
                     field.Teams.Single(team => team.Id == abroad.Team.Id).Members.Select(member => member.Id)
                         .SequenceEqual(abroad.Team.Members.Select(member => member.Id)),
                     "The seller lookup must use the current overseas registration even when bidding is closed.");
@@ -1669,8 +1700,8 @@ namespace ESportsClub.Club
                     press("Registered Rival");
                     yield return null;
                     var current = league.GetTransferDivision(entry.Division.LeagueId, day);
-                    var stage = current.ForeignResults == null ? "Domestic" : "World";
-                    foreach (var step in InspectRivalLeague(current, inspected, stage)) yield return step;
+                    var stage = entry.Division.Division == config.Division ? "Domestic" : "World";
+                    foreach (var step in InspectRivalLeague(current, inspected, stage, press, button, Capture, require)) yield return step;
                     press("Close Listed Profile");
                     yield return null;
                     market.ToggleFollow(inspected.Id);
