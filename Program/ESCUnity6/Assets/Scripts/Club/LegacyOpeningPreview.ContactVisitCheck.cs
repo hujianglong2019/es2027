@@ -208,6 +208,8 @@ namespace ESportsClub.Club
                 if (restart && accept)
                 {
                     press(action.name);
+                    if (!career.IsNoonFreeTime)
+                        AdvanceCoachLine(press);
                     foreach (var step in capture("CoachTalk")) yield return step;
                     require(career.IsNoonFreeTime ? career.InNpcDialogue && !career.InNpcAppointment :
                         button("Player Career Coach Choice 5") != null, "Meet the coach without repeating his invitation.");

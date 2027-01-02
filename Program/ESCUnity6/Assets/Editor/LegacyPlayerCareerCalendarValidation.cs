@@ -696,7 +696,13 @@ namespace ESportsClub.Editor
                     yield return null;
                     foreach (var arrival in WaitForVisitors()) yield return arrival;
                     Click("Enter Free Time Activity");
+                    Require(Shown("Advance Player Career Coach Dialogue") && !Shown("Player Career Coach Choice 0") &&
+                        ShopText("Player Career Coach Dialogue Line") == "What's on your mind?",
+                        "Start an in-person conversation before showing the choices.");
+                    Click("Advance Player Career Coach Dialogue");
+                    Require(!Shown("Player Career Coach Choice 0"), "Finishing the text may not also advance the greeting.");
                     yield return null;
+                    Click("Advance Player Career Coach Dialogue");
                     Require(!Shown("Player Career Coach Choice 1") && Shown("Player Career Coach Choice 5"),
                         "Training-room visitors see the five release options.");
                     Click("Player Career Coach Choice 5");

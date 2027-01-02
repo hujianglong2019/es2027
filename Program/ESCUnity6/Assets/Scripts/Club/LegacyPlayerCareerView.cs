@@ -1055,8 +1055,16 @@ namespace ESportsClub.Club
             }
         }
 
-        private void OpenEveningCoach()
+        private void OpenEveningCoach() => OpenEveningCoach(false);
+
+        private void OpenEveningCoach(bool visit)
         {
+            if (visit)
+            {
+                if (!career.CanVisitEveningCoach || career.InNpcDialogue || career.SavedFreeTimeLocation?.id != 2)
+                    return;
+                coachFromFreeTime = true;
+            }
             SetPanel(null);
             eveningCoach ??= new LegacyPlayerCareerCoachView(root, font,
                 OpenEveningLadder, () => Progress(career.TryOpenEveningPracticeOpponents, false, eveningCoach.ShowPracticePrompt),
@@ -1065,7 +1073,7 @@ namespace ESportsClub.Club
             if (career.CoachAppointmentAvailable)
                 eveningCoach.ShowAppointment(career);
             else
-                eveningCoach.Show(career);
+                eveningCoach.Show(career, visit);
             notice.transform.SetAsLastSibling();
         }
 
@@ -1164,11 +1172,7 @@ namespace ESportsClub.Club
                 if (freeTime != null)
                     return freeTime;
                 freeTime = new LegacyPlayerCareerFreeTimeView(root, font,
-                    directory, () =>
-                    {
-                        coachFromFreeTime = true;
-                        OpenEveningCoach();
-                    },
+                    directory, () => OpenEveningCoach(true),
                     kind => Progress(() => career.TryDine((LegacyPlayerCareer.MealKind)kind)),
                     (site, random) => Progress(() => career.TryStartOuting(site, random)),
                     choice => Progress(() => career.Advance(choice), returnToLocation: true));

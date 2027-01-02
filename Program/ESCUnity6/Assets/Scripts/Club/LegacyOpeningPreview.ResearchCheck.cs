@@ -23,6 +23,7 @@ namespace ESportsClub.Club
             yield return new WaitForSecondsRealtime(1.2f);
             foreach (var step in capture("Evening")) yield return step;
             press("Enter Free Time Activity");
+            AdvanceCoachLine(press);
             foreach (var step in capture("Coach")) yield return step;
             press("Player Career Coach Choice 4");
             foreach (var step in capture("Full")) yield return step;
@@ -121,11 +122,12 @@ namespace ESportsClub.Club
                 career.ResearchHeroSkillLevel(6) == 1, "Expected the imported May research state.");
             foreach (var step in Capture("Evening")) yield return step;
             press("Enter Free Time Activity");
+            AdvanceCoachLine(press);
             foreach (var step in Capture("Coach")) yield return step;
             // This imported evening already earned the first ladder goal. Return to that exact reward, without another claim.
             press("Player Career Coach Choice 2");
             yield return null;
-            press("Advance Player Career Coach Dialogue");
+            AdvanceCoachLine(press);
             yield return null;
             press("Previous Player Career Ladder Goal");
             foreach (var step in Capture("Earned")) yield return step;

@@ -16,6 +16,73 @@ namespace ESportsClub.Club
 
     public sealed partial class LegacyOpeningPreview
     {
+        private const string CoachAdvance = "Advance Player Career Coach Dialogue";
+
+        private LegacyPlayerCareerDialogueReveal CoachLine() =>
+            GetComponentsInChildren<LegacyPlayerCareerDialogueReveal>().Single(item => item.name == "Player Career Coach Dialogue Line");
+
+        private void AdvanceCoachLine(Action<string> press)
+        {
+            if (CoachLine().Printing)
+                press(CoachAdvance);
+            press(CoachAdvance);
+        }
+
+        private IEnumerable InspectTrainingCoach(LegacyPlayerCareer career, string path, string original,
+            Action<string> press, Func<string, Button> button, Func<string, IEnumerable> capture, Action<bool, string> require)
+        {
+            const string visit = "Enter Free Time Activity", choice = "Player Career Coach Choice ";
+            var date = career.Date;
+            int remaining = career.DailyPracticeRemaining;
+            press(visit);
+            var greeting = CoachLine();
+            var panel = greeting.transform.parent;
+            var events = EventSystem.current;
+            require(greeting.Printing && panel.Find("Portrait").gameObject.activeInHierarchy &&
+                !panel.Find("WaitInput").gameObject.activeInHierarchy && button(choice + 0) == null &&
+                events.currentSelectedGameObject == button(CoachAdvance).gameObject,
+                "The coach speaks before offering any choices.");
+            press(CoachAdvance);
+            require(!greeting.Printing && panel.Find("WaitInput").gameObject.activeInHierarchy &&
+                greeting.GetComponent<Text>().text == (LegacyTitleGameSettings.English ? "What's on your mind?" : "哦?有什么事吗？") &&
+                button(choice + 0) == null && File.ReadAllText(path) == original,
+                "One click must finish only the greeting.");
+            foreach (var step in capture("Greeting")) yield return step;
+            ExecuteEvents.Execute(events.currentSelectedGameObject, new BaseEventData(events), ExecuteEvents.submitHandler);
+            var chat = button(choice + 0);
+            require(chat != null && events.currentSelectedGameObject == chat.gameObject && button(choice + 1) == null &&
+                Enumerable.Range(2, 4).All(i => button(choice + i) != null) &&
+                !panel.Find("Portrait").gameObject.activeInHierarchy, "Five choices follow the greeting.");
+            ExecuteEvents.Execute(chat.gameObject, new AxisEventData(events) { moveDir = MoveDirection.Down },
+                ExecuteEvents.moveHandler);
+            var edge = chat.transform.Find("select/Image").GetComponent<Image>();
+            require(events.currentSelectedGameObject == button(choice + 2).gameObject &&
+                edge.color == (Color)new Color32(178, 178, 178, 255), "Keyboard navigation skips the hidden preparation slot.");
+            foreach (var step in capture("Coach")) yield return step;
+            ExecuteEvents.Execute(chat.gameObject, new PointerEventData(events), ExecuteEvents.pointerEnterHandler);
+            require(edge.color == (Color)new Color32(43, 184, 170, 255), "Only the selected line should light up.");
+            foreach (var step in capture("HoverCoach")) yield return step;
+            press(choice + 0);
+            for (int i = 0; i < 2; i++)
+            {
+                if (CoachLine().Printing)
+                    press(CoachAdvance);
+                foreach (var step in capture("Chat" + i)) yield return step;
+                press(CoachAdvance);
+                yield return null;
+            }
+            while (playerCareer.EnteringScene) yield return null;
+            require(button(visit) != null, "Return to the coach after chatting.");
+            foreach (var step in capture("ChatBack")) yield return step;
+            press(visit);
+            require(CoachLine().Printing, "A fresh visit starts with a new greeting.");
+            playerCareer.ExitPracticeMatch();
+            while (playerCareer.EnteringScene) yield return null;
+            require(button(visit) != null && button(CoachAdvance) == null && career.Date == date &&
+                career.SavedFreeTimeLocation?.id == 2 && career.DailyPracticeRemaining == remaining &&
+                File.ReadAllText(path) == original, "Leaving mid-greeting must not reserve a friendly or write a save.");
+        }
+
         private IEnumerable InspectCityMap(LegacyPlayerCareer career, bool evening, string path,
             Action<string> press, Func<string, Button> button, Func<string, IEnumerable> capture, Action<bool, string> require)
         {
@@ -88,26 +155,9 @@ namespace ESportsClub.Club
             if (evening)
             {
                 const string advance = "Advance Player Career Coach Dialogue";
-                press("Enter Free Time Activity");
                 const string choice = "Player Career Coach Choice ";
-                var chat = button(choice + 0);
-                var edge = chat.transform.Find("select/Image").GetComponent<Image>();
-                var pointer = new PointerEventData(EventSystem.current);
-                require(button(choice + 1) == null && Enumerable.Range(2, 4).All(i => button(choice + i) != null) &&
-                    edge.color == (Color)new Color32(178, 178, 178, 255), "Five idle choices in the training room.");
-                foreach (var step in capture("Coach")) yield return step;
-                ExecuteEvents.Execute(chat.gameObject, pointer, ExecuteEvents.pointerEnterHandler);
-                require(edge.color == (Color)new Color32(43, 184, 170, 255), "Only the selected line should light up.");
-                foreach (var step in capture("HoverCoach")) yield return step;
-                press(choice + 0);
-                for (int i = 0; i < 2; i++)
-                {
-                    foreach (var step in capture("Chat" + i)) yield return step;
-                    press(advance);
-                    yield return null;
-                }
-                require(button("Enter Free Time Activity") != null, "Return to the coach after chatting.");
-                foreach (var step in capture("ChatBack")) yield return step;
+                foreach (var step in InspectTrainingCoach(career, path, original, press, button, capture, require))
+                    yield return step;
                 press("Exit Career Free Time");
                 yield return null;
                 press("Open Player Career Evening Coach");

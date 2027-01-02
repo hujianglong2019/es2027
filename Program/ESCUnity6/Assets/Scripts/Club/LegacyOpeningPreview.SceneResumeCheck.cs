@@ -159,6 +159,22 @@ namespace ESportsClub.Club
                     "The evening transition cannot pay for lunch twice or keep the old location.");
                 foreach (var step in Capture("Evening")) yield return step;
             }
+            if (scene == 5 && !noon && career.Date == new DateTime(2017, 4, 10))
+            {
+                require(button("Enter Free Time Activity") == null && button(CoachAdvance) == null,
+                    "The training-room visit cannot start in the dorm.");
+                press("Back to Free Time Map");
+                yield return new WaitForSecondsRealtime(1.05f);
+                press("Career Map Site 2");
+                foreach (var step in Capture("TrainingRoom")) yield return step;
+                foreach (var step in InspectTrainingCoach(career, save, original, press, button, Capture, require))
+                    yield return step;
+                var store = LegacyPlayerCareerStore.Discover(Application.persistentDataPath)
+                    .Single(item => item.Store.FileName == Path.GetFileName(save)).Store;
+                var restored = new LegacyPlayerCareer(store, store.Load());
+                require(restored.Date == career.Date && restored.SavedFreeTimeLocation?.id == 5 && !restored.InNpcDialogue,
+                    "Reload the original dorm after leaving the greeting.");
+            }
             if (scene == 2 && !noon)
             {
                 var coach = button("Enter Free Time Activity");
@@ -167,6 +183,7 @@ namespace ESportsClub.Club
                     coach.GetComponentInChildren<Text>().text == career.NpcName(16),
                     "The original training room should show a clickable portrait for Zhao Feng.");
                 press("Enter Free Time Activity");
+                AdvanceCoachLine(press);
                 foreach (var step in Capture("Coach")) yield return step;
                 require(button("Player Career Coach Choice 4") != null, "The coach should offer research.");
             }

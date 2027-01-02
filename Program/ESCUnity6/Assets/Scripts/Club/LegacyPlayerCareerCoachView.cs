@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 using static ESportsClub.Club.LegacyOpeningScheduleView;
 using Object = UnityEngine.Object;
@@ -12,6 +13,7 @@ namespace ESportsClub.Club
         private readonly RectTransform root, options;
         private readonly Transform phoneMessages, phonePrototype;
         private readonly GameObject phone, portrait, arrow;
+        private readonly LegacyPlayerCareerDialogueReveal reveal;
         private readonly Text speech, name, phoneLevel, phoneName;
         private readonly Button next;
         private readonly Button[] choices;
@@ -20,10 +22,10 @@ namespace ESportsClub.Club
         private readonly Action openLadder, openPractice, openResearch, openRoster, close;
         private LegacyPlayerCareer career;
         private string[] lines;
-        private int line;
+        private int line, displayedFrame;
         private Action afterLine;
         private bool appointment;
-        internal bool FromSchedule { get; set; }
+        internal bool FromSchedule { get; set; } = true;
 
         internal LegacyPlayerCareerCoachView(Transform parent, Font font, Action openLadder, Action openPractice,
             Action openResearch, Action openRoster, Action close)
@@ -42,6 +44,7 @@ namespace ESportsClub.Club
             speech.name = "Player Career Coach Dialogue Line";
             speech.supportRichText = false;
             speech.verticalOverflow = VerticalWrapMode.Overflow;
+            reveal = speech.gameObject.AddComponent<LegacyPlayerCareerDialogueReveal>();
             portrait = subtitles.Find("Portrait").gameObject;
             portrait.GetComponent<Image>().sprite = Resources.Load<Sprite>("PlayerCareer/Coach/portrait");
             arrow = subtitles.Find("WaitInput").gameObject;
@@ -51,6 +54,7 @@ namespace ESportsClub.Club
             hit.canvasRenderer.cullTransparentMesh = false;
             next = input.gameObject.AddComponent<Button>();
             next.targetGraphic = hit;
+            next.navigation = new Navigation { mode = Navigation.Mode.None };
             next.onClick.AddListener(NextLine);
 
             options = (RectTransform)dialogue.transform.Find("DialogueOptionsGroup/Options");
@@ -82,14 +86,23 @@ namespace ESportsClub.Club
             Hide();
         }
 
-        internal void Show(LegacyPlayerCareer state)
+        internal void Show(LegacyPlayerCareer state) => Show(state, false);
+
+        internal void Show(LegacyPlayerCareer state, bool greet)
         {
             if (!state.CanVisitEveningCoach)
                 return;
             Present(state);
             appointment = false;
             phone.SetActive(false);
-            ShowChoices(Format(LegacyPlayerCareer.OriginalCoach.greeting), LegacyPlayerCareer.OriginalCoach.choices);
+            // DT_CommonNight_Teamclub starts with statement 2. Only a fresh visit
+            // enters it. Closing the ladder or research returns to choices 4.
+            var script = LegacyPlayerCareer.OriginalCoach;
+            void Menu() => ShowChoices(Format(script.greeting), script.choices);
+            if (greet)
+                StartLines(new[] { script.greeting }, Menu);
+            else
+                Menu();
         }
 
         internal void ShowAppointment(LegacyPlayerCareer state)
@@ -138,9 +151,27 @@ namespace ESportsClub.Club
         internal bool TryConfirm()
         {
             if (!next.gameObject.activeInHierarchy)
-                return false;
-            NextLine();
+                return root.gameObject.activeInHierarchy;
+            // A focused uGUI button receives the same Return as the career shortcut.
+            if (!Input.GetButtonDown("Submit") || EventSystem.current?.currentSelectedGameObject != next.gameObject)
+                NextLine();
             return true;
+        }
+
+        internal void Tick(float delta)
+        {
+            if (FromSchedule || !next.gameObject.activeInHierarchy || displayedFrame == Time.frameCount)
+                return;
+            if (Input.anyKeyDown && !Input.GetMouseButtonDown(0) &&
+                !Input.GetButtonDown("Submit") && !Input.GetButtonDown("Cancel"))
+            {
+                NextLine();
+                return;
+            }
+            if (!reveal.Printing)
+                return;
+            reveal.Tick(delta);
+            arrow.SetActive(!reveal.Printing);
         }
 
         internal bool TryClose()
@@ -154,7 +185,17 @@ namespace ESportsClub.Club
             return true;
         }
 
-        internal void Hide() => root.gameObject.SetActive(false);
+        internal void Hide()
+        {
+            var events = EventSystem.current;
+            if (events != null && !events.alreadySelecting &&
+                events.currentSelectedGameObject is { } selected && selected.transform.IsChildOf(root))
+                events.SetSelectedGameObject(null);
+            reveal.Complete();
+            lines = null;
+            afterLine = null;
+            root.gameObject.SetActive(false);
+        }
 
         private void Present(LegacyPlayerCareer state)
         {
@@ -169,10 +210,13 @@ namespace ESportsClub.Club
 
         private void ShowChoices(string text, string[] labels)
         {
+            displayedFrame = Time.frameCount;
+            lines = null;
+            afterLine = null;
             speech.text = text;
             portrait.SetActive(false);
             name.transform.parent.gameObject.SetActive(!appointment);
-            arrow.SetActive(false);
+            arrow.SetActive(!FromSchedule && !appointment);
             next.gameObject.SetActive(false);
             options.parent.gameObject.SetActive(true);
             for (int i = 0; i < choices.Length; i++)
@@ -193,16 +237,28 @@ namespace ESportsClub.Club
                 });
             }
             LayoutRebuilder.ForceRebuildLayoutImmediate(options);
+            var visible = Array.FindAll(choices, button => button.isActiveAndEnabled && button.IsInteractable());
+            for (int i = 0; i < visible.Length; i++)
+                visible[i].navigation = new Navigation
+                {
+                    mode = Navigation.Mode.Explicit,
+                    selectOnUp = i > 0 ? visible[i - 1] : null,
+                    selectOnDown = i + 1 < visible.Length ? visible[i + 1] : null
+                };
+            if (!FromSchedule && visible.Length != 0)
+                visible[0].Select();
         }
 
         private void Choose(int index)
         {
+            if (!FromSchedule && displayedFrame == Time.frameCount && Input.GetButtonDown("Submit"))
+                return;
             if (appointment)
             {
                 if (!career.TryAnswerCoachAppointment(index == 0))
                     return;
                 if (index == 0)
-                    Show(career);
+                    Show(career, !FromSchedule);
                 else
                     Finish();
                 return;
@@ -223,22 +279,40 @@ namespace ESportsClub.Club
         private void StartLines(string[] copy, Action complete)
         {
             options.parent.gameObject.SetActive(false);
+            name.transform.parent.gameObject.SetActive(true);
             portrait.SetActive(true);
             next.gameObject.SetActive(true);
             next.transform.SetAsLastSibling();
-            arrow.SetActive(true);
             lines = copy;
             line = 0;
             afterLine = complete;
+            ShowLine();
+        }
+
+        private void ShowLine()
+        {
+            displayedFrame = Time.frameCount;
             speech.text = Format(lines[line]);
+            if (!FromSchedule)
+            {
+                reveal.Begin(speech);
+                next.Select();
+            }
+            arrow.SetActive(!reveal.Printing);
         }
 
         private void NextLine()
         {
-            if (lines == null)
+            if (lines == null || !FromSchedule && displayedFrame == Time.frameCount && Input.GetButtonDown("Submit"))
                 return;
+            if (reveal.Complete())
+            {
+                displayedFrame = Time.frameCount;
+                arrow.SetActive(true);
+                return;
+            }
             if (++line < lines.Length)
-                speech.text = Format(lines[line]);
+                ShowLine();
             else
                 afterLine();
         }

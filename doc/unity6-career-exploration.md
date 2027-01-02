@@ -1,5 +1,15 @@
 # 第一章外出与选手状态
 
+## 1 月 2 日　训练室当面拜访赵峰
+
+发行版 3483620 的 `DT_CommonNight_Teamclub` 从节点 2 赵峰问候进入节点 4 五项选择。原工程 `UICareerDialogue.prefab` 开启 `skipOnInput` 和 `waitForInput`，`UICareerDialogue.cs` 逐字展示，选项出现时隐藏人物立绘。对照隔离发行包 4 月 14 日晚 `NativeUI/Test/ChineseEveningCoachC30` 的 Club、Coach 和 Chat0。
+
+从训练室点赵峰头像，显示立绘与简英问候。字未出完时点按先显示全文，再按进入五项选择。上下键跳过隐藏和不可选项目，回车或空格确认，Esc 返回训练室。选择交谈后依次显示两句台词，返回原地。关闭天梯或研发回到教练菜单。日程快捷入口保留赛前准备。问候不另存进度，重开沿用上次实际存档的地点。
+
+轻编译三项通过（警告 8/8/1）。临时 .NET 测试沿用 35 份剧情副本，以替身提供 Unity 资源、JSON、语言和随机接口，490 项断言通过，含 68 项地点、问候、选项文案和未改档检查。未启动 Unity 或游戏。
+
+Win64 简英待验。将 02C 导入的独立 `April10Room.json` 副本放到测试包 `Samples/Night5.json`，运行 Night5。4 月 10 日晚宿舍 → 基地 → 训练室 → 赵峰 → 点显全文 → 回车 → 下键 → 鼠标点交谈 → 两句后返回 → 再点赵峰 → Esc。检查 TrainingRoom、Greeting、Coach、HoverCoach、Chat0、Chat1、ChatBack 及读回宿舍。NightMap 仍使用 FreeEvening，另验日程备战入口。
+
 ## 1 月 1 日　状态页五项属性
 
 原 UICareerStatusPanel 的六角图适合德智体美劳的短标签。22:06 普通版载入 6 月 11 日旧档，英文 Intelligence 越过图形，逼近进度条。在 1fbd990d 中英文全称和可用进度改在原条形图上方分列，等级标记随进度条移动。简中保留六角图内的短标签。原规则和数据未变。

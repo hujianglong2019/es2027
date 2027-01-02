@@ -783,10 +783,11 @@ namespace ESportsClub.Club
                 // This evening save resumes directly in the training room.
                 foreach (var step in capture("Training")) yield return step;
                 press("Enter Free Time Activity");
+                AdvanceCoachLine(press);
                 yield return null;
                 press("Player Career Coach Choice 2");
                 yield return null;
-                press("Advance Player Career Coach Dialogue");
+                AdvanceCoachLine(press);
                 foreach (var step in capture("Goals")) yield return step;
                 var begin = button("Start Player Career Ladder").transform;
                 var back = button("Close Player Career Ladder Goals").transform;
@@ -1684,6 +1685,7 @@ namespace ESportsClub.Club
             Func<string, IEnumerable> capture, Action<bool, string> require, bool inspect = false)
         {
             press("Enter Free Time Activity");
+            AdvanceCoachLine(press);
             foreach (var frame in capture("Coach")) yield return frame;
             press("Player Career Coach Choice 3");
             yield return null;
