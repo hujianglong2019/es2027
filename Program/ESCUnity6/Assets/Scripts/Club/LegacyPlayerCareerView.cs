@@ -1019,7 +1019,7 @@ namespace ESportsClub.Club
 
         private void AdvanceQualifier(int choice)
         {
-            if (career.Node.id == "calendar:train:stamina")
+            if (qualifierStory.HasTrainingCosts)
             {
                 qualifierStory.AdvanceTrainingCost(career, () => Progress(() => career.Advance(choice)));
                 return;

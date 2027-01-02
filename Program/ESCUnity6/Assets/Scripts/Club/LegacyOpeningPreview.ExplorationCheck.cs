@@ -2302,6 +2302,11 @@ namespace ESportsClub.Club
                 PressStoryLine(press, "Advance Player Career Story");
                 yield return null;
             }
+            foreach (var step in SelectAprilTraining(press)) yield return step;
+        }
+
+        private static IEnumerable SelectAprilTraining(Action<string> press)
+        {
             press("Select Player Career Training Plan 10001");
             yield return null;
             press("Confirm Player Career Training Plan");
@@ -2313,25 +2318,31 @@ namespace ESportsClub.Club
         }
 
         private IEnumerable InspectMorningTraining(LegacyPlayerCareer career, bool early, Action<string> press,
-            Func<string, IEnumerable> capture, Action<bool, string> require)
+            Func<string, IEnumerable> capture, Action<bool, string> require, bool opening = false)
         {
             const string advance = "Advance Player Career Story", april = "Advance Player Career April Story";
-            var date = new DateTime(2017, 4, early ? 12 : 13);
-            require(career.Date == date && career.Node.id == (early ? "april:early-training:2:intro:2" : "calendar:train:start00"),
+            var date = new DateTime(2017, 4, opening ? 10 : early ? 12 : 13);
+            string prefix = opening ? "morning3:" : "calendar:train:";
+            require(career.Date == date && (opening
+                ? career.UsesOpeningSchedule && career.Node.id == "morning3:plan" && career.Stamina == 90
+                : career.Node.id == (early ? "april:early-training:2:intro:2" : "calendar:train:start00")),
                 "Resume the correct authored morning.");
             float player = career.AccumulatedExperience(0), mid = career.AccumulatedExperience(18);
-            foreach (var step in StartAprilTraining(career, press, require)) yield return step;
+            int understanding = career.HeroUnderstanding(1);
+            var start = opening ? SelectAprilTraining(press) : StartAprilTraining(career, press, require);
+            foreach (var step in start) yield return step;
             var speech = GetComponentInChildren<LegacyPlayerCareerDialogueReveal>();
             var shade = GameObject.Find("Original Career Interview Black Screen").GetComponent<CanvasGroup>();
             string hero = career.TrainedHero.DisplayName;
-            require(career.Node.id == (early ? "april:training:start02" : "calendar:train:common02") &&
+            string drill = opening ? "morning3:start" : early ? "april:training:start" : "calendar:train:common";
+            require(career.Node.id == drill + "02" &&
                 speech.GetComponent<Text>().text == LegacyTitleGameSettings.Localize($"使用英雄： {hero} 开始了训练。", $"You start training with {hero}.") &&
                 shade.alpha == 0, "Announce the selected hero in the training room before fading out.");
             if (speech.Printing) press(advance);
             foreach (var step in capture("Hero")) yield return step;
             PressStoryLine(press, early ? april : advance);
             for (int i = 0; i < 180 && shade.alpha < 1; i++) yield return null;
-            require(shade.alpha == 1 && career.Node.id == (early ? "april:training:start03" : "calendar:train:common03"),
+            require(shade.alpha == 1 && !shade.blocksRaycasts && career.Node.id == drill + "03",
                 "Darken the background while training, keeping the dialogue clickable.");
             foreach (var step in capture("InProgress")) yield return step;
             for (int i = 0; i < 12 && career.Node.action != "TrainingResult"; i++)
@@ -2343,19 +2354,22 @@ namespace ESportsClub.Club
                 yield return null;
             }
             require(career.Node.action == "TrainingResult" && career.Stamina == 50,
-                "Both sessions must charge 40 stamina once on reaching the result.");
+                "Each session must charge 40 stamina once on reaching the result.");
             press("Confirm Player Career Training Result");
             yield return null;
-            require(career.Node.id == "calendar:train:stamina" && shade.alpha == 1 &&
+            require(career.Node.id == prefix + "stamina" && shade.alpha == 1 &&
                 speech.GetComponent<Text>().text == LegacyTitleGameSettings.Localize("行动值减少40", "Stamina -40") &&
+                (!opening || career.HeroUnderstanding(1) == understanding + 5) &&
                 Mathf.Approximately(career.AccumulatedExperience(0), player + (early ? 7.2f : 4f)) &&
                 Mathf.Approximately(career.AccumulatedExperience(18), mid + 4f),
                 "Show the selected cost and pay only the eligible trainee the exercise bonus.");
             if (speech.Printing) press(advance);
+            require(career.Node.id == prefix + "stamina" && GameObject.Find("Original Career Interview Stress Result") == null,
+                "Finishing the subtitle must not also advance to the stamina effect.");
             foreach (var step in capture("Stamina")) yield return step;
             press(advance);
             var effect = GameObject.Find("Original Career Interview Stress Result");
-            require(career.Node.id == "calendar:train:end03" && career.Stamina == 50 && effect != null &&
+            require(career.Node.id == prefix + "end03" && career.Stamina == 50 && effect != null &&
                 effect.transform.Find("Value/Title").GetComponent<Text>().text == LegacyTitleGameSettings.Localize("行动值减少", "Stamina spent") &&
                 effect.transform.Find("Value/Value").GetComponent<Text>().text == "-40",
                 "The signed stamina card follows the subtitle without charging again.");
@@ -2371,8 +2385,12 @@ namespace ESportsClub.Club
             require(shade.alpha == 0 && speech.GetComponent<Text>().text ==
                 LegacyTitleGameSettings.Localize("战队日常训练结束了。", "Daily training is over."), "Restore the room after the receipt.");
             PressStoryLine(press, advance);
-            for (int i = 0; i < 900 && career.Node.action == "CareerCalendarTransition"; i++) yield return null;
-            require(career.IsNoonFreeTime && career.Date == date && career.Stamina == 50 && !effect.activeInHierarchy &&
+            string transition = opening ? "PracticeNextNoon" : "CareerCalendarTransition";
+            for (int i = 0; i < 900 && career.Node.action == transition; i++) yield return null;
+            // Tick mounts the noon coach. Give its graphic a frame to join the canvas before the pointer check.
+            if (opening) yield return null;
+            require((opening ? career.Node.id == "noon3:start" : career.IsNoonFreeTime) &&
+                career.Date == date && career.Stamina == 50 && !effect.activeInHierarchy &&
                 !career.SettleTraining(), "Leave training at noon with the cost and reward settled once.");
         }
 
@@ -2444,6 +2462,7 @@ namespace ESportsClub.Club
             Func<string, string> snapshot, Action<bool, string> require)
         {
             bool aprilTraining = phase is "AprilTraining" or "AprilTrainingMid" or "AprilTrainingJungle";
+            bool aprilMorning = phase == "AprilCoach" && Environment.GetCommandLineArgs().Contains("-checkAprilMorning");
             bool incoming = phase == "PhoneVisit";
             bool bookshop = phase is "MentorApril" or "MentorJune" or "MentorPair";
             bool tour = phase.StartsWith("MentorTour", StringComparison.Ordinal);
@@ -2471,6 +2490,7 @@ namespace ESportsClub.Club
                     ? "FreeNoon" : phase == "ContactQueue" ? "PhoneVisit" : phase switch
                     {
                         _ when aprilTraining => "AprilTraining",
+                        _ when aprilMorning => "AprilMorning",
                         "NightBed" or "NightPC" or "NightMap" or "DraftClock" or "DraftHand" or "DraftBench0" or "DraftBench1" or "DraftBench2" or "DraftBench3" or "DraftBench4" or "DraftEquipped" => "FreeEvening",
                         "DayMap" => "FreeNoon",
                         _ when tour => "MentorVisit",
@@ -2618,6 +2638,8 @@ namespace ESportsClub.Club
             while (playerCareer.EnteringScene) yield return null;
             if (phase == "AprilCoach")
             {
+                if (aprilMorning)
+                    foreach (var step in InspectMorningTraining(career, false, press, Capture, require, opening: true)) yield return step;
                 foreach (var step in InspectAprilCoach(career, press, button, Capture, require)) yield return step;
                 yield break;
             }

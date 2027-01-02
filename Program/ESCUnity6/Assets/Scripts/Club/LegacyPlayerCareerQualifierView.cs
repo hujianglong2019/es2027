@@ -145,17 +145,18 @@ namespace ESportsClub.Club
         private void TrainingBlackout(LegacyPlayerCareer.StoryNode node)
         {
             string id = node.id;
-            if (id is "calendar:train:start03" or "calendar:train:common03" or "april:training:start03")
+            if (id is "morning3:start03" or "calendar:train:start03" or "calendar:train:common03" or "april:training:start03")
             {
                 blackout.alpha = 0;
                 blackoutTarget = 1;
             }
-            else if (id == "calendar:train:end03")
+            else if (id is "morning3:end03" or "calendar:train:end03")
             {
                 blackout.alpha = 1;
                 blackoutTarget = string.IsNullOrEmpty(node.action) ? 0 : 1;
             }
-            else if (id is "calendar:train:end01" or "calendar:train:end02" or "calendar:train:stamina" ||
+            else if (id is "morning3:end01" or "morning3:end02" or "morning3:stamina" or
+                "calendar:train:end01" or "calendar:train:end02" or "calendar:train:stamina" ||
                 id.StartsWith("calendar:digB:", StringComparison.Ordinal) ||
                 TrainingStory(id) && id.Contains(":exercise:", StringComparison.Ordinal))
                 blackout.alpha = blackoutTarget = 1;
@@ -182,6 +183,8 @@ namespace ESportsClub.Club
                     $"{trait} decreased by {plan.roleCharacterAbility}."), null, -plan.roleCharacterAbility, plan.roleCharacter));
             }
         }
+
+        internal bool HasTrainingCosts => trainingCosts.Count > 0;
 
         internal void AdvanceTrainingCost(LegacyPlayerCareer career, Func<bool> finish)
         {
@@ -407,7 +410,7 @@ namespace ESportsClub.Club
             string copy = ending || map ? "" : node.action == "CalendarTrainingAward"
                 ? LegacyTitleGameSettings.Localize("重试领取训练奖励", "Retry claiming the training reward")
                 : LegacyPlayerCareerView.StoryLine(caption, career.IntroductionText(caption));
-            if (node.id == "calendar:train:stamina")
+            if (node.id is "morning3:stamina" or "calendar:train:stamina")
             {
                 PrepareTrainingCosts(career, copy);
                 copy = trainingCosts.Peek().Line;

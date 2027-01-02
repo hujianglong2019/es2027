@@ -59,24 +59,48 @@ namespace ESportsClub.Editor
                 for (int i = 0; i < 5; i++) Click("Advance Player Career Story");
                 Require(Stage() == "morning3:plan" && Cash() == paid && Xp() == gained &&
                     (int)ReadRegionalCup(Active(), "Stamina") == 90, "Reach the first real training plan with full stamina.");
-                // Capture the released route before the compatibility fixture replaces this slot.
+                // Keep the original noon fixture separate from the first training session.
+                string samples = Environment.GetEnvironmentVariable("ES2027_EXPLORATION_SAMPLES");
+                void ExportApril(string name)
+                {
+                    if (string.IsNullOrWhiteSpace(samples)) return;
+                    Directory.CreateDirectory(samples);
+                    File.Copy(path, Path.Combine(samples, name + ".json"), overwrite: false);
+                }
+                ExportApril("AprilMorning");
+                int beforeFirstTraining = (int)InvokeRegionalCup(Active(), "HeroUnderstanding", 28);
                 Click("Confirm Player Career Training Plan");
                 Click("Select Player Career Training Hero 28");
                 Click("Confirm Player Career Training Hero");
-                for (int i = 0; i < 4; i++) Click("Advance Player Career Story");
-                Click("Confirm Player Career Training Result");
                 Click("Advance Player Career Story");
+                InvokeRegionalCup(view, "AdvancePracticeMatch", .6f);
+                CanvasGroup Shade() => host.GetComponentsInChildren<CanvasGroup>().Single(group =>
+                    group.name == "Original Career Interview Black Screen");
+                Require(Stage() == "morning3:start03" && Shade().alpha == 1 && !Shade().blocksRaycasts,
+                    "Darken the first drill without blocking the next subtitle.");
+                for (int i = 0; i < 3; i++) Click("Advance Player Career Story");
+                Click("Confirm Player Career Training Result");
+                Require(Stage() == "morning3:stamina" && Shade().alpha == 1 && !Visible("Original Career Interview Stress Result"),
+                    "Claiming the result must stop on the first stamina subtitle.");
+                InvokeRegionalCup(view, "Show");
+                Button("Continue Player Career").onClick.Invoke();
+                Require(Stage() == "morning3:stamina" && Shade().alpha == 1 &&
+                    host.GetComponentInChildren<LegacyPlayerCareerDialogueReveal>().GetComponent<Text>().text == "行动值减少40",
+                    "Resume the paid session on its dark stamina subtitle.");
+                Click("Advance Player Career Story");
+                var spent = host.GetComponentsInChildren<RectTransform>().Single(item => item.name == "Original Career Interview Stress Result");
+                Require(Stage() == "morning3:end03" && spent.Find("Value/Value").GetComponent<Text>().text == "-40" &&
+                    spent.Find("Value/Title").GetComponent<Text>().text == "行动值减少" && Xp() == gained + 4 &&
+                    (int)InvokeRegionalCup(Active(), "HeroUnderstanding", 28) == beforeFirstTraining + 5 &&
+                    (int)ReadRegionalCup(Active(), "Stamina") == 50, "Show the first training cost once without paying or awarding again.");
+                InvokeRegionalCup(view, "AdvancePracticeMatch", .6f);
+                Require(Shade().alpha == 0 && spent.gameObject.activeInHierarchy, "Restore the training room under the stamina effect.");
                 Click("Advance Player Career Story");
                 InvokeRegionalCup(view, "AdvancePracticeMatch", 2f);
                 Require(Stage() == "noon3:start" && Visible("Original Career Qualifier Subtitles") &&
-                    !Visible("Career Story Summary") && (int)ReadRegionalCup(Active(), "Stamina") == 50,
+                    !Visible("Career Story Summary") && !spent.gameObject.activeInHierarchy && (int)ReadRegionalCup(Active(), "Stamina") == 50,
                     "The released route must enter the April 10 coach dialogue in the training room.");
-                string samples = Environment.GetEnvironmentVariable("ES2027_EXPLORATION_SAMPLES");
-                if (!string.IsNullOrWhiteSpace(samples))
-                {
-                    Directory.CreateDirectory(samples);
-                    File.Copy(path, Path.Combine(samples, "AprilCoach.json"), overwrite: false);
-                }
+                ExportApril("AprilCoach");
                 Debug.Log("Released April 9 friendly and April 10 briefing passed.");
                 File.WriteAllText(path, LegacyCareerPracticeMatchValidation.PracticeFixture(1, playerBenched: false));
                 InvokeRegionalCup(view, "Show");
