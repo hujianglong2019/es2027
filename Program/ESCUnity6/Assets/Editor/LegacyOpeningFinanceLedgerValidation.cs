@@ -2338,15 +2338,15 @@ namespace ESportsClub.Editor
                     (locale == 0 ? " · 冠军奖" : " · Title bonus") &&
                     last.Find("value").GetComponent<Text>().text == PublicityTestMoney(-bonus),
                     "Ledger and mailbox must show the same archived bonus recipient and debit.");
-                if (RegionalCupItems(ReadRegionalCup(bill, "Salaries")).Count() + 1 > 7)
-                {
-                    Find("Next Payroll Receipt Page").onClick.Invoke();
-                    Require(!last.gameObject.activeSelf && finance.GetComponentsInChildren<Text>()
-                        .Single(text => text.name == "League Receipt Total").text.Contains(PublicityTestMoney(-wages - bonus)),
-                        "Paging a payroll receipt hides unused rows without dropping the full monthly total.");
-                    Find("Previous Payroll Receipt Page").onClick.Invoke();
-                    Require(last.gameObject.activeSelf, "Returning to the first page restores the title bonus.");
-                }
+                int count = RegionalCupItems(ReadRegionalCup(bill, "Salaries")).Count() + 1;
+                var list = receipt.GetComponentInParent<ScrollRect>();
+                Require(list != null && list.content == receipt &&
+                    receipt.Cast<Transform>().Count(row => row.gameObject.activeSelf) == count &&
+                    Mathf.Abs(list.content.rect.height - count * list.viewport.rect.height / 7f) < .05f &&
+                    last.gameObject.activeSelf &&
+                    finance.GetComponentsInChildren<Text>().Single(text => text.name == "League Receipt Total")
+                        .text.Contains(PublicityTestMoney(-wages - bonus)),
+                    "Salaries and the archived title bonus must share one scroll with a fixed paid total.");
                 Find("Back To Season Report").onClick.Invoke();
                 Find("Close Finance").onClick.Invoke();
                 Require(league.Balance == before - wages - bonus, "Read-only receipts cannot disburse twice.");

@@ -423,13 +423,39 @@ namespace ESportsClub.Club
                 require(button("Back To Season Report") != null, "Open the receipt from its ledger row.");
                 if (kind == Kind.Payroll)
                 {
-                    press("Next Payroll Receipt Page");
-                    foreach (var step in capture("PayrollReceipt2")) yield return step;
-                    require(!button("Next Payroll Receipt Page").interactable &&
-                        home.GetComponentsInChildren<Text>().Any(t => t.text.Contains("Scout 09")),
-                        "Keep the last employee when reviewing the ledger.");
-                    press("Previous Payroll Receipt Page");
+                    var list = GameObject.Find("Payroll Receipt Scroll").GetComponent<ScrollRect>();
+                    var payRows = list.content.Cast<RectTransform>().Where(r => r.gameObject.activeSelf).ToArray();
+                    var last = payRows.Last();
+                    string paidTotal = Label("League Receipt Total");
+                    require(payRows.Length == 9 && list.verticalScrollbar.isActiveAndEnabled &&
+                        list.verticalNormalizedPosition > .99f && last.Find("title").GetComponent<Text>().text == "Scout 09",
+                        "Keep all nine archived wage lines in the original season expense list.");
+                    var wheel = LetterPointer(list, require);
+                    wheel.scrollDelta = Vector2.down;
+                    ExecuteEvents.Execute(list.gameObject, wheel, ExecuteEvents.scrollHandler);
                     yield return null;
+                    require(list.verticalNormalizedPosition < .99f && list.verticalNormalizedPosition > .01f,
+                        "The first wheel notch must move continuously through the archived bill.");
+                    var bar = list.verticalScrollbar;
+                    require(bar.targetGraphic.isActiveAndEnabled && bar.handleRect.rect.width > 0,
+                        "The season scrollbar needs a visible handle, not only a responsive wheel.");
+                    var drag = LetterPointer(bar, require);
+                    drag.button = PointerEventData.InputButton.Left;
+                    drag.pressPosition = drag.position;
+                    ExecuteEvents.Execute(bar.gameObject, drag, ExecuteEvents.initializePotentialDrag);
+                    ExecuteEvents.Execute(bar.gameObject, drag, ExecuteEvents.beginDragHandler);
+                    drag.position += Vector2.down * (Screen.height * .2f);
+                    ExecuteEvents.Execute(bar.gameObject, drag, ExecuteEvents.dragHandler);
+                    ExecuteEvents.Execute(bar.gameObject, drag, ExecuteEvents.endDragHandler);
+                    foreach (var step in capture("PayrollReceiptBottom")) yield return step;
+                    float RowTop(RectTransform row) => list.viewport.InverseTransformPoint(
+                        row.TransformPoint(new Vector2(0, row.rect.yMax))).y;
+                    require(list.verticalNormalizedPosition < .01f &&
+                        Mathf.Abs(RowTop(payRows[payRows.Length - 7]) - list.viewport.rect.yMax) < 1 &&
+                        Mathf.Abs(RowTop(last) - last.rect.height - list.viewport.rect.yMin) < 1 &&
+                        payRows.All(r => r.gameObject.activeInHierarchy) &&
+                        Label("League Receipt Total") == paidTotal && league.Balance == settled,
+                        "Scrolling to the last employee must preserve the full paid total without charging again.");
                 }
                 press("Back To Season Report");
                 foreach (var step in capture(kind + "Return")) yield return step;

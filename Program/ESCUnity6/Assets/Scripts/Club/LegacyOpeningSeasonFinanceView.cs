@@ -56,10 +56,9 @@ namespace ESportsClub.Club
         private CupStatements cupStatements;
         private readonly LegacyOpeningFacilityMaintenance.Statement[] billRows;
         private readonly LegacyOpeningPayroll.Statement[] payrollRows;
-        private readonly RectTransform payrollItems, maintenanceItems;
+        private readonly RectTransform maintenanceItems;
+        private readonly ScrollRect payrollReceipt;
         private readonly RectTransform mediaCard;
-        private readonly Button previousPayroll, nextPayroll;
-        private int payrollPage;
         private LegacyOpeningPayroll.Statement payrollBill;
         private LegacyOpeningFacilityMaintenance.Statement maintenanceBill;
         private readonly LegacyOpeningEndorsements.Receipt[] businessRows;
@@ -221,7 +220,28 @@ namespace ESportsClub.Club
             PrepareCards(sponsorCard);
             sponsorCard.gameObject.SetActive(false);
             statement = Rect("Finance Contract Payments", body, new Vector2(.382f, .045f), new Vector2(.984f, .747f));
-            payrollItems = Rect("Payroll Receipt Items", body, new Vector2(.015f, .018f), new Vector2(.985f, .982f));
+            // Use the original season expense viewport for the entire posted month.
+            var expenses = Resources.Load<GameObject>("UI/Club/season_finance").transform.Find("Scroll ViewPay");
+            payrollReceipt = UnityEngine.Object.Instantiate(expenses.GetComponent<ScrollRect>(), body, false);
+            payrollReceipt.name = "Payroll Receipt Scroll";
+            Fit((RectTransform)payrollReceipt.transform, .015f, .018f, .985f, .982f);
+            payrollReceipt.transform.Find("bg").gameObject.SetActive(false);
+            payrollReceipt.viewport.Find("Item (2)").gameObject.SetActive(false);
+            payrollReceipt.content.name = "Payroll Receipt Items";
+            payrollReceipt.horizontal = false;
+            payrollReceipt.vertical = true;
+            payrollReceipt.movementType = ScrollRect.MovementType.Clamped;
+            payrollReceipt.scrollSensitivity = 63;
+            payrollReceipt.verticalScrollbarVisibility = ScrollRect.ScrollbarVisibility.AutoHide;
+            // The source expense list hides the sliding area and disables the track.
+            var bar = payrollReceipt.verticalScrollbar;
+            bar.handleRect.parent.gameObject.SetActive(true);
+            bar.targetGraphic.color = Muted;
+            var track = bar.GetComponent<Image>();
+            track.enabled = true;
+            track.color = new Color(0, 0, 0, .3f);
+            track.raycastPadding = new Vector4(-8, 0, -8, 0);
+            payrollReceipt.gameObject.SetActive(false);
             maintenanceItems = Rect("Maintenance Receipt Items", body, new Vector2(.015f, .018f), new Vector2(.985f, .982f));
             var channel = Resources.Load<GameObject>("UI/Club/business_publicity").transform.Find("Publicity/media/Item");
             mediaCard = (RectTransform)UnityEngine.Object.Instantiate(channel, body, false);
@@ -241,8 +261,6 @@ namespace ESportsClub.Club
                 float right = .995f - column * .333f;
                 return ActionButton(name, receipt, "", right - .315f, .211f, right, .285f, click);
             }
-            previousPayroll = PaymentButton("Previous Payroll Receipt Page", 1, () => ShowPayrollReceipt(payrollPage - 1));
-            nextPayroll = PaymentButton("Next Payroll Receipt Page", 0, () => ShowPayrollReceipt(payrollPage + 1));
             claimPayment = PaymentButton("Claim Finance Sponsor Payment", 0, CollectPayment);
             nextPayment = PaymentButton("Next Finance Sponsor Payment", 1, NextPayment);
             repeatCampaign = PaymentButton("Plan Again From Receipt", 0, () =>
@@ -757,19 +775,17 @@ namespace ESportsClub.Club
             statement.gameObject.SetActive(false);
             payrollBill = payrollRows[index];
             maintenanceBill = billRows[index];
-            payrollItems.gameObject.SetActive(payrollBill != null);
+            payrollReceipt.gameObject.SetActive(payrollBill != null);
             maintenanceItems.gameObject.SetActive(maintenanceBill != null);
             mediaCard.gameObject.SetActive(false);
             businessItems.gameObject.SetActive(businessRows[index] != null);
-            previousPayroll.gameObject.SetActive(false);
-            nextPayroll.gameObject.SetActive(false);
             sponsorCard.gameObject.SetActive(false);
             prizePodium.gameObject.SetActive(false);
             Fit(receiptLines.rectTransform, .035f, .035f, .965f, .965f);
             receiptLines.alignment = TextAnchor.MiddleLeft;
             if (payrollBill != null)
             {
-                ShowPayrollReceipt(0);
+                ShowPayrollReceipt();
                 return;
             }
             if (prizeRows[index] is { } season)
@@ -925,35 +941,29 @@ namespace ESportsClub.Club
             LegacyOpeningMailbox.SetFinanceAmount(row.Find("value").GetComponent<Text>(), -amount);
         }
 
-        private void ShowPayrollReceipt(int page)
+        private void ShowPayrollReceipt()
         {
-            const int pageSize = 7;
             var lines = LegacyOpeningMailbox.PayrollLines(payrollBill);
-            int pages = (lines.Count + pageSize - 1) / pageSize;
-            if (page < 0 || page >= pages)
-                return;
-            payrollPage = page;
-            receiptHeading.text = Localize("工资回单 · 入账 ", "Payroll receipt · Posted ") + FormatDate(payrollBill.Day) +
-                $"    {page + 1}/{pages}";
+            receiptHeading.text = Localize("工资回单 · 入账 ", "Payroll receipt · Posted ") + FormatDate(payrollBill.Day);
             receiptLines.text = "";
             receiptTotal.text = Localize("本月已付合计 ", "Total paid for the month ") + Cash(-payrollBill.Amount);
-            previousPayroll.gameObject.SetActive(pages > 1);
-            nextPayroll.gameObject.SetActive(pages > 1);
-            previousPayroll.interactable = page > 0;
-            nextPayroll.interactable = page + 1 < pages;
-            previousPayroll.GetComponentInChildren<Text>(true).text = Localize("上一页", "Previous");
-            nextPayroll.GetComponentInChildren<Text>(true).text = Localize("下一页", "Next");
-            while (payrollItems.childCount < pageSize)
-                CreateStatementRow(payrollItems, "Payroll Receipt Line ");
-            for (int i = 0; i < pageSize; i++)
+
+            var items = payrollReceipt.content;
+            while (items.childCount < lines.Count)
+                CreateStatementRow(items, "Payroll Receipt Line ");
+            // Keep seven complete lines at either end, even after a window resize.
+            items.anchorMin = new Vector2(0, 1f - lines.Count / 7f);
+            items.anchorMax = Vector2.one;
+            items.sizeDelta = Vector2.zero;
+            for (int i = 0; i < items.childCount; i++)
             {
-                int index = page * pageSize + i;
-                var row = (RectTransform)payrollItems.GetChild(i);
-                row.gameObject.SetActive(index < lines.Count);
-                if (index >= lines.Count)
-                    continue;
-                SetExpenseLine(row, lines[index].name, lines[index].salary, i, pageSize);
+                var row = (RectTransform)items.GetChild(i);
+                row.gameObject.SetActive(i < lines.Count);
+                if (i < lines.Count)
+                    SetExpenseLine(row, lines[i].name, lines[i].salary, i, lines.Count);
             }
+            payrollReceipt.StopMovement();
+            items.anchoredPosition = Vector2.zero;
             ShowReceipt();
         }
 
@@ -1152,6 +1162,9 @@ namespace ESportsClub.Club
         {
             backToReport.GetComponentInChildren<Text>(true).text = Localize("返回流水", "Back to transactions");
             ledger.gameObject.SetActive(false);
+            // Payroll needs no action strip. Restore it for other receipts and contracts.
+            Fit((RectTransform)payrollReceipt.transform.parent, .005f,
+                payrollReceipt.gameObject.activeSelf ? .2f : .31f, .995f, .835f);
             receipt.gameObject.SetActive(true);
         }
 
