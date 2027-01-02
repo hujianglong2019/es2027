@@ -1,5 +1,9 @@
 # 生涯手机邀约与到场续读
 
+## 1 月 2 日　同一条短信按收信人和时段显示
+
+`db3669ce`，修订见 [L253](unity6-localization-review.md)。[中文收信](../Program/ESCUnity6/Builds/Session-20261226/Review-02-1532/Standalone/Screens/ContactQueueCoachMessage-zh-1280x720.png)和[英文收信](../Program/ESCUnity6/Builds/Session-20261226/Review-02-1532/Standalone/Screens/ContactQueueCoachMessage-en-1920x1080.png)均显示玩家昵称，午间城市赛场和晚间训练室用各自地点。选同意后重启再[进对话](../Program/ESCUnity6/Builds/Session-20261226/Review-02-1532/Standalone/Screens/ContactReloadCoachTalk-zh-1280x720.png)，拒绝也重启。静音 [Win64 13 次独立运行](unity6-jan02-coach-contact.sha256)包含一次开档准备、两种语言各三种分支的收信与重启，共 65 次操作、28 张图。喝酒邀请的称谓另以台词占位符检查。
+
 ## 1 月 2 日　赵峰主动发短信
 
 原工程 `EMCareerGame.NPCAppointmentCheck/ProceedAppointment` 按排班、关系满 100 和未通知等级逐个发起邀约。`NPC_16_教练-赵峰.asset` 的 base night coach 在晚间训练室，发行版 3483620 的 `npc-stories.json` 另有 6 月 10 日起的午间城市赛场排班。主线 `6e1d76be` 有晚间手动预约，自动队列跳过了 16。

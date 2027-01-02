@@ -2858,6 +2858,14 @@ Player Register 改为 Player Registration，增加与同屏其他未开放服�
 
 中文原混有 1st、Kills/场、Assists/场，改用“第 1 名”“场均击杀”“场均助攻”。英语使用 Kills per match、Assists per match，按出场数选择 match 或 matches。MVP 分值按赛季总击杀加 0.3 倍总助攻、除以至少为一的总死亡数计算，改称“赛季评分”，不再写作逐场平均。只修显示和文字适配，原赛果与计算保留。[双语实屏与名次](unity6-league-competition.md)。
 
+## L253　赵峰短信收信人和午间邀约（2027 年 1 月 2 日）
+
+“喝酒吗，{npc:16:name}？”会让赵峰叫自己，简英改为玩家昵称。“{player:nickname}要吃饭了，一起吗？”改为“{player:nickname}，一起去吃饭吗？”。午间也触发同一条邀请，英文把 dinner 改为 grab a bite，提示里用 a meal。手动与自动邀约统一。[手机收信、两时段到场和拒绝](unity6-career-invitations.md)通过。生涯用例校验 203 段对话 4,004 行的动态字段，含更正后收信人，未逐句人工审校。
+
+## L252　研发说明中的受益方与基础穿透（2027 年 1 月 2 日）
+
+研发 → 英雄技巧。嗜血奇术把“目标物防和魔防”改为“自身物防和魔防”，英文 target 改为 gain。物穿和法穿加成两处简英补“基础”及 base。发行版计算和[50%／51% 分界、升级加成](unity6-chess-feedback.md)均已核对，Editor 校验说明文本，待普通包复看长行换行。
+
 ## L251　MOBA 观战与录像的五项能力（2027 年 1 月 2 日）
 
 原 MobaUIPlayerInfo.PlayerSeleted 经 ShowAblility 打开 UITeamMemberItemAttribute，标题按发行资源 strings.lua 与 english.po。把“对线、补刀”改回“单杀、发育”，团战、意识、判断保留。英文为 Solo Kill、Teamfight、Farm、Awareness、Judgement。原 Laning 与 Last hitting 缩窄或改变了指标含义。悬停解释沿用训练页，切英雄及开启遮罩时收起，数值与评分未改。[实赛红方](../Program/ESCUnity6/Builds/Session-20261226/Review-02-1435/Standalone/Screens/MobaCupLiveRedAbility5-zh-1280x720.png) · [录像蓝方](../Program/ESCUnity6/Builds/Session-20261226/Review-02-1435/Standalone/Screens/MobaCupNextReplayBlueAbility1-en-1920x1080.png) · [四段 Win64 与 Editor](unity6-jan02-ability-hints.sha256)。

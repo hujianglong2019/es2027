@@ -1,5 +1,11 @@
 # FPS 赛前准备、阵容和选图
 
+## 1 月 2 日　赛前替补续约后回到原选手
+
+`d85502b7` 与 `583300bf`。总览、战术选手卡接原版 UITeamMember 的 contractSelf 与 btnRenewal。自己的选手可进[谈判](../Program/ESCUnity6/Builds/Session-20261226/Review-02-1529/Standalone/Screens/FpsMatchPregameRenewal-zh-1280x720.png)，核对头像和七项合同条件后可取消或签约，签完回到同一人，再点可[查看新合同](../Program/ESCUnity6/Builds/Session-20261226/Review-02-1529/Standalone/Screens/FpsMatchPregameSigned-en-1920x1080.png)。复用面板查看对手时不留续约入口。
+
+[Win64 FpsMatch](unity6-jan02-fps-pregame-renew.sha256) 在中文 1280×720、英文 1920×1080 各通过一轮，整个用例共 282 次界面操作、124 张图。取消不扣费，签字费只扣一次且同步顶部资金和存档事件，替补承诺首发不立即换阵，不提前进入选图。这是独立测试包，14:58 普通版尚未包含。
+
 ## 1 月 2 日　1004 游轮挑战赛锁约至领奖
 
 `3681b792`、`4f78101a` 为验收代码。FpsCupDecider 实赛第三图、原赛果信及历史战报后，独立启用当届赛程。签约并在资格赛前锁定，同日先打友谊赛，半决赛 1 比 1 读回再 2 比 1 晋级，决赛 2 比 0。此支线比分由测试指定。最初查找原邮件分组时遗漏了已归入日期栏的可见按钮，修正专项定位后复跑。
