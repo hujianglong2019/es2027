@@ -1387,6 +1387,105 @@ namespace ESportsClub.Club
                 view.Hide();
             }
 
+            // Hero 9 is both Fighter and Support. With 401 equipped, Ruthless Rend and
+            // 40404015 can reduce the same tank's armor during a single counterattack.
+            IEnumerable CheckStackedDefense()
+            {
+                var tank = Player(1, 5, 1, 301, 1, 6, 4, 10, 10, new[] { 0, 0, 0, 104, 6, 0 }, true, 30009);
+                var fighter = Player(2, 9, 4, 401, 1, 6, 4, 8, 6, new[] { 0, 4, 0, 100, 0, 6 }, true, 20009, 40404015);
+                var archer = Player(3, 23, 3, 201, 1, 6, 4, 5, 4, new[] { 0, 0, 9, 100, 0, 1 }, true);
+                board = new LegacyCareerChessBoard(new Random(1701), new LegacyCareerChessEventInput(
+                    LegacyCareerChessEventKind.Gank, 1, 0, new[] { tank }, new[] { fighter, archer }));
+                Show(board);
+                IEnumerable AwaitTurn(int index)
+                {
+                    foreach (var step in AwaitActorCard()) yield return step;
+                    require(board.Capture().ActiveIndex == index, $"Expected participant {index} in defense stack.");
+                }
+
+                void Defense(float armor, float resist, int count)
+                {
+                    var stats = board.InspectCombat(board.Capture().Pieces[0]);
+                    require(Mathf.Approximately(stats.Armor, armor) && Mathf.Approximately(stats.Resist, resist) &&
+                        board.InspectEffects(0).Count == count, $"Expected {count} effects and {armor}/{resist} defense.");
+                    CheckMarkers(0);
+                }
+
+                foreach (var step in AwaitTurn(0)) yield return step;
+                var setup = board.Capture();
+                var victim = setup.Pieces[0].Location;
+                press("Player Career Chess Talent");
+                Tap(setup.Pieces[1].Location);
+                foreach (var step in AwaitTurn(1)) yield return step;
+                require(board.LastTalent?.TalentId == 30009 && board.GetLegalMoves().Count == 0 &&
+                    board.GetLegalTalentTargets().Contains(victim), "Movement lock must still allow the counterattack.");
+                Defense(26, 33, 2);
+                press("Player Career Chess Talent");
+                Tap(victim);
+                foreach (var step in AwaitTurn(2)) yield return step;
+                // The 150-power hit uses the old armor. Only the following attack sees
+                // 10 * (1 - .18 - .30) + 16 armor and 17 * (1 - .30) + 16 resistance.
+                require(board.LastTalent?.TalentId == 20009 && board.LastAttack is { SkillId: 20009 } counter &&
+                    Mathf.Abs(counter.Damage - 150 * 1.018f / 1.26f) < .001f, "Reduction applied to its own hit.");
+                Defense(21.2f, 27.9f, 5);
+                // The original overhead strip has four slots. It must retain both
+                // negative armor icons alongside the tank's two positive modifiers.
+                var icons = GameObject.Find("Career Chess Health 0").transform.Find("buffers").Cast<Transform>().ToArray();
+                require(icons.Select(cell => cell.Find("Icon").GetComponent<Image>().sprite.name)
+                    .SequenceEqual(new[] { "buff_wk", "buff_mk", "buff_wk", "buff_wk" }) &&
+                    icons.Select(cell => cell.Find("IconBg/Kuang").GetComponent<Image>().color)
+                        .Select(color => color.r > color.g).SequenceEqual(new[] { false, false, true, true }),
+                    "The four overhead effects must retain application order and polarity.");
+                press("Player Career Chess Overview");
+                yield return null;
+                press("Player Career Chess Participant 0");
+                yield return null;
+                press("Toggle Player Career Chess Effects");
+                yield return null;
+                Canvas.ForceUpdateCanvases();
+                void Row(int index, int ability, string amount, int turns)
+                {
+                    var row = GameObject.Find("Battle Effect " + index).transform;
+                    var desc = row.Find("Desc").GetComponent<Text>();
+                    var time = row.Find("Time").GetComponent<Text>();
+                    require(desc.text == LegacyCareerChessView.AbilityLabel(ability) + " " + amount &&
+                        time.text == LegacyTitleGameSettings.Localize($"剩余 {turns} 回合", turns == 1 ? "1 turn left" : $"{turns} turns left") &&
+                        desc.cachedTextGenerator.characterCountVisible >= desc.text.Length &&
+                        time.cachedTextGenerator.characterCountVisible >= time.text.Length,
+                        $"Wrong or clipped combat effect in row {index}.");
+                }
+                Row(0, 3, "+16", 3);
+                Row(1, 4, "+16", 3);
+                Row(2, 3, "-18%", 2);
+                Row(3, 3, "-30%", 1);
+                Row(4, 4, "-30%", 1);
+                foreach (var item in WaitForScreen(snapshot("ChessStackedDefense"))) yield return item;
+                press("Resume Player Career Chess");
+                foreach (var step in AwaitTurn(2)) yield return step;
+                float hp = board.Capture().Pieces[0].Health;
+                Command("Attack");
+                Tap(victim);
+                // 50 AD, one-star shot, Solo 6, ranged vs melee, zero penetration.
+                float damage = 50 * 5.8f * 1.018f * 1.2f / 1.212f;
+                require(board.LastAttack is { SkillId: 201, Hit: true, Killed: false } hit &&
+                    Mathf.Abs(hit.Damage - damage) < .001f && Mathf.Abs(hp - board.Capture().Pieces[0].Health - damage) < .001f,
+                    "The ranged follow-up must use the two overlapping reductions and the tank's flat bonus.");
+                foreach (var step in AwaitTurn(0)) yield return step;
+                Defense(24.2f, 33, 3);
+                for (int round = 0; round < 2; round++)
+                {
+                    foreach (int next in new[] { 1, 2, 0 })
+                    {
+                        Command("Wait");
+                        foreach (var step in AwaitTurn(next)) yield return step;
+                    }
+                    if (round == 0) Defense(26, 33, 2);
+                    else Defense(10, 17, 0);
+                }
+                view.Hide();
+            }
+            foreach (var step in CheckStackedDefense()) yield return step;
+
             board = new LegacyCareerChessBoard(new Random(1729), Gank(false));
             Show(board);
             bool impact = false, death = false;
