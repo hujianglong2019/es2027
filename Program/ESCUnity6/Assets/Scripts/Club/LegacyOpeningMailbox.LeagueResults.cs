@@ -197,6 +197,13 @@ namespace ESportsClub.Club
             var bar = Instantiate(messageScroll.verticalScrollbar, leagueResultPaper, false);
             // UIEmail's 8-unit thumb is under four pixels wide at 854x480. Scrollbar tests
             // handleRect itself on press and drag, so raycast padding alone would jump the page.
+            // Retain the original invisible track and let a short press page the letter
+            // when the thumb is too small to drag precisely in a window.
+            var track = bar.GetComponent<Image>();
+            track.color = Color.clear;
+            track.raycastTarget = true;
+            track.raycastPadding = new Vector4(-8, 0, -8, 0);
+            track.enabled = true;
             var artwork = bar.handleRect;
             var grip = new GameObject("Mail Scroll Grip", typeof(RectTransform), typeof(Image)).GetComponent<RectTransform>();
             grip.SetParent(artwork.parent, false);

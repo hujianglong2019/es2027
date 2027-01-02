@@ -473,6 +473,29 @@ namespace ESportsClub.Club
                 foreach (var step in capture("DigestReport")) yield return step;
                 foreach (var step in DragThumb(false)) yield return step;
                 require(Returned(1f), "Return to the promotion section with the same record.");
+                foreach (bool down in new[] { true, false })
+                {
+                    var rail = (RectTransform)bar.transform;
+                    var point = RectTransformUtility.WorldToScreenPoint(bar.GetComponentInParent<Canvas>().worldCamera,
+                        rail.TransformPoint(rail.rect.center + new Vector2(down ? -8 : 8, rail.rect.height * (down ? -.45f : .45f))));
+                    var pointer = new PointerEventData(EventSystem.current)
+                        { button = PointerEventData.InputButton.Left, position = point, pressPosition = point };
+                    float target = down ? 0f : 1f;
+                    for (int hit = 0; hit < 2 && !Returned(target); hit++)
+                    {
+                        float priorValue = bar.value;
+                        EventSystem.current.RaycastAll(pointer, wheelHits);
+                        require(wheelHits.Count > 0 && wheelHits[0].gameObject == bar.gameObject, "Hit the clear part of the rail.");
+                        pointer.pointerCurrentRaycast = pointer.pointerPressRaycast = wheelHits[0];
+                        ExecuteEvents.Execute(bar.gameObject, pointer, ExecuteEvents.pointerDownHandler);
+                        yield return null;
+                        ExecuteEvents.Execute(bar.gameObject, pointer, ExecuteEvents.pointerUpHandler);
+                        yield return null;
+                        require(down ? bar.value < priorValue : bar.value > priorValue, "Page the digest in the requested direction.");
+                    }
+                    require(Returned(target), "Page to either end of the digest without activating a link.");
+                    foreach (var step in capture(down ? "DigestPageDown" : "DigestPageUp")) yield return step;
+                }
 
                 IEnumerable DragThumb(bool down)
                 {
