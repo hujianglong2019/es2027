@@ -1776,14 +1776,41 @@ namespace ESportsClub.Editor
                 (PlayerPrefs.GetInt("ESC2027.Language", 0) == 1 ? "No manual battles" : "无手动交锋"),
                 "An automatic replay must not offer live tactical orders or invented battle records.");
             var pause = overlay.Find(Controls + "Btn_Play").GetComponent<Button>();
-            Click(pause);
             var clock = overlay.Find(Clock).GetComponent<Text>();
             var feed = overlay.Find(Feed).GetComponent<TextMeshProUGUI>();
+            var statsButton = overlay.Find(Controls + "BTN/Btn_Statistic").GetComponent<Button>();
+            var goldButton = overlay.Find(Controls + "BTN/Btn_Economic").GetComponent<Button>();
+            var report = overlay.Find(Controls + "BTN/Btn_GameResult").gameObject;
+            Click(statsButton);
+            string held = clock.text;
+            yield return null;
+            Click(goldButton);
+            Require(pause.image.sprite.name == "btn_play" && clock.text == held && !goldButton.IsInteractable(),
+                "Keep the replay paused across a switch from statistics to economy.");
+            Click(overlay.Find("Spectator Economy/CloseBtn").GetComponent<Button>());
+            until = Time.realtimeSinceStartupAsDouble + 4;
+            while (clock.text == held && Time.realtimeSinceStartupAsDouble < until)
+                yield return null;
+            Require(pause.image.sprite.name == "btn_pause" && clock.text != held,
+                "Closing the chart must resume a playing replay.");
+            Click(statsButton);
+            Click(overlay.Find("Spectator Statistics/Red/TeamRed/4/Data/HeroIcon/productIcon").GetComponent<Button>());
+            Require(pause.image.sprite.name == "btn_play" && overlay.Find("PlayerInfoRed (4)/selected").gameObject.activeInHierarchy,
+                "Inspecting the opposing support must keep the replay paused.");
+            Click(pause);
+            Click(goldButton);
+            var gold = overlay.Find("Spectator Economy");
             bar.value = 1f;
-            Require(clock.text == $"{result.FinishedTick * 3 / 60:00}:{result.FinishedTick * 3 % 60:00}" &&
+            Require(!gold.gameObject.activeSelf && report.activeSelf && pause.image.sprite.name == "btn_play" &&
+                clock.text == $"{result.FinishedTick * 3 / 60:00}:{result.FinishedTick * 3 % 60:00}" &&
                 overlay.Find("GameScoreBoard/stat/kill/kill1").GetComponent<Text>().text == result.Player.Kills.ToString(),
                 "Seeking to the end must expose the exact saved finish tick and kills.");
             string completeFeed = feed.text;
+            yield return null;
+            Click(statsButton);
+            Click(overlay.Find("Spectator Statistics/CloseBtn").GetComponent<Button>());
+            Require(report.activeSelf && bar.value == 1f && pause.image.sprite.name == "btn_play" && feed.text == completeFeed,
+                "Closing a final-frame chart must not restart the replay or leave for the report.");
             int Total(string pattern) => System.Text.RegularExpressions.Regex.Matches(completeFeed, pattern)
                 .Cast<System.Text.RegularExpressions.Match>().Sum(match => int.Parse(match.Groups[1].Value));
             var players = result.Statistics.Player.Concat(result.Statistics.Opponent).ToArray();
@@ -1807,6 +1834,11 @@ namespace ESportsClub.Editor
                 "Rewinding to the beginning must rewind the clock and remove future log entries.");
             bar.value = 1f;
             Require(feed.text == completeFeed, "Seeking forward again must restore the event feed exactly once.");
+            Click(goldButton);
+            Click(pause);
+            Require(bar.value == 0f && !report.activeSelf && pause.image.sprite.name == "btn_pause" && goldButton.IsInteractable(),
+                "Only an explicit restart may dismiss the chart and play from the beginning.");
+            Click(statsButton);
             Click(overlay.Find(Controls + "Btn_Finish").GetComponent<Button>());
             Require(ActiveSpectator(home) == null && resultPage.gameObject.activeInHierarchy &&
                 restored.GetMobaGames(fixture).Count == 1,

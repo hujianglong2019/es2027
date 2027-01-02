@@ -74,7 +74,8 @@ namespace ESportsClub.Club
                 if (stats) CheckDamageColumns(false, true, require);
                 ClickStandalone(ChartPanel(target).Find("CloseBtn").GetComponent<Button>());
                 foreach (var step in capture("Paused")) yield return step;
-                require(home.CaptureCompletedDraft().liveTick == draft.liveTick && button("Btn_Play").IsInteractable(),
+                require(home.CaptureCompletedDraft().liveTick == draft.liveTick && button("Btn_Play").IsInteractable() &&
+                    button("Btn_Play").image.sprite.name == "btn_play",
                     "Reviewing a saved chart must not advance the match.");
             }
         }
@@ -144,6 +145,9 @@ namespace ESportsClub.Club
         {
             var hud = (RectTransform)ChartPanel("MOBA Spectator");
             foreach (var step in InspectSpectatorHeroes(hud, capture, require)) yield return step;
+            var clock = hud.Find("GameScoreBoard/stat/Time").GetComponent<Text>();
+            string pausedAt = clock.text;
+            bool Paused() => button("Btn_Play").image.sprite.name == "btn_play";
             var hints = hud.GetComponentsInChildren<LegacyOpeningMobaDraftHeroHint>(true);
             void CheckHints(bool available) => require(hints.Length == 10 && hints.All(h => h.isActiveAndEnabled == available) &&
                 !hud.Find("Spectator Hero Detail").gameObject.activeSelf, "Only the exposed lineup can show a hero profile.");
@@ -165,6 +169,25 @@ namespace ESportsClub.Club
             ClickStandalone(ChartPanel("Spectator Economy").Find("CloseBtn").GetComponent<Button>());
             yield return null;
             CheckHints(true);
+            require(Paused() && clock.text == pausedAt, "Closing either chart must preserve a manual pause.");
+            press("Btn_Play");
+            yield return null;
+            press("Btn_Economic");
+            string held = clock.text;
+            yield return null;
+            press("Btn_Statistic");
+            foreach (var step in capture("ChartSwitch")) yield return step;
+            require(Paused() && clock.text == held && !GameObject.Find("Spectator Economy"),
+                "Switch charts without advancing the running match.");
+            CheckDamageColumns(false, true, require);
+            ClickStandalone(ChartPanel("Spectator Statistics").Find("CloseBtn").GetComponent<Button>());
+            require(!Paused() && (recoverySave ?? save).Load().draft.liveCharts.open == LegacyOpeningSave.LiveChart.None,
+                "Resume play and clear the open chart from the checkpoint.");
+            float limit = Time.realtimeSinceStartup + 4;
+            while (clock.text == held && Time.realtimeSinceStartup < limit) yield return null;
+            require(clock.text != held, "Closing the last chart must restart the match clock.");
+            press("Btn_Play");
+            require(Paused(), "Allow a new manual pause after the temporary chart pause.");
             press("Btn_Tactic");
             foreach (var step in capture("TacticalPause")) yield return step;
             CheckHints(false);

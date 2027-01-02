@@ -179,17 +179,28 @@ namespace ESportsClub.Club
             }
 
             details = new LegacyOpeningMobaSpectatorDetails(overlay, font, league, input);
-            // Closed checkpoints the selected player and the closed chart together.
-            details.InspectStarter += (side, slot) => SelectPlayer(side, slot, false);
+            // UITeamDetailsDynamicManager.Close resumes a running match. An explicit pause,
+            // a restored chart or a jump to inspect a player must keep the current tick.
+            bool resumeAfterChart = false;
+            details.InspectStarter += (side, slot) =>
+            {
+                resumeAfterChart = false;
+                SelectPlayer(side, slot, false);
+            };
             details.TabChanged += ViewChanged;
             if (!replayMode)
                 details.ChartEdited += ViewChanged;
             details.Closed += () =>
             {
                 var source = economy.interactable ? statistics : economy;
+                // Checkpoint the closed chart and selection before releasing a temporary pause.
+                ViewChanged();
+                if (resumeAfterChart && playback.Paused && !playback.TacticsOpen && !playback.BattleOpen &&
+                    !playback.FinishTransitionOpen && !(replayMode && gameResult.gameObject.activeSelf))
+                    playback.TogglePause();
+                resumeAfterChart = false;
                 RefreshPlayback();
                 source.Select();
-                ViewChanged();
             };
             SelectPlayer(0, 0);
             Button battleMode = null;
@@ -287,6 +298,9 @@ namespace ESportsClub.Club
             });
             void ShowChart(Action show)
             {
+                // Switching between economy and statistics is one visit.
+                if (!details.OverlayOpen)
+                    resumeAfterChart = !playback.Paused;
                 // TogglePause checkpoints synchronously. Include the requested chart in that same write.
                 show();
                 if (playback.Paused)
