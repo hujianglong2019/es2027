@@ -28,7 +28,26 @@ namespace ESportsClub.Simulation
         public Value[] success;
         public Change[] changes;
 
-        internal static LegacyCareerChessTechnique Find(uint effect) => effect == 0 ? null : Catalog.Value[effect];
+        // Already seeded battles must replay the old recipient and additive penetration.
+        // Keep those three records separate from the catalog used by new battles.
+        private static readonly Lazy<Dictionary<uint, LegacyCareerChessTechnique>> Previous = new(() =>
+        {
+            var saved = JsonUtility.FromJson<Source>(Resources.Load<TextAsset>("PlayerCareer/Research/catalog").text)
+                .effects.Where(effect => effect.id is 40401014 or 40409015 or 40409505)
+                .ToDictionary(effect => effect.id);
+            foreach (var effect in saved.Values)
+                foreach (var change in effect.changes)
+                    change.type = effect.id == 40401014 ? ChangeKind.TargetScale : ChangeKind.PassiveAttribute;
+            return saved;
+        });
+
+        internal static LegacyCareerChessTechnique Find(uint effect, bool releasedEffects = true)
+        {
+            if (effect == 0) return null;
+            if (!releasedEffects && effect is 40401014 or 40409015 or 40409505)
+                return Previous.Value[effect];
+            return Catalog.Value[effect];
+        }
 
         internal static bool Compare(int operation, float value, float required) => operation switch
         {

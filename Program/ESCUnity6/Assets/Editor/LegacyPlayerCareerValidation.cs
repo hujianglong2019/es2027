@@ -262,7 +262,9 @@ namespace ESportsClub.Editor
                     $"Research effect {ReadRegionalCup(effect, "id")} lost a target, threshold, modifier or duration.");
             }
             string Description(int id) => Label(effects.Single(item => (int)ReadRegionalCup(item, "id") == id), "DisplayDescription");
-            Require(Description(40401012).Contains("-40") && Description(40401014).Contains("defense +25%"),
+            Require(Description(40401012).Contains("-40") && Description(40401014).Contains("gain +25% physical and magic defense") &&
+                Description(40409015).Contains("base physical and magic penetration +10%") &&
+                Description(40409505).Contains("base physical and magic penetration +15%"),
                 "Same-name effects must keep their different targets and signs.");
             var coach = Catalog("OriginalCoach");
             var invitations = RegionalCupItems(ReadRegionalCup(coach, "appointment"));
@@ -271,9 +273,15 @@ namespace ESportsClub.Editor
                 .Concat(invitations.SelectMany(item => ((string[])ReadRegionalCup(item, "messages")).Append(Label(item, "invitation"))))
                 .ToArray();
             string Coach(string line) => (string)career.GetType().GetMethod("CoachCopy", source).Invoke(null, new object[] { line });
+            // Two authored lines contain fixed or incorrect addressees. Validate the
+            // corrected placeholders, including the player addressed by the coach.
+            string InvitationTemplate(string line) =>
+                line == "喝酒吗，{npc:16:name}？" ? "喝酒吗，{player:nickname}？" : line;
+            string CoachTemplate(string line) =>
+                line == "下一场比赛的对手是IGG" ? "{nextmatch:team}" : InvitationTemplate(line);
             Require(invitations.Select(item => (int)ReadRegionalCup(item, "level")).SequenceEqual(new[] { 1, 3, 4, 5, 6 }) &&
                 coachLines.All(line => !string.IsNullOrWhiteSpace(Coach(line)) && !Regex.IsMatch(Coach(line), @"[\u4e00-\u9fff]") &&
-                    Tokens(line == "下一场比赛的对手是IGG" ? "{nextmatch:team}" : line)
+                    Tokens(CoachTemplate(line))
                         .SequenceEqual(Tokens(Coach(line)))) && Coach("Unlisted") == "Unlisted",
                 "All coach choices, appointment messages and introductions must preserve actor and base placeholders.");
             foreach (var node in storyLines)
@@ -395,12 +403,12 @@ namespace ESportsClub.Editor
             Require(dialogues.Count == 203 && catalogLines.Length == 4004 &&
                 catalogLines.All(raw => !string.IsNullOrWhiteSpace(MeetingText(raw)) &&
                     !Regex.IsMatch(MeetingText(raw), @"[\u4e00-\u9fff]") &&
-                    Tokens(raw).SequenceEqual(Tokens(MeetingText(raw)))),
+                    Tokens(InvitationTemplate(raw)).SequenceEqual(Tokens(MeetingText(raw)))),
                 "Check the complete NPC catalog, including lines outside the current visit routes.");
             var firstLines = VisitLines(meetings);
             Require(actors.Length == 14 && rewardsChecked == 91 && meetings.Count == 13 && firstLines.Length == 525 &&
                 firstLines.All(raw => !string.IsNullOrWhiteSpace(MeetingText(raw)) &&
-                    !Regex.IsMatch(MeetingText(raw), @"[\u4e00-\u9fff]") && Tokens(raw).SequenceEqual(Tokens(MeetingText(raw)))) &&
+                    !Regex.IsMatch(MeetingText(raw), @"[\u4e00-\u9fff]") && Tokens(InvitationTemplate(raw)).SequenceEqual(Tokens(MeetingText(raw)))) &&
                 MeetingText("Unlisted") == "Unlisted", "First meetings and follow-ups must preserve names and choice placeholders.");
             var maxLines = VisitLines(maxVisits);
             var hanLines = VisitLines(hanVisits);
@@ -419,7 +427,7 @@ namespace ESportsClub.Editor
                 {
                     string translated = MeetingText(raw);
                     Require(!string.IsNullOrWhiteSpace(translated) && !Regex.IsMatch(translated, @"[\u4e00-\u9fff]") &&
-                        Tokens(raw).SequenceEqual(Tokens(translated)) &&
+                        Tokens(InvitationTemplate(raw)).SequenceEqual(Tokens(translated)) &&
                         !((string)InvokeRegionalCup(career, "NpcLineCopy", raw)).Contains("{"),
                         $"{actor} dialogue must translate and resolve every placeholder.");
                 }
@@ -440,7 +448,7 @@ namespace ESportsClub.Editor
                 zhaoVisits.Count == 9 && zhaoLines.Length == 317 &&
                 maxLines.Concat(hanLines).Concat(luoLines).Concat(luLines).Concat(zhaoLines).All(raw =>
                 !string.IsNullOrWhiteSpace(MeetingText(raw)) && !Regex.IsMatch(MeetingText(raw), @"[\u4e00-\u9fff]") &&
-                Tokens(raw).SequenceEqual(Tokens(MeetingText(raw))) &&
+                Tokens(InvitationTemplate(raw)).SequenceEqual(Tokens(MeetingText(raw))) &&
                 !((string)InvokeRegionalCup(career, "NpcLineCopy", raw)).Contains("{")),
                 "Maximum relationship visits and all branches for Han Ke, Luo Han, Lu Ming and Zhao Feng must translate choices and resolve placeholders.");
             Require(foods.Length == 3 && foods.Select(food => Label(food, "DisplayName")).Distinct().Count() == 3 &&
@@ -554,13 +562,17 @@ namespace ESportsClub.Editor
                         ExpectedNumbers(item).SequenceEqual(Numbers(description));
                 }),
                 "Switching back must restore the Chinese research names, melee corrections and all descriptions.");
+            Require(Description(40401014).Contains("自身物防和魔防 +25%") &&
+                Description(40409015).Contains("基础物穿和法穿 +10%") && Description(40409505).Contains("基础物穿和法穿 +15%"),
+                "The Chinese technique text must show the actual recipient and scaling.");
             Require(coachLines.All(line => Coach(line) == (line switch
             {
                 "下一场比赛的对手是IGG" => "今天咱们研究一下{nextmatch:team}。",
                 "只有赢得这场比赛我们才有资格参加地区赛预选赛" => "这队不好对付，咱们得提前做准备。",
                 "大伙过来一下，我们准安排训练赛了。" => "大伙过来一下，咱们准备打训练赛了。",
-                _ => line
-            })), "Coach dialogue and the dynamic opponent must switch back without a reload.");
+                "{player:nickname}要吃饭了，一起吗？" => "{player:nickname}，一起去吃饭吗？",
+                _ => InvitationTemplate(line)
+            })), "Coach dialogue, its addressee and the dynamic opponent must switch back without a reload.");
             Require(SupportLine().Contains(Label(career, "PlayerNickname")) && !SupportLine().Contains("{") &&
                 EndDrill() == "训练结束了。" &&
                 storyLines.All(node => Story(Label(node, "id"), Label(node, "text")) ==

@@ -83,7 +83,7 @@ namespace ESportsClub.Club
                 match.TalentTechniques != UsesTalentTechniques || match.RoleAttributes != UsesRoleAttributes ||
                 match.PredictShields != UsesFinishingPrediction || match.GuardPriorities != UsesGuardPriorities ||
                 match.OriginalAutoTargets != UsesOriginalAutoTargets || match.OriginalWaitJudgement != UsesOriginalWaitJudgement ||
-                match.OriginalDamageAttributes != UsesOriginalDamageAttributes ||
+                match.OriginalDamageAttributes != UsesOriginalDamageAttributes || match.ReleasedEffects != UsesReleasedEffects ||
                 match.Input.Opponent.TeamId != ActivePracticeOpponent.id ||
                 !match.Input.Player.Starters.Select(player => player.MemberId).SequenceEqual(TeamMembers().Take(5)) ||
                 !match.Input.Opponent.Starters.Select(player => player.MemberId).SequenceEqual(ActivePracticeOpponent.opponents.Select(member => member.id)))

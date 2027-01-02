@@ -451,7 +451,7 @@ namespace ESportsClub.Editor
                 bool duties = blue.HasValue;
                 if (seed != expectedSeed || (bool)Property(match, "OriginalDuties") != duties ||
                     (bool)Property(match, "ReleasedBalance") || (bool)Property(match, "OriginalWaitJudgement") ||
-                    (bool)Property(match, "OriginalDamageAttributes") ||
+                    (bool)Property(match, "OriginalDamageAttributes") || (bool)Property(match, "ReleasedEffects") ||
                     !File.ReadAllBytes(path).SequenceEqual(File.ReadAllBytes(fixture)))
                     throw new InvalidOperationException("An archived match was rewritten or given new battle rules.");
                 var (battles, _, _) = LegacyCareerPracticeMatchValidation.ResolveMatch(match, focusFire: true);
@@ -595,12 +595,13 @@ namespace ESportsClub.Editor
                         if (!(bool)Property(career, "UsesOriginalChessDuties") || !(bool)Property(career, "UsesRoleAttributes") ||
                             !(bool)Property(career, "UsesFinishingPrediction") || !(bool)Property(career, "UsesGuardPriorities") ||
                             !(bool)Property(career, "UsesOriginalAutoTargets") || !(bool)Property(career, "UsesOriginalWaitJudgement") ||
-                            !(bool)Property(career, "UsesOriginalDamageAttributes"))
+                            !(bool)Property(career, "UsesOriginalDamageAttributes") || !(bool)Property(career, "UsesReleasedEffects"))
                             throw new InvalidOperationException("A newly confirmed match must retain the new combat rules after reload.");
                         string setup = DescribeSetup(career);
                         object match = typeof(LegacyPlayerCareerQualifierValidation).GetMethod("OpenMatch", Static)
                             .Invoke(null, new object[] { career, seed });
-                        if (!(bool)Property(match, "OriginalWaitJudgement") || !(bool)Property(match, "OriginalDamageAttributes"))
+                        if (!(bool)Property(match, "OriginalWaitJudgement") || !(bool)Property(match, "OriginalDamageAttributes") ||
+                            !(bool)Property(match, "ReleasedEffects"))
                             throw new InvalidOperationException("Match construction dropped the saved wait or damage rules.");
                         var (encounters, _, _) = LegacyCareerPracticeMatchValidation.ResolveMatch(match, focusFire: focus);
                         var finish = (LegacyMobaMatchClock.Finish)Property(match, "Result");

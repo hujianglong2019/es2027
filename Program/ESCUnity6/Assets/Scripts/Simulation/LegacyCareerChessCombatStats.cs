@@ -14,6 +14,7 @@ namespace ESportsClub.Simulation
         private readonly HeroData hero;
         internal readonly AttackData Attack;
         internal readonly LegacyCareerChessTechnique Technique;
+        internal readonly bool ReleasedEffects;
         public int HeroId => hero.id;
         public int HeroLevel { get; }
         public float HeroExperience { get; }
@@ -86,11 +87,12 @@ namespace ESportsClub.Simulation
         internal int AttackKind => (Attack.kind / 100) switch { 1 => 2, 2 => 3, 3 => 1, 4 => 4, _ => 5 };
 
         private LegacyCareerChessCombatStats(HeroData hero, AttackData attack, int level, float experience,
-            float solo, float teamfight, int? roleLevel, uint effectId)
+            float solo, float teamfight, int? roleLevel, uint effectId, bool releasedEffects)
         {
             this.hero = hero;
             Attack = attack;
-            Technique = LegacyCareerChessTechnique.Find(effectId);
+            ReleasedEffects = releasedEffects;
+            Technique = LegacyCareerChessTechnique.Find(effectId, releasedEffects);
             HeroLevel = level;
             HeroExperience = experience;
             Solo = solo;
@@ -100,7 +102,7 @@ namespace ESportsClub.Simulation
 
         public static LegacyCareerChessCombatStats LoadOriginal(int heroId, int heroLevel, uint attackSkillId,
             float solo, float teamfight, int? roleLevel = null, float? heroExperience = null, uint effectId = 0, float entryGold = 0,
-            float? maximumHealth = null, bool releasedBalance = true)
+            float? maximumHealth = null, bool releasedBalance = true, bool releasedEffects = true)
         {
             ValidateLevel(heroLevel);
             if ((maximumHealth.HasValue && (!Finite(maximumHealth.Value) || maximumHealth.Value <= 0))
@@ -111,20 +113,21 @@ namespace ESportsClub.Simulation
             if (attack == null)
                 throw new ArgumentOutOfRangeException(nameof(attackSkillId), attackSkillId, "Unknown original attack skill.");
             return new LegacyCareerChessCombatStats(GetHero(heroId, releasedBalance), attack, heroLevel,
-                heroExperience ?? ExperienceThresholds[heroLevel - 1], solo, teamfight, roleLevel, effectId) { EntryGold = entryGold, entryMaximumHealth = maximumHealth };
+                heroExperience ?? ExperienceThresholds[heroLevel - 1], solo, teamfight, roleLevel, effectId, releasedEffects)
+                { EntryGold = entryGold, entryMaximumHealth = maximumHealth };
         }
 
         public static (float Hp, float Attack, int MoveRange) BaseStats(int heroId, int level, uint effectId = 0,
-            float gold = 0, bool releasedBalance = true)
+            float gold = 0, bool releasedBalance = true, bool releasedEffects = true)
         {
             ValidateLevel(level);
             HeroData hero = GetHero(heroId, releasedBalance);
-            var technique = LegacyCareerChessTechnique.Find(effectId);
-            float Value(int index) => Ability(hero, technique, index, level) + GoldBonus(hero, index, gold);
+            var technique = LegacyCareerChessTechnique.Find(effectId, releasedEffects);
+            float Value(int index) => Ability(hero, technique, index, level, releasedEffects) + GoldBonus(hero, index, gold);
             return (Value(0), Mathf.Max(Value(1), Value(2)), hero.move);
         }
 
-        internal float Ability(int index, int level) => Ability(hero, Technique, index, level);
+        internal float Ability(int index, int level) => Ability(hero, Technique, index, level, ReleasedEffects);
 
         internal static bool PassiveActive(LegacyCareerChessTechnique effect, int level) =>
             effect?.timing == LegacyCareerChessTechnique.Phase.Simulation &&
@@ -132,11 +135,10 @@ namespace ESportsClub.Simulation
              (effect.condition == LegacyCareerChessTechnique.Check.Level &&
               LegacyCareerChessTechnique.Compare(effect.conditionCompare, level, effect.conditionValue)));
 
-        private static float Ability(HeroData hero, LegacyCareerChessTechnique effect, int index, int level)
+        private static float Ability(HeroData hero, LegacyCareerChessTechnique effect, int index, int level, bool releasedEffects)
         {
-            float original = hero.Ability(index, level);
             if (!PassiveActive(effect, level))
-                return original;
+                return hero.Ability(index, level);
             float multiplier = 1f;
             float delta = 0f;
             foreach (var change in effect.changes)
@@ -148,7 +150,9 @@ namespace ESportsClub.Simulation
                 else if (change.type == LegacyCareerChessTechnique.ChangeKind.PassiveScale)
                     multiplier += LegacyCareerChessTechnique.Amount(change.values);
             }
-            return original * multiplier + delta;
+            // MobaCorePlayerChampionNew.GetBaseAbility scales growth before adding level rewards.
+            return (releasedEffects ? hero.Ability(index, level, multiplier) :
+                hero.Ability(index, level) * multiplier) + delta;
         }
         internal bool IsMagic => hero.magic;
 
@@ -224,10 +228,10 @@ namespace ESportsClub.Simulation
             public GoldStep[] gold = Array.Empty<GoldStep>();
             public Link ally, enemy;
 
-            internal float Ability(int index, int level)
+            internal float Ability(int index, int level, float multiplier = 1f)
             {
                 Growth growth = stats[index];
-                float value = growth.initial + (level - 1) * growth.increase;
+                float value = (growth.initial + (level - 1) * growth.increase) * multiplier;
                 foreach (LevelBonus bonus in levels)
                     if (bonus.level <= level && bonus.ability == index)
                         value += bonus.value;

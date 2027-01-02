@@ -601,10 +601,16 @@ namespace ESportsClub.Editor
                     (bool)ReadRegionalCup(ReadRegionalCup(candidate, "input"), "OriginalWaitJudgement");
                 bool WithDamageAttributes(LegacyCareerChessBoard candidate) =>
                     (bool)ReadRegionalCup(ReadRegionalCup(candidate, "input"), "OriginalDamageAttributes");
-                Require((int)ReadRegionalCup(oldAttempt, "relationRules") == 13 && (bool)ReadRegionalCup(resumed, "originalDuties") &&
+                bool WithReleasedEffects(LegacyCareerChessBoard candidate) =>
+                    (bool)ReadRegionalCup(candidate.Capture().Pieces.First(piece => piece.Participant.Combat != null)
+                        .Participant.Combat, "ReleasedEffects");
+                Require((int)ReadRegionalCup(oldAttempt, "relationRules") == 14 && WithReleasedEffects(resumed) && (bool)ReadRegionalCup(resumed, "originalDuties") &&
                     WithTalentTechniques(resumed) && WithRoleAttributes(resumed) && WithFinishing(resumed) &&
                     WithGuardPriorities(resumed) && WithOriginalAutoTargets(resumed) && WithWaitJudgement(resumed) &&
                     WithDamageAttributes(resumed), "Resume the current targeting, wait and damage rules after a manual move.");
+                var beforeReleasedEffects = CheckPreviousBattle(13);
+                Require(WithDamageAttributes(beforeReleasedEffects) && !WithReleasedEffects(beforeReleasedEffects),
+                    "Version 13 must retain the previous technique recipients and ability calculation.");
                 var beforeDamageAttributes = CheckPreviousBattle(12);
                 Require(WithWaitJudgement(beforeDamageAttributes) && !WithDamageAttributes(beforeDamageAttributes),
                     "Version 12 must retain integer wait resets and fractional damage multipliers.");

@@ -55,6 +55,7 @@ namespace ESportsClub.Simulation
             OriginalAutoTargets = career.UsesOriginalAutoTargets;
             OriginalWaitJudgement = career.UsesOriginalWaitJudgement;
             OriginalDamageAttributes = career.UsesOriginalDamageAttributes;
+            ReleasedEffects = career.UsesReleasedEffects;
             blueStressAtStart = setup.Blue.Select(member => career.MatchOpeningStress(member.MemberId)).ToArray();
             blueSpiritAtStart = setup.Blue.Select(member => career.MatchOpeningSpirit(member.MemberId, member.SpiritLimit)).ToArray();
             learnedTechniques = setup.Blue.Where(member => member.LearnedEffectId != 0)
@@ -73,6 +74,7 @@ namespace ESportsClub.Simulation
         internal bool OriginalAutoTargets { get; }
         internal bool OriginalWaitJudgement { get; }
         internal bool OriginalDamageAttributes { get; }
+        internal bool ReleasedEffects { get; }
         internal Input Input { get; }
         internal IReadOnlyList<int> OpponentLevels { get; }
         internal LegacyMobaBattlefield Battlefield => runtime.Match.Battlefield;
@@ -187,7 +189,7 @@ namespace ESportsClub.Simulation
         internal LegacyMobaHeroStats HeroStats(int hero, LegacyMobaHeroCatalog catalog) => new(catalog.Get(hero), (level, gold) =>
         {
             learnedTechniques.TryGetValue(hero, out uint effect);
-            var values = LegacyCareerChessCombatStats.BaseStats(hero, level, effect, gold, ReleasedBalance);
+            var values = LegacyCareerChessCombatStats.BaseStats(hero, level, effect, gold, ReleasedBalance, ReleasedEffects);
             return (values.Hp, values.Attack);
         });
 
@@ -268,7 +270,8 @@ namespace ESportsClub.Simulation
             float judgement = actor.GetAbility(LegacyMobaHeroActor.Ability.Judgement);
             var combat = LegacyCareerChessCombatStats.LoadOriginal(member.HeroId, actor.ChampionLevel, attackSkills[actor.Side, member.Position],
                 actor.GetAbility(LegacyMobaHeroActor.Ability.Solo), actor.GetAbility(LegacyMobaHeroActor.Ability.Teamfight),
-                member.Level, actor.SpectatorStats.Experience, member.LearnedEffectId, actor.Gold, actor.MaximumHealth, ReleasedBalance);
+                member.Level, actor.SpectatorStats.Experience, member.LearnedEffectId, actor.Gold, actor.MaximumHealth,
+                ReleasedBalance, ReleasedEffects);
             return new LegacyCareerChessParticipant(member.MemberId, member.HeroId, member.Position, duties, actor.Starter.HeroSkillLevel,
                 actor.Kills, consciousness, judgement, 30f + judgement / 5f, combat.MoveRange, actor.CurrentHealth, isManual, combat,
                 (uint)member.TalentId, actor.Spirit, actor.SpiritLimit, actor.Stress, actor.StressLimit, SpiritReserve,

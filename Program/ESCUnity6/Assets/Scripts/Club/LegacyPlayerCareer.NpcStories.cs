@@ -349,6 +349,7 @@ namespace ESportsClub.Club
         // substituting names, so choices and serialized dialogue node IDs remain unchanged.
         private static string NpcChineseText(string original) => original switch
         {
+            "{player:nickname}要吃饭了，一起吗？" => "{player:nickname}，一起去吃饭吗？",
             "喝酒吗，{npc:16:name}？" => "喝酒吗，{player:nickname}？",
             "{npc:18:nickname}似乎因为经济问题又进入了窘境，有时间的话去电玩城找他吧。" => "{npc:18:nickname}似乎因为经济问题又进入了窘境，有时间的话去网吧找他吧。",
             "{npc:21:nickname}似乎肠胃不适很舒服，有时间去{base}看看他吧。" => "{npc:21:nickname}似乎肠胃不太舒服，有时间去{base}看看他吧。",
@@ -377,7 +378,7 @@ namespace ESportsClub.Club
             "有时间过来聊聊吧。" => "Come by for a chat when you can.",
             "{player:nickname}！你来吧，我这边先把钱还给你。" => "{player:nickname}! Come over. I'll pay you back first.",
             "然后还有点事情想要和你商量一下。" => "There's something else I want to run by you.",
-            "{player:nickname}要吃饭了，一起吗？" => "{player:nickname}, I'm about to eat. Want to join me?",
+            "{player:nickname}要吃饭了，一起吗？" => "{player:nickname}, want to grab a bite?",
             "我最近还算有时间，一起聊聊吧。" => "I've got some time these days. Let's catch up.",
             "唉，感觉自己最近训练达到瓶颈期了…" => "I feel like I've hit a wall in training...",
             "能和我切磋一下帮忙找找突破口吗？" => "Could we practice together and see how to get past it?",
@@ -488,7 +489,7 @@ namespace ESportsClub.Club
             "{npc:26:name}好像遭遇到了什么事，有时间的话，去咖啡厅找她吧。" => "Something may have happened to {npc:26:name}. Go see her at Leisure Books.",
             "{npc:26:name}想要见面，有时间的话，去咖啡厅找她吧。" => "{npc:26:name} wants to meet up. Stop by Leisure Books when you can.",
             "不行，我今天又别的事情！下次找你！" => "I have plans today. Maybe next time!",
-            "似乎被{npc:16:name}邀请吃饭了，有时间的话，去{base}找他吧。" => "{npc:16:name} invited you to dinner. Meet him at {base} when you're free.",
+            "似乎被{npc:16:name}邀请吃饭了，有时间的话，去{base}找他吧。" => "{npc:16:name} invited you for a meal. Meet him at {base} when you're free.",
             "好的。我马上来！" => "Sure. I'm on my way!",
             "好的，我马上过来！" => "OK, I'll be right there!",
             "应邀" => "Accept",

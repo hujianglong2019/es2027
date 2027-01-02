@@ -44,7 +44,7 @@ namespace ESportsClub.Club
                 return LegacyTitleGameSettings.Localize("大伙过来一下，咱们准备打训练赛了。", "Gather round, everyone. We're getting ready for a scrim.");
             if (original == "喝酒吗，{npc:16:name}？")
                 return LegacyTitleGameSettings.Localize("喝酒吗，{player:nickname}？", "Want a drink, {player:nickname}?");
-            return LegacyTitleGameSettings.English ? EnglishCoachCopy(original) : original;
+            return LegacyTitleGameSettings.English ? EnglishCoachCopy(original) : NpcChineseText(original);
         }
 
         private static string EnglishCoachCopy(string original) => original switch
@@ -65,8 +65,8 @@ namespace ESportsClub.Club
             "好的，我马上过来！" => "I'll be right there!",
             "我现在有事，下次来找你！" => "I'm busy now. Maybe next time!",
             "似乎被{npc:16:name}邀请吃饭了，有时间的话，去{base}找他吧。" =>
-                "{npc:16:name} invited you to dinner. Meet him at {base} when you're free.",
-            "{player:nickname}要吃饭了，一起吗？" => "{player:nickname}, want to grab dinner?",
+                "{npc:16:name} invited you for a meal. Meet him at {base} when you're free.",
+            "{player:nickname}要吃饭了，一起吗？" => "{player:nickname}, want to grab a bite?",
             "{npc:16:name}好像找你有什么事情要谈，有时间的话去{base}找他吧。" =>
                 "{npc:16:name} wants to talk. Stop by {base} when you can.",
             "有时间要不要出来放松一下？" => "Want to go out and unwind?",

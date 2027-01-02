@@ -574,7 +574,7 @@
     {
       "id": 40409015,
       "name": "透视之眼",
-      "description": "模拟中：改变自身英雄属性物穿 +10%，改变自身英雄属性法穿 +10%",
+      "description": "模拟中：按比例改变自身英雄基础属性物穿 +10%，按比例改变自身英雄基础属性法穿 +10%",
       "types": [],
       "initial": false,
       "timing": 0,
@@ -608,13 +608,13 @@
       ],
       "changes": [
         {
-          "type": 10,
+          "type": 30,
           "damageType": 0,
           "championAbility": 5,
           "targetChampionAbility": 0,
           "championAbilityTemp": 0,
           "targetChampionAbilityTemp": 0,
-          "championAbilityPercent": 0,
+          "championAbilityPercent": 5,
           "championAbilityAfterAction": 0,
           "burstCD": 3,
           "inBurstCoef": 3,
@@ -642,13 +642,13 @@
           "duration": 0
         },
         {
-          "type": 10,
+          "type": 30,
           "damageType": 0,
           "championAbility": 6,
           "targetChampionAbility": 0,
           "championAbilityTemp": 0,
           "targetChampionAbilityTemp": 0,
-          "championAbilityPercent": 0,
+          "championAbilityPercent": 6,
           "championAbilityAfterAction": 0,
           "burstCD": 3,
           "inBurstCoef": 3,
@@ -1104,7 +1104,7 @@
     {
       "id": 40409505,
       "name": "弹道穿击",
-      "description": "模拟中：改变自身英雄属性物穿 +15%，改变自身英雄属性法穿 +15%",
+      "description": "模拟中：按比例改变自身英雄基础属性物穿 +15%，按比例改变自身英雄基础属性法穿 +15%",
       "types": [],
       "initial": false,
       "timing": 0,
@@ -1138,13 +1138,13 @@
       ],
       "changes": [
         {
-          "type": 10,
+          "type": 30,
           "damageType": 0,
           "championAbility": 5,
           "targetChampionAbility": 0,
           "championAbilityTemp": 0,
           "targetChampionAbilityTemp": 0,
-          "championAbilityPercent": 0,
+          "championAbilityPercent": 5,
           "championAbilityAfterAction": 0,
           "burstCD": 3,
           "inBurstCoef": 3,
@@ -1172,13 +1172,13 @@
           "duration": 0
         },
         {
-          "type": 10,
+          "type": 30,
           "damageType": 0,
           "championAbility": 6,
           "targetChampionAbility": 0,
           "championAbilityTemp": 0,
           "targetChampionAbilityTemp": 0,
-          "championAbilityPercent": 0,
+          "championAbilityPercent": 6,
           "championAbilityAfterAction": 0,
           "burstCD": 3,
           "inBurstCoef": 3,
@@ -1999,7 +1999,7 @@
     {
       "id": 40401014,
       "name": "嗜血奇术",
-      "description": "攻击后，自身生命比例不大于50%：临时按比例改变目标英雄属性物防 +25%，持续1回合，临时按比例改变目标英雄属性魔防 +25%，持续1回合",
+      "description": "攻击后，自身生命比例不大于50%：临时按比例改变自身英雄属性物防 +25%，持续1回合，临时按比例改变自身英雄属性魔防 +25%，持续1回合",
       "types": [
         1
       ],
@@ -2035,7 +2035,7 @@
       ],
       "changes": [
         {
-          "type": 32,
+          "type": 31,
           "damageType": 0,
           "championAbility": 3,
           "targetChampionAbility": 0,
@@ -2049,7 +2049,7 @@
           "transferAbility": 0,
           "targetAbility": 0,
           "targetAbilityPercent": 0,
-          "selfChampionAbilityPercentTemp": 0,
+          "selfChampionAbilityPercentTemp": 3,
           "targetChampionAbilityPercentTemp": 3,
           "entry": 1,
           "values": [
@@ -2069,7 +2069,7 @@
           "duration": 1
         },
         {
-          "type": 32,
+          "type": 31,
           "damageType": 0,
           "championAbility": 3,
           "targetChampionAbility": 0,
@@ -2083,7 +2083,7 @@
           "transferAbility": 0,
           "targetAbility": 0,
           "targetAbilityPercent": 0,
-          "selfChampionAbilityPercentTemp": 0,
+          "selfChampionAbilityPercentTemp": 4,
           "targetChampionAbilityPercentTemp": 4,
           "entry": 1,
           "values": [

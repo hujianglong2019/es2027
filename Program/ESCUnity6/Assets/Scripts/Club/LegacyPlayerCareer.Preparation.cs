@@ -314,6 +314,11 @@ namespace ESportsClub.Club
         internal bool UsesOriginalDamageAttributes => current.practice.simulationSeed == 0 ||
             current.practice.battleRules >= DamageAttributeBattleRules;
 
+        // Correcting the recipient or scaling of a learned effect can change the next command.
+        private const int ReleasedEffectBattleRules = 10;
+        internal bool UsesReleasedEffects => current.practice.simulationSeed == 0 ||
+            current.practice.battleRules >= ReleasedEffectBattleRules;
+
         internal int PreparePracticeSimulationSeed()
         {
             if (Node.action != "PracticeChess")
@@ -435,7 +440,7 @@ namespace ESportsClub.Club
             if (state.draftAwaitingConfirmation && (stage != FirstSetupStage || state.setupUnlocked != 0 ||
                 state.draftTurn != LegacyPlayerCareerDraftRules.TurnCount))
                 return false;
-            if (state.battleRules is < 0 or > DamageAttributeBattleRules || state.simulationSeed == 0 && state.battleRules != 0 ||
+            if (state.battleRules is < 0 or > ReleasedEffectBattleRules || state.simulationSeed == 0 && state.battleRules != 0 ||
                 state.simulationSeed < 0 || stage != ChessStage && state.simulationSeed != 0)
                 return false;
             if (stage == 0)

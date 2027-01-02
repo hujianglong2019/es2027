@@ -227,6 +227,10 @@ namespace ESportsClub.Simulation
             return DescribeTalent(stats, stats.Ability(1, level) + stats.Ability(2, level), id);
         }
 
+        // Pre-correction command logs applied a positive magic modifier for Wailing Clash.
+        private static int CollisionModifier(uint id, LegacyCareerChessCombatStats stats, int score) =>
+            id == 25201 && !stats.ReleasedEffects ? score * 3 : -score * 3;
+
         private static List<TalentPreview> DescribeTalent(LegacyCareerChessCombatStats stats, float attack, uint id)
         {
             var result = new List<TalentPreview>();
@@ -280,7 +284,7 @@ namespace ESportsClub.Simulation
                 case 25202:
                     ActionChange(-score * 8);
                     Attribute(id == 25201 ? 1 : 3, -score * 3);
-                    Attribute(id == 25201 ? 2 : 4, -score * 3);
+                    Attribute(id == 25201 ? 2 : 4, CollisionModifier(id, stats, score));
                     break;
                 case 10001: case 15001: case 19001: case 15301: case 15302:
                     result.Add(new TalentPreview(PreviewKind.Shift, self: true));
@@ -430,7 +434,7 @@ namespace ESportsClub.Simulation
                     if (TalentSucceeded())
                         AddTalentBuff(recipient, new TalentBuff(talent.Id == 25201 ? 1 : 3, -score * 3));
                     if (TalentSucceeded())
-                        AddTalentBuff(recipient, new TalentBuff(talent.Id == 25201 ? 2 : 4, -score * 3));
+                        AddTalentBuff(recipient, new TalentBuff(talent.Id == 25201 ? 2 : 4, CollisionModifier(talent.Id, caster.Participant.Combat, score)));
                     continue;
                 }
 

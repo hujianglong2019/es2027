@@ -36,6 +36,7 @@ namespace ESportsClub.Editor
             CheckGlobalCastRange();
             CheckCrazyPinkCollision(25201, 1, 2);
             CheckCrazyPinkCollision(25202, 3, 4);
+            CheckReleasedTechniques();
             CheckAcGameDefense();
             CheckAcGameShift(15301, 3, 6);
             CheckAcGameShift(15302, 2, 8);
@@ -945,6 +946,55 @@ namespace ESportsClub.Editor
                     "The original target attributes must remain affected until the second turn preparation.");
         }
 
+        private static void CheckReleasedTechniques()
+        {
+            void Bloodlust(float fraction, bool released, float own, float rival)
+            {
+                var fight = new Fixture(Player(4, 0, attack: 301, effect: 40401014, releasedEffects: released), Player(14, 0));
+                fight.ArrangeAdjacent(Vector2Int.right);
+                fight.Activate(0);
+                fight.Health(0, fight.Piece(0).MaximumHealth * fraction);
+                Require(fight.Board.TryAttack(fight.Piece(1).Location), "Bloodlust must follow an actual attack.");
+                void Armors(int index, float expected)
+                {
+                    float Scaled(int ability) => fight.TechniqueAbility(index, ability, 100f);
+                    Require(Scaled(3) == expected && Scaled(4) == expected && Scaled(1) == 100,
+                        $"Bloodlust defenses on participant {index} must be {expected} at {fraction} health.");
+                }
+                Armors(0, own);
+                Armors(1, rival);
+                fight.Activate(0);
+                Armors(0, 100);
+            }
+            Bloodlust(.50f, true, 125, 100);
+            Bloodlust(.51f, true, 100, 100);
+            Bloodlust(.25f, false, 100, 125);
+
+            float Stat(uint technique, int level, int ability, bool released = true)
+            {
+                var combat = LegacyCareerChessCombatStats.LoadOriginal(4, level, 301, 0, 0, effectId: technique,
+                    releasedEffects: released);
+                return (float)combat.GetType().GetMethod("Ability", Instance).Invoke(combat, new object[] { ability, level });
+            }
+            foreach (uint technique in new uint[] { 40409015, 40409505 })
+            {
+                float old = technique == 40409015 ? .10f : .15f;
+                Require(Stat(technique, 1, 5) == 0 && Stat(technique, 1, 6) == 0 &&
+                    Mathf.Approximately(Stat(technique, 6, 5), .06f) && Stat(technique, 6, 6) == 0 &&
+                    Mathf.Approximately(Stat(technique, 6, 5, false), old + .06f),
+                    "Base penetration is zero. A passive scale cannot multiply the separate level-six reward.");
+            }
+            Require(Mathf.Approximately(Stat(40409012, 3, 1), 78.6f) &&
+                Mathf.Approximately(Stat(40409502, 3, 1), 81.9f) && Mathf.Approximately(Stat(40409012, 3, 1, false), 79.2f),
+                "Scale the level-three attack first, then add the six-point reward.");
+            var previous = new Fixture(Player(4, 25201, releasedEffects: false), Player(14, 0));
+            previous.ArrangeAdjacent(Vector2Int.one);
+            previous.Activate(0);
+            Require(previous.Board.TryUseTalent(previous.Piece(1).Location) && previous.TalentAbilityChange(1, 1) == -18 &&
+                previous.TalentAbilityChange(1, 2) == 18, "An old battle journal must preserve the previous collision sign.");
+            Debug.Log("Release techniques passed: Bloodlust, base penetration, growth, level rewards and old journals.");
+        }
+
         private static void CheckAcGameDefense()
         {
             var test = new Fixture(Player(14, 35301), Player(4, 0));
@@ -1060,10 +1110,10 @@ namespace ESportsClub.Editor
 
         private static LegacyCareerChessParticipant Player(int hero, uint talent, int slot = 0, bool isManual = true,
             float spirit = 50, float reserve = 0, float gold = 0, uint attack = 401, bool releasedBalance = true, uint effect = 0,
-            float solo = 0, float teamfight = 0)
+            float solo = 0, float teamfight = 0, bool releasedEffects = true)
         {
             var combat = LegacyCareerChessCombatStats.LoadOriginal(hero, 1, attack, solo, teamfight, effectId: effect, entryGold: gold,
-                releasedBalance: releasedBalance);
+                releasedBalance: releasedBalance, releasedEffects: releasedEffects);
             return new LegacyCareerChessParticipant(hero, hero, slot, new[] { 0, 0, 0, 100, 0, 0 }, 0, 0,
                 0, 0, 30, combat.MoveRange, combat.MaximumHealth, isManual, combat,
                 talent, spirit, spiritReserve: reserve);
@@ -1101,6 +1151,9 @@ namespace ESportsClub.Editor
             internal void Action(int index, float value) => Set(index, "Action", value);
             internal void Health(int index, float value) => Set(index, "Health", value);
             internal float Speed(int index) => (float)Field(index, "ActionSpeed").GetValue(actors[index]);
+            internal float TechniqueAbility(int index, int ability, float value) =>
+                (float)typeof(LegacyCareerChessBoard).GetMethod("TechniqueAdjustedAbility", Instance)
+                    .Invoke(Board, new[] { actors[index], ability, value });
             internal float TalentAbilityChange(int index, int ability) =>
                 (float)typeof(LegacyCareerChessBoard).GetMethod("TalentAdjustedAbility", Instance)
                     .Invoke(Board, new[] { actors[index], ability, 0f });
