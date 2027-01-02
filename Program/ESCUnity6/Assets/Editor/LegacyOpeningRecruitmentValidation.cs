@@ -121,20 +121,22 @@ namespace ESportsClub.Editor
                         return label.text;
                     }).ToArray();
                 Canvas.ForceUpdateCanvases();
-                string[] firstPage = Wages();
-                Check(firstPage.Length == 7,
-                    "the first payroll page fits the original mail body.");
+                string[] wages = Wages();
+                var payrollScroll = payrollItems.GetComponentInParent<ScrollRect>();
+                Check(wages.Length == 12 && payrollScroll.verticalNormalizedPosition > .99f,
+                    "The original payroll list starts at the first of twelve wages.");
                 Click(home, "Next Payroll Page");
                 Canvas.ForceUpdateCanvases();
                 var statement = ((IEnumerable)Invoke(payroll, "VisibleStatements", end)).Cast<object>().Single();
                 var lines = ((IEnumerable)Read(statement, "Salaries")).Cast<object>().ToArray();
                 var format = typeof(LegacyOpeningLeague).Assembly.GetType("ESportsClub.Club.LegacyTitleGameSettings", true)
                     .GetMethod("FormatMoney", BindingFlags.Static | BindingFlags.NonPublic);
-                Check(lines.Length == 12 && firstPage.Concat(Wages()).SequenceEqual(lines.Select(line =>
+                Check(lines.Length == 12 && payrollScroll.verticalNormalizedPosition < .01f && Wages().SequenceEqual(lines.Select(line =>
                         (string)format.Invoke(null, new object[] { -(long)Read(line, "salary"), false }))),
-                    "both pages present wages in statement order for all ten players and two staff.");
+                    "The continuous list keeps wages in statement order for all ten players and two staff.");
                 Click(home, "Previous Payroll Page");
-                Check(firstPage.SequenceEqual(Wages()), "returning preserves the first seven wages.");
+                Check(payrollScroll.verticalNormalizedPosition > .99f && wages.SequenceEqual(Wages()),
+                    "Returning to the top preserves all twelve wages.");
                 Click(home, "Confirm Payroll");
                 var paid = Restore(league, end);
                 Check(paid.Balance == league.InitialFunds - fee - (long)Read(league, "MonthlyPayroll") &&

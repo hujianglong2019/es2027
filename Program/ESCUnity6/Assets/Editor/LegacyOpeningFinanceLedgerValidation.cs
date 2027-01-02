@@ -2386,6 +2386,7 @@ namespace ESportsClub.Editor
                 mailbox.Show(league, due);
                 InvokeRegionalCup(mailbox.GetComponentsInChildren<LegacyOpeningMailGroup>(true)
                     .Single(group => group.name == "Monthly Payroll Mail"), "Open");
+                Canvas.ForceUpdateCanvases();
             }
             string Label(string name) => mailbox.GetComponentsInChildren<Text>().Single(item => item.name == name).text;
             Button Control(string name) => mailbox.GetComponentsInChildren<Button>().Single(item => item.name == name);
@@ -2394,26 +2395,31 @@ namespace ESportsClub.Editor
                 .Where(row => row.gameObject.activeSelf && row.name != "Payroll Total")
                 .Select(row => row.Find(field).GetComponent<Text>().text));
             string Total() => Paper().Find("Items/Payroll Total/value").GetComponent<Text>().text;
+            ScrollRect Scroll() => Paper().GetComponentInParent<ScrollRect>();
 
             long before = league.Balance;
             Open();
-            Require(Label("Payroll Page") == "1/2" && !Control("Previous Payroll Page").interactable &&
-                Lines("title") == string.Join("\n", Enumerable.Range(0, 7).Select(i => $"Staff {i}")) &&
-                Label("Payroll Status") == "待确认" && Total() == "-$936", "First monthly payroll page.");
+            string names = string.Join("\n", Enumerable.Range(0, 9).Select(i => $"Staff {i}"));
+            Require(Scroll().verticalNormalizedPosition > .99f && !Control("Previous Payroll Page").interactable &&
+                Control("Next Payroll Page").GetComponentInChildren<Text>().text == "末尾" && Lines("title") == names &&
+                Label("Payroll Status") == "待确认" && Total() == "-$936" && Label("Payroll Amount").Contains(Total()),
+                "Open a continuous statement with the full payment visible above the fold.");
             Control("Next Payroll Page").onClick.Invoke();
-            Require(Lines("title") == "Staff 7\nStaff 8" && Lines("value") == "-$107\n-$108" &&
+            Require(Scroll().verticalNormalizedPosition < .01f && Lines("title") == names &&
+                Lines("value") == string.Join("\n", Enumerable.Range(100, 9).Select(value => "-$" + value)) &&
                 !Control("Next Payroll Page").interactable && Total() == "-$936",
-                "Remaining staff must keep their own wages and the entire month's total.");
+                "Jumping to the bottom must preserve every salary and the entire month's total.");
             PlayerPrefs.SetInt(language, 1);
             Open();
-            Require(Label("Payroll Page") == "1/2" && Paper().Find("title/Text").GetComponent<Text>().text == $"January {due.Year} payroll" &&
+            Require(Scroll().verticalNormalizedPosition > .99f && Paper().Find("title/Text").GetComponent<Text>().text == $"January {due.Year} payroll" &&
+                Control("Next Payroll Page").GetComponentInChildren<Text>().text == "Bottom" &&
                 Control("Confirm Payroll").transform.GetChild(0).GetComponent<Text>().text == "Pay now" && Label("Payroll Status") == "Pending" &&
-                league.Balance == before, "Reopening in English resets the page without charging.");
+                league.Balance == before, "Reopening in English starts at the top without charging.");
             Control("Next Payroll Page").onClick.Invoke();
             var pay = Control("Confirm Payroll");
             pay.onClick.Invoke();
             pay.onClick.Invoke();
-            Require(Label("Payroll Page") == "2/2" && Label("Payroll Status") == "Paid" &&
+            Require(Scroll().verticalNormalizedPosition < .01f && Label("Payroll Status") == "Paid" &&
                 pay.gameObject.activeSelf && !pay.interactable && !pay.transform.GetChild(1).gameObject.activeSelf &&
                 pay.transform.GetChild(0).GetComponent<Text>().text == "Paid" && league.Balance == before - 936, "Charge the full payroll only once.");
             PlayerPrefs.SetInt(language, 0);

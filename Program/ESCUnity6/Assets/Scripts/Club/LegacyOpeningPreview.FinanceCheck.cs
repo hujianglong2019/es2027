@@ -4,6 +4,7 @@ using System.Collections;
 using System.IO;
 using System.Linq;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 using Kind = ESportsClub.Club.LegacyOpeningFinanceLedger.Kind;
 
@@ -153,7 +154,7 @@ namespace ESportsClub.Club
             yield return null;
         }
 
-        // Derive a pending, multi-page statement from the test club only.
+        // Derive a pending, scrollable statement from the test club only.
         private static void WritePendingBills(string source, string destination)
         {
             var club = JsonUtility.FromJson<LegacyOpeningSave.Checkpoint>(File.ReadAllText(source));
@@ -223,9 +224,12 @@ namespace ESportsClub.Club
             var caption = button("Open Payroll Bill").GetComponentInChildren<Text>();
             require(caption.text.Contains(total) && caption.text.Contains(LegacyTitleGameSettings.Localize(
                 "工资及冠军奖", "Pay & title bonus")), "Disclose the championship payment in current finances.");
-            press("Open Payroll Bill");
-            foreach (var step in capture("Mail")) yield return step;
             Transform Lines() => GameObject.Find("Monthly Payroll Report").GetComponent<ScrollRect>().content.Find("Items");
+            void RevealBonus() => ScrollTo(Lines().Cast<RectTransform>().Single(row => row.gameObject.activeSelf &&
+                row.Find("title").GetComponent<Text>().text == recipient));
+            press("Open Payroll Bill");
+            RevealBonus();
+            foreach (var step in capture("Mail")) yield return step;
             CheckRecipient(Lines());
             require(league.Balance == before && Lines().Cast<Transform>().Last(item => item.gameObject.activeSelf)
                 .Find("value").GetComponent<Text>().text == total, "Reviewing the monthly total is free.");
@@ -238,6 +242,7 @@ namespace ESportsClub.Club
             press("Close Mailbox");
             yield return null;
             press("Open Payroll Bill");
+            RevealBonus();
             foreach (var step in capture("Reopen")) yield return step;
             CheckRecipient(Lines());
             require(!button("Paid Payroll").IsInteractable(), "Keep the paid statement read-only.");
@@ -286,13 +291,14 @@ namespace ESportsClub.Club
             require(!salary.IsPaid && salary.Salaries.Count == 9 && upkeep != null && !upkeep.IsPaid && upkeep.Amount > 0,
                 "Use two pending monthly letters.");
             string Label(string name) => home.GetComponentsInChildren<Text>().Single(t => t.name == name).text;
-            void CheckVisibleRows(string paperName, int count, long amount)
+            void CheckVisibleRows(string paperName, int count, long amount, bool? bottom = null)
             {
                 var scroll = GameObject.Find(paperName).GetComponent<ScrollRect>();
                 var rows = scroll.content.Find("Items").Cast<RectTransform>().Where(row => row.gameObject.activeSelf).ToArray();
                 require(rows.Length == count && rows.Last().Find("value").GetComponent<Text>().text ==
-                    LegacyTitleGameSettings.FormatMoney(-amount), "Keep the full amount at the bottom of the page.");
-                foreach (var row in rows)
+                    LegacyTitleGameSettings.FormatMoney(-amount), "Keep the full amount at the end of the statement.");
+                var visible = bottom switch { true => rows.TakeLast(6), false => rows.Take(4), _ => rows };
+                foreach (var row in visible)
                 {
                     var corners = new Vector3[4];
                     row.GetWorldCorners(corners);
@@ -305,9 +311,19 @@ namespace ESportsClub.Club
             foreach (var step in capture("Current")) yield return step;
             press("Open Payroll Bill");
             foreach (var step in capture("Payroll")) yield return step;
-            CheckVisibleRows("Monthly Payroll Report", 8, salary.Amount);
-            require(Label("Payroll Page") == "1/2" && button("Confirm Payroll").interactable &&
+            var payroll = GameObject.Find("Monthly Payroll Report").GetComponent<ScrollRect>();
+            CheckVisibleRows("Monthly Payroll Report", 10, salary.Amount, bottom: false);
+            require(payroll.verticalNormalizedPosition > .99f && !button("Previous Payroll Page").interactable &&
+                payroll.verticalScrollbar.isActiveAndEnabled && button("Confirm Payroll").interactable &&
+                Label("Payroll Amount").Contains(LegacyTitleGameSettings.FormatMoney(-salary.Amount)) &&
                 league.Balance == initial && !salary.IsPaid, "Viewing a bill must not charge the club.");
+            var pointer = LetterPointer(payroll, require);
+            pointer.scrollDelta = Vector2.down;
+            ExecuteEvents.Execute(payroll.gameObject, pointer, ExecuteEvents.scrollHandler);
+            yield return null;
+            require(payroll.verticalNormalizedPosition > .01f && payroll.verticalNormalizedPosition < .99f &&
+                button("Previous Payroll Page").interactable && button("Next Payroll Page").interactable,
+                "Wheel through a single payroll list without replacing the rows.");
             Button MailRow(string name) => home.GetComponentsInChildren<LegacyOpeningMailGroup>(true)
                 .Single(mail => mail.name == name && mail.Row.gameObject.activeInHierarchy).Row.GetComponent<Button>();
             var salaryRow = MailRow("Monthly Payroll Mail");
@@ -325,17 +341,19 @@ namespace ESportsClub.Club
                 button("Confirm Payroll").interactable && league.Balance == initial, "Return to payroll without paying.");
             press("Next Payroll Page");
             foreach (var step in capture("PayrollBottom")) yield return step;
-            CheckVisibleRows("Monthly Payroll Report", 3, salary.Amount);
-            require(Label("Payroll Page") == "2/2" && !button("Next Payroll Page").interactable &&
+            CheckVisibleRows("Monthly Payroll Report", 10, salary.Amount, bottom: true);
+            require(payroll.verticalNormalizedPosition < .01f && !button("Next Payroll Page").interactable &&
                 home.GetComponentsInChildren<Text>().Any(t => t.text == "Scout 09"), "Reach the last payroll line.");
             press("Previous Payroll Page");
             yield return null;
+            require(payroll.verticalNormalizedPosition > .99f && !button("Previous Payroll Page").interactable,
+                "The first payroll line must be reachable after scrolling.");
             press("Next Payroll Page");
             yield return null;
             press("Confirm Payroll");
             foreach (var step in capture("PayrollPaid")) yield return step;
-            require(salary.IsPaid && !button("Paid Payroll").interactable && Label("Payroll Page") == "2/2" &&
-                league.Balance == initial - salary.Amount, "Keep the paid page and charge the full salary once.");
+            require(salary.IsPaid && !button("Paid Payroll").interactable && payroll.verticalNormalizedPosition < .01f &&
+                league.Balance == initial - salary.Amount, "Keep the scroll position and charge the full salary once.");
             press("Close Mailbox");
             yield return null;
             press("Open Upkeep Bill");
