@@ -383,6 +383,52 @@ namespace ESportsClub.Club
             LegacyOpeningCareerMenu.Bind(refuse, "Button", "Review Player Refusal", () => result.gameObject.SetActive(false));
         }
 
+        // UIContractPlayerNew.Transfer uses the same two-line expense for free signings and renewals.
+        internal static GameObject CreatePayment(Transform root, Font font, string kind, Action<bool> decide)
+        {
+            var expense = LegacyOpeningCareerMenu.Instantiate("UI/Club/health_treatment_expense", root, kind + " Expense", font);
+            var pane = expense.transform.Find("Panel");
+            LegacyOpeningCareerMenu.Bind(pane, "btnCancel", $"Cancel {kind} Payment", () => decide(false));
+            LegacyOpeningCareerMenu.Bind(pane, "btnConfirm", $"Confirm {kind} Payment", () => decide(true));
+            var content = pane.Find("detailMultiple/Scroll View/Viewport/Content");
+            var fee = (RectTransform)content.Find("detailDouble");
+            var transfer = UnityEngine.Object.Instantiate(fee, content, false);
+            transfer.name = kind + " Transfer Fee";
+            transfer.anchorMin = transfer.anchorMax = transfer.pivot = Vector2.up;
+            transfer.anchoredPosition = Vector2.down * fee.rect.height;
+            var warning = LegacyOpeningScheduleView.Label(kind + " Cancellation Warning", content, font, "", 18,
+                Vector2.up, Vector2.up, TextAnchor.MiddleLeft);
+            warning.rectTransform.offsetMin = new Vector2(10, -150);
+            warning.rectTransform.offsetMax = new Vector2(fee.rect.width - 10, -2 * fee.rect.height);
+            warning.color = new Color32(255, 193, 113, 255);
+            foreach (var text in pane.GetComponentsInChildren<Text>(true))
+            {
+                text.supportRichText = false;
+                LegacyOpeningExpenseDialog.FitLine(text, 12, text.fontSize);
+            }
+            return expense;
+        }
+
+        internal static Transform PreparePayment(GameObject expense, string kind, string title, string confirm,
+            string warning, long signingFee, long balance)
+        {
+            var pane = expense.transform.Find("Panel");
+            var list = pane.Find("detailMultiple/Scroll View").GetComponent<ScrollRect>();
+            var row = list.content.Find("detailDouble");
+            pane.Find("title").GetComponent<Text>().text = title;
+            row.Find("name").GetComponent<Text>().text = Localize("签字费", "Signing fee");
+            row.Find("cost").GetComponent<Text>().text = pane.Find("total/cost").GetComponent<Text>().text = FormatMoney(-signingFee);
+            list.content.Find(kind + " Transfer Fee/name").GetComponent<Text>().text = Localize("转会费", "Transfer fee");
+            list.content.Find(kind + " Transfer Fee/cost").GetComponent<Text>().text = FormatMoney(0);
+            list.content.Find(kind + " Cancellation Warning").GetComponent<Text>().text = warning;
+            pane.Find("current/finance").GetComponent<Text>().text = FormatMoney(balance);
+            pane.Find($"Cancel {kind} Payment/Text").GetComponent<Text>().text = Localize("取消付款", "Cancel payment");
+            pane.Find($"Confirm {kind} Payment/Text").GetComponent<Text>().text = confirm;
+            list.StopMovement();
+            list.content.anchoredPosition = Vector2.zero;
+            return pane;
+        }
+
         internal void ShowResult(bool negotiated, Choice choice)
         {
             var result = playerForm.Find("ResultPanel");

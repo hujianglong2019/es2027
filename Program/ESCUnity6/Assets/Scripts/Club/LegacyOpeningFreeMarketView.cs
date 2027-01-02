@@ -506,7 +506,7 @@ namespace ESportsClub.Club
             status.color = Muted;
             negotiate = Button("Submit Free Agent Offer", contract, "提交报价", Negotiate, 0, 0.13f, 0.31f, 0.23f);
             placementButton = Button("Plan Free Agent Placement", contract, "", PlanPlacement, 0.33f, 0.13f, 0.67f, 0.23f);
-            sign = Button("Confirm Free Agent Signing", contract, "确认签约", Sign, 0.69f, 0.13f, 1, 0.23f);
+            sign = Button("Confirm Free Agent Signing", contract, "确认签约", ReviewSigningPayment, 0.69f, 0.13f, 1, 0.23f);
             slotPicker = Rect("Reserve Slot Picker", root, 0, 0, 1, 1);
             slotControls = slotPicker.gameObject.AddComponent<CanvasGroup>();
             slotPicker.gameObject.AddComponent<Image>().color = new Color(0.035f, 0.05f, 0.08f, 0.92f);
@@ -1500,7 +1500,8 @@ namespace ESportsClub.Club
 
         private void ResetTerms()
         {
-            var previous = selected == null ? null : league.Recruitment.LastRefusal(selected, date);
+            var previous = selected == null ? null : league.ContractMarket.PausedSigning(selected, date)?.Offer ??
+                league.Recruitment.LastRefusal(selected, date);
             contractRole.SetValueWithoutNotify(previous?.Option(0) ?? 1);
             for (int i = 0; i < options.Length; i++)
                 options[i] = previous?.Option(i + 1) ?? 0;
@@ -1702,13 +1703,14 @@ namespace ESportsClub.Club
                     : Localize($"\n两笔合计 {Dollars(combined)}", $"\nBoth fees: {Dollars(combined)}");
             }
             int left = market.OffersLeft(selected, date);
+            var pause = league.ContractMarket.PausedSigning(selected, date);
             ShowChances(draft.Growth.Patience, left);
             reactions.Refresh(market.KnownReactions(selected, date, Choice()));
-            if (left == 0)
+            if (left == 0 || pause.HasValue)
                 ClearPlacement();
             bool planned = plannedSlot >= 0;
             placementButton.gameObject.SetActive(!league.NeedsStartingPlayers);
-            placementButton.interactable = left > 0 && !market.IsFull && !league.MobaLineupLocked;
+            placementButton.interactable = !pause.HasValue && left > 0 && !market.IsFull && !league.MobaLineupLocked;
             placementButton.GetComponentInChildren<Text>(true).text = league.MobaLineupLocked ? Localize("阵容已锁定", "Lineup locked") :
                 planned ? Localize("更改去向", "Change placement") : Localize("预选首发位置", "Pick starting slot");
             sign.GetComponentInChildren<Text>(true).text = planned ? Localize("签约并首发", "Sign and start") : Localize("确认签约", "Sign player");
@@ -1738,7 +1740,7 @@ namespace ESportsClub.Club
                         $"\nCover at {targetRole} · Monthly pay vs. listed player: {difference}");
                 }
             }
-            bool usable = left > 0 && !market.IsFull && league.RunningMobaDraft == null;
+            bool usable = !pause.HasValue && left > 0 && !market.IsFull && league.RunningMobaDraft == null;
             foreach (var button in clauseButtons)
                 button.interactable = usable;
             contractRole.interactable = usable;
@@ -1751,6 +1753,15 @@ namespace ESportsClub.Club
                 market.IsFull ? Localize("队伍已满（10 人）", "Squad full (10/10)") : affordable
                 ? Localize("提交报价", "Make offer") : Localize("签字费不足", "Insufficient funds");
             sign.interactable = usable && affordable && negotiated && offer.Accepted;
+            if (pause is { } cancelled)
+            {
+                negotiate.GetComponentInChildren<Text>(true).text = Localize("暂停谈判", "Talks paused");
+                string resume = FormatDate(cancelled.Resume);
+                status.text = cancelled.Resume < selected.Expires
+                    ? Localize($"已取消付款，未扣费。{resume} 可重新报价。", $"Payment cancelled. No charge. Talks resume on {resume}.")
+                    : Localize("已取消付款，未扣费。签约截止前无法再报价。",
+                        "Payment cancelled. No charge. Talks cannot resume before the signing deadline.");
+            }
             if (left == 0 && status.text.Length == 0)
                 status.text = NoOffersMessage(selected);
             if (usable && !affordable && status.text.Length == 0)

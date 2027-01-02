@@ -19,8 +19,8 @@ namespace ESportsClub.Club
         private const int MinimumMatchStarters = LegacyOpeningMobaTactics.StarterCount;
 
         // Stored as integers in the contract journal. Keep the old operation values stable.
-        internal enum Operation { Transfer, Renew, Refusal, DirectTransfer, CancelRenewal }
-        internal const int CancelledRenewalDays = 15;
+        internal enum Operation { Transfer, Renew, Refusal, DirectTransfer, CancelRenewal, CancelFreeSigning }
+        internal const int CancelledNegotiationDays = 15;
         internal enum FilterKind { Position, Age, Nation, Value, Ability, League, Contract }
         internal enum Comparison { Equal, Unequal, AtLeast, AtMost, Between, Outside }
 
@@ -733,15 +733,21 @@ namespace ESportsClub.Club
 
         internal DateTime? RenewalPausedUntil(Member member, DateTime day) => PausedRenewal(member, day)?.Resume;
 
-        internal (Choice Offer, DateTime OfferedOn, DateTime Resume)? PausedRenewal(Member member, DateTime day)
+        internal (Choice Offer, DateTime OfferedOn, DateTime Resume)? PausedRenewal(Member member, DateTime day) =>
+            PausedOffer(Operation.CancelRenewal, member.Id, day);
+
+        internal (Choice Offer, DateTime OfferedOn, DateTime Resume)? PausedSigning(Candidate candidate, DateTime day) =>
+            PausedOffer(Operation.CancelFreeSigning, league.RecruitedMemberId(candidate.Sequence), day);
+
+        private (Choice Offer, DateTime OfferedOn, DateTime Resume)? PausedOffer(Operation operation, int id, DateTime day)
         {
             // EMTeamMemberContract.ContinueContract decrements CanceledNegotiation once per
             // calendar day, independently of the transfer window and refusal patience.
-            var last = records.LastOrDefault(entry => entry.operation == Operation.CancelRenewal &&
-                entry.memberId == member.Id && entry.dayTicks <= day.Date.Ticks);
-            if (last.operation != Operation.CancelRenewal) return null;
+            var last = records.LastOrDefault(entry => entry.operation == operation &&
+                entry.memberId == id && entry.dayTicks <= day.Date.Ticks);
+            if (last.operation != operation) return null;
             var offeredOn = new DateTime(last.dayTicks);
-            var resume = offeredOn.AddDays(CancelledRenewalDays);
+            var resume = offeredOn.AddDays(CancelledNegotiationDays);
             return day.Date < resume ? (RecordedOffer(last), offeredOn, resume) : null;
         }
 
@@ -798,7 +804,7 @@ namespace ESportsClub.Club
                 return false;
             if (offer.Accepted)
                 return true;
-            RecordOffer(Operation.Refusal, member, day, choice, starter);
+            RecordOffer(Operation.Refusal, member.Id, day, choice, starter);
             return false;
         }
 
@@ -810,7 +816,7 @@ namespace ESportsClub.Club
             if (RenewalBlock(member, day, restoring).Length != 0 || !config.Contracts.FreeAgentOffers.Contains(choice) ||
                 !QuoteRenewal(member, day, choice, choice.Starter).Accepted)
                 return false;
-            RecordOffer(Operation.CancelRenewal, member, day, choice, choice.Starter);
+            RecordOffer(Operation.CancelRenewal, member.Id, day, choice, choice.Starter);
             return true;
         }
 
@@ -835,15 +841,27 @@ namespace ESportsClub.Club
             if (!renewals.TryGetValue(member.Id, out var list))
                 renewals.Add(member.Id, list = new List<Terms>());
             list.Add(offer.Terms);
-            RecordOffer(Operation.Renew, member, day, choice, starter, draft.Abilities.ToArray(), receiptName);
+            RecordOffer(Operation.Renew, member.Id, day, choice, starter, draft.Abilities.ToArray(), receiptName);
             return true;
         }
 
-        private void RecordOffer(Operation type, Member member, DateTime day, Choice choice, bool starter,
+        internal bool TryCancelFreeSigning(Candidate candidate, DateTime day, Choice choice)
+        {
+            var market = league.Recruitment;
+            if (!market.CanNegotiate(candidate, day, choice))
+                return false;
+            var offer = market.Quote(candidate, day, choice);
+            if (!offer.Accepted || !market.CanAfford(offer))
+                return false;
+            RecordOffer(Operation.CancelFreeSigning, league.RecruitedMemberId(candidate.Sequence), day, choice, choice.Starter);
+            return true;
+        }
+
+        private void RecordOffer(Operation type, int id, DateTime day, Choice choice, bool starter,
             float[] abilities = null, string receiptName = null) =>
             records.Add(new Record
             {
-                operation = type, memberId = member.Id, dayTicks = day.Date.Ticks, renewalAbilities = abilities,
+                operation = type, memberId = id, dayTicks = day.Date.Ticks, renewalAbilities = abilities,
                 hasReceiptName = receiptName != null, receiptName = receiptName,
                 wage = choice.Wage, length = choice.Length, penalty = choice.Penalty, signingFee = choice.Fee,
                 starter = starter, matchBonus = choice.MatchBonus, seasonBonus = choice.SeasonBonus
@@ -1095,6 +1113,14 @@ namespace ESportsClub.Club
                         AllListings(changed).FirstOrDefault(row => row.Player.Id == entry.memberId);
                     applied = entry.seasonBonus == 0 && PurchaseAtQuote(listing, changed, entry.useDailyTransferCost, receiptName);
                 }
+                else if (entry.operation == Operation.CancelFreeSigning)
+                {
+                    applied = !entry.useDailyTransferCost && !entry.hasReceiptName && string.IsNullOrEmpty(entry.receiptName) &&
+                        !PausedOffer(entry.operation, entry.memberId, changed).HasValue &&
+                        league.Recruitment.CanRestoreCancelledSigning(entry.memberId, changed, RecordedOffer(entry));
+                    if (applied)
+                        records.Add(entry);
+                }
                 else
                 {
                     var player = league.AllPlayerMembers.FirstOrDefault(member => member.Id == entry.memberId);
@@ -1118,7 +1144,7 @@ namespace ESportsClub.Club
             if (RenewalBlock(member, day, restoring: true).Length != 0 || !config.Contracts.FreeAgentOffers.Contains(choice) ||
                 QuoteRenewal(member, day, choice, starter).Accepted)
                 return false;
-            RecordOffer(Operation.Refusal, member, day, choice, starter);
+            RecordOffer(Operation.Refusal, member.Id, day, choice, starter);
             return true;
         }
     }

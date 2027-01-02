@@ -2100,6 +2100,7 @@ namespace ESportsClub.Editor
             PlayerPrefs.SetInt(language, 1);
             Click(home, "Apply Free Agent Order");
             Click(home, confirm);
+            Click(home, "Confirm Free Signing Payment");
             ButtonByName(home, confirm).onClick.Invoke();
             Check(((IEnumerable)Invoke(view, "Available")).Cast<object>()
                 .Select(c => "Compare Candidate " + Read(c, "Sequence")).SequenceEqual(remaining) &&
@@ -3021,6 +3022,7 @@ namespace ESportsClub.Editor
                         ButtonByName(home, "Confirm Free Agent Signing").IsInteractable(),
                         "Repeat search is free and keeps the selected candidate and accepted offer.");
                     Click(home, "Confirm Free Agent Signing");
+                    Click(home, "Confirm Free Signing Payment");
                     Check((int)Invoke(scouting, "ActiveCount", due) == 0, "Signing releases the investigation slot.");
                     signedId = (int)Invoke(league, "RecruitedMemberId", Read(candidate, "Sequence"));
                     Check(league.Balance == before - fee && Reserves(league).Single().Id == signedId &&
@@ -3430,6 +3432,7 @@ namespace ESportsClub.Editor
                         "Reviewing a reserve keeps the next accepted offer unpaid and ready to sign.");
                 }
                 Click(home, "Confirm Free Agent Signing");
+                Click(home, "Confirm Free Signing Payment");
                 int displayOrder = priorOrder is >= 0 and <= 2 ? priorOrder : 0;
                 string signedEnd = Reserves(league)[i].Contract.EndDate.ToString(patterns[displayOrder], CultureInfo.InvariantCulture);
                 Check(term.Contains(signedEnd),
@@ -3868,6 +3871,7 @@ namespace ESportsClub.Editor
             Click(home, "Plan Free Agent Slot 2");
             Click(home, "Submit Free Agent Offer");
             Click(home, "Confirm Free Agent Signing");
+            Click(home, "Confirm Free Signing Payment");
             Check(fee > 0 && league.Balance == before - fee && PlayerTeam(league).Members[2].Draft == draft &&
                 Control<Text>(home, "No Scout Candidates").text.Contains("已满足此项要求"), "Sign and start once.");
             Check(!home.GetComponentsInChildren<Button>().Any(b => b.name == "Review Signed Player"),
@@ -4756,6 +4760,7 @@ namespace ESportsClub.Editor
             Check(fee > 0, "The summer market needs an affordable paid offer for the cover scenario.");
             Click(home, "Submit Free Agent Offer");
             Click(home, "Confirm Free Agent Signing");
+            Click(home, "Confirm Free Signing Payment");
             var signing = Reserves(league).Single();
             Click(home, "Return To Sale Review");
             Check(Control<Text>(home, "Sale Review Feedback").text.Contains(signing.Draft.PlayerIdentity.Nickname) &&
@@ -4779,6 +4784,7 @@ namespace ESportsClub.Editor
             Click(home, "Free Agent Squad Options");
             Click(home, "Submit Free Agent Offer");
             Click(home, "Confirm Free Agent Signing");
+            Click(home, "Confirm Free Signing Payment");
             var recruit = Reserves(league).Single();
             var old = recruit.Contract;
             var date = old.RenewalWindowStart;

@@ -298,26 +298,7 @@ namespace ESportsClub.Club
 
         private void CreateRenewalExpense()
         {
-            renewalExpense = LegacyOpeningCareerMenu.Instantiate("UI/Club/health_treatment_expense", root,
-                "Renewal Expense", font);
-            var pane = renewalExpense.transform.Find("Panel");
-            LegacyOpeningCareerMenu.Bind(pane, "btnCancel", "Cancel Renewal Payment", () => Decide(false));
-            LegacyOpeningCareerMenu.Bind(pane, "btnConfirm", "Confirm Renewal Payment", () => Decide(true));
-            var content = pane.Find("detailMultiple/Scroll View/Viewport/Content");
-            var fee = (RectTransform)content.Find("detailDouble");
-            var transfer = UnityEngine.Object.Instantiate(fee, content, false);
-            transfer.name = "Renewal Transfer Fee";
-            transfer.anchorMin = transfer.anchorMax = transfer.pivot = Vector2.up;
-            transfer.anchoredPosition = Vector2.down * fee.rect.height;
-            var warning = Label("Renewal Cancellation Warning", content, "", 18, 0, 1, 0, 1, TextAnchor.MiddleLeft);
-            warning.rectTransform.offsetMin = new Vector2(10, -150);
-            warning.rectTransform.offsetMax = new Vector2(fee.rect.width - 10, -2 * fee.rect.height);
-            warning.color = new Color32(255, 193, 113, 255);
-            foreach (var text in pane.GetComponentsInChildren<Text>(true))
-            {
-                text.supportRichText = false;
-                LegacyOpeningExpenseDialog.FitLine(text, 12, text.fontSize);
-            }
+            renewalExpense = CreatePayment(root, font, "Renewal", Decide);
 
             void Decide(bool pay)
             {
@@ -358,23 +339,11 @@ namespace ESportsClub.Club
             if (renewalSheet == null) CreateRenewalSheet(false);
             renewalSheet.Form.Find("ResultPanel").gameObject.SetActive(false);
             if (renewalExpense == null) CreateRenewalExpense();
-            var pane = renewalExpense.transform.Find("Panel");
-            var list = pane.Find("detailMultiple/Scroll View").GetComponent<ScrollRect>();
-            var row = list.content.Find("detailDouble");
             string name = player.Draft.PlayerIdentity.Nickname;
-            pane.Find("title").GetComponent<Text>().text = Localize($"{name} · 续约付款", $"{name} · Renewal payment");
-            row.Find("name").GetComponent<Text>().text = Localize("签字费", "Signing fee");
-            row.Find("cost").GetComponent<Text>().text = pane.Find("total/cost").GetComponent<Text>().text = Money(-quote.SigningFee);
-            list.content.Find("Renewal Transfer Fee/name").GetComponent<Text>().text = Localize("转会费", "Transfer fee");
-            list.content.Find("Renewal Transfer Fee/cost").GetComponent<Text>().text = Money(0);
-            int days = LegacyOpeningContractMarket.CancelledRenewalDays;
-            list.content.Find("Renewal Cancellation Warning").GetComponent<Text>().text = Localize(
-                $"取消付款后，选手将在 {days} 天内拒绝续约。", $"Cancelling payment stops renewal talks for {days} days.");
-            pane.Find("current/finance").GetComponent<Text>().text = Money(league.Balance);
-            pane.Find("Cancel Renewal Payment/Text").GetComponent<Text>().text = Localize("取消付款", "Cancel payment");
-            pane.Find("Confirm Renewal Payment/Text").GetComponent<Text>().text = Localize("确认续约", "Confirm renewal");
-            list.StopMovement();
-            list.content.anchoredPosition = Vector2.zero;
+            int days = LegacyOpeningContractMarket.CancelledNegotiationDays;
+            var pane = PreparePayment(renewalExpense, "Renewal", Localize($"{name} · 续约付款", $"{name} · Renewal payment"),
+                Localize("确认续约", "Confirm renewal"), Localize($"取消付款后，选手将在 {days} 天内拒绝续约。",
+                    $"Cancelling payment stops renewal talks for {days} days."), quote.SigningFee, league.Balance);
             renewalDecision = pay =>
             {
                 if (!Current() || !(pay ? market.TryRenew(player, date, terms, terms.Starter) :

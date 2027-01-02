@@ -54,6 +54,11 @@ namespace ESportsClub.Editor
                 Check(signButton.IsInteractable(), "special free player accepts the original offer.");
                 signButton.onClick.Invoke();
                 signButton.onClick.Invoke();
+                Check(league.Balance == league.InitialFunds && !Reserves(league).Any() && !signButton.IsInteractable(),
+                    "Opening payment twice must leave the player and the signing fee untouched.");
+                var pay = ButtonByName(home, "Confirm Free Signing Payment");
+                pay.onClick.Invoke();
+                pay.onClick.Invoke();
                 var recruit = Reserves(league).Single();
                 Check(league.Balance == league.InitialFunds - fee && Starters(league).SequenceEqual(starterIds), "confirmation debits once and leaves the five starting slots unchanged.");
                 Check(recruit.Contract.StartDate == date && recruit.Contract.Seasons == 1 &&

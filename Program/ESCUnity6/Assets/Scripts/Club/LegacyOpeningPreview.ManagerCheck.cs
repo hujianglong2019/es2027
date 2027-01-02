@@ -613,6 +613,51 @@ namespace ESportsClub.Club
                     "Returning to the bench must clear the plan without signing, charging or changing the team.");
                 press("Free Market Tab");
                 yield return null;
+                if (phase == "PlayerTerms")
+                {
+                    var unpaid = new LegacyOpeningRecruitment.Choice(0, 0, 0, 1, 0, false, 0);
+                    candidate = market.Market(day).First(c => !c.ScoutKnowledge.HasValue && market.Quote(c, day, unpaid).Accepted);
+                    nickname = candidate.Player.PlayerIdentity.Nickname;
+                    int chances = market.OffersLeft(candidate, day);
+                    ScrollTo((RectTransform)OfferButton().transform.parent);
+                    yield return null;
+                    ClickStandalone(OfferButton());
+                    yield return null;
+                    press("Toggle Player Claims");
+                    yield return null;
+                    for (int i = 0; i < 7; i++)
+                        foreach (var step in Set(i, unpaid.Option(i))) yield return step;
+                    press("Send Player Terms");
+                    yield return null;
+                    press("Confirm Player Terms");
+                    yield return null;
+                    var stalePayment = button("Confirm Free Signing Payment");
+                    press("Cancel Free Signing Payment");
+                    foreach (var step in Capture("CancelledPayment")) yield return step;
+                    stalePayment.onClick.Invoke();
+                    require(button("Acknowledge Cancelled Signing") != null && league.Balance == cash &&
+                        !market.WasSigned(candidate) && market.OffersLeft(candidate, day) == chances &&
+                        !market.TrySubmitOffer(candidate, day, unpaid) && !market.TrySign(candidate, day, unpaid),
+                        "Cancelling payment blocks another negotiation without charging, hiring or consuming patience.");
+                    press("Acknowledge Cancelled Signing");
+                    yield return null;
+                    press("Cancel Player Contract");
+                    yield return null;
+                    ClickStandalone(OfferButton());
+                    foreach (var step in Capture("PausedSigning")) yield return step;
+                    require(!button("Send Player Terms").IsInteractable() && Enumerable.Range(0, 7).All(i =>
+                        !Menu(i).IsInteractable() && Menu(i).value == unpaid.Option(i)),
+                        "Keep the cancelled offer visible without reopening negotiations.");
+                    press("Cancel Player Contract");
+                    yield return null;
+                    var paused = recoverySave.Load().Restore().League;
+                    var saved = paused.Recruitment.Market(day).Single(c => c.Sequence == candidate.Sequence);
+                    require(paused.Balance == cash && !paused.Recruitment.WasSigned(saved) &&
+                        paused.Recruitment.OffersLeft(saved, day) == chances &&
+                        paused.ContractMarket.PausedSigning(saved, day.AddDays(14))?.Resume == day.AddDays(15) &&
+                        !paused.ContractMarket.PausedSigning(saved, day.AddDays(15)).HasValue,
+                        "The original fifteen daily ticks survive reload independently of refusal patience.");
+                }
                 press("Toggle Scout Candidates");
                 yield return null;
             }
@@ -713,7 +758,8 @@ namespace ESportsClub.Club
                         !OfferButton().IsInteractable(), "Reviewing a refusal cannot restore a chance.");
                     press("Toggle Scout Candidates");
                     yield return null;
-                    candidate = market.Market(day).First(c => !c.ScoutKnowledge.HasValue);
+                    candidate = market.Market(day).First(c => !c.ScoutKnowledge.HasValue &&
+                        !league.ContractMarket.PausedSigning(c, day).HasValue);
                     nickname = candidate.Player.PlayerIdentity.Nickname;
                     accepted = new LegacyOpeningRecruitment.Choice(0, 0, 0, 1, 0, false, 0);
                     var signing = market.Quote(candidate, day, accepted.Value);
@@ -738,6 +784,22 @@ namespace ESportsClub.Club
             bool replyRequired = league.MandatoryClubMailPending;
             int unreadBeforeSigning = league.UnreadMailCount;
             press("Confirm Player Terms");
+            foreach (var step in Capture("Payment")) yield return step;
+            var pay = button("Confirm Free Signing Payment");
+            var pane = pay.transform.parent;
+            var charges = pane.Find("detailMultiple/Scroll View/Viewport/Content");
+            var warning = charges.Find("Free Signing Cancellation Warning").GetComponent<Text>();
+            string signingDebit = LegacyTitleGameSettings.FormatMoney(-fee);
+            require(league.Balance == cash && !market.WasSigned(candidate) && button("Confirm Player Terms") == null &&
+                !button("Cancel Player Contract").IsInteractable() && button("Cancel Free Signing Payment").IsInteractable() &&
+                charges.Find("detailDouble/cost").GetComponent<Text>().text == signingDebit &&
+                charges.Find("Free Signing Transfer Fee/cost").GetComponent<Text>().text == LegacyTitleGameSettings.FormatMoney(0) &&
+                pane.Find("total/cost").GetComponent<Text>().text == signingDebit &&
+                pane.Find("current/finance").GetComponent<Text>().text == LegacyTitleGameSettings.FormatMoney(cash) &&
+                warning.text.Contains("15") && warning.cachedTextGenerator.characterCountVisible >= warning.text.Length &&
+                !warning.canvasRenderer.cull, "Review both fees and the cancellation delay before paying.");
+            press("Confirm Free Signing Payment");
+            pay.onClick.Invoke();
             foreach (var step in Capture("Signed")) yield return step;
             int id = league.RecruitedMemberId(candidate.Sequence);
             var signed = league.AllPlayerMembers.Single(m => m.Id == id);
@@ -752,6 +814,21 @@ namespace ESportsClub.Club
             require(savedDay == day && restored.Balance == league.Balance &&
                 restored.AllPlayerMembers.Count(m => m.Id == id) == 1 && restored.Recruitment.WasSigned(candidate),
                 "Recovery must contain the paid contract exactly once.");
+            if (phase == "PlayerTerms")
+            {
+                // Rebuild a pre-cancellation checkpoint in memory. Its refusal and paid signing
+                // must still replay independently, without introducing a pause or another debit.
+                var oldLog = recoverySave.Load();
+                var cancellation = oldLog.contractMarket.Single(entry => (int)entry.operation == 5);
+                oldLog.contractMarket = oldLog.contractMarket.Where(entry => (int)entry.operation < 5).ToArray();
+                var original = oldLog.Restore().League;
+                var applicant = original.Recruitment.Market(day).Single(c => original.RecruitedMemberId(c.Sequence) == cancellation.memberId);
+                require(!original.ContractMarket.PausedSigning(applicant, day).HasValue &&
+                    restored.ContractMarket.PausedSigning(applicant, day)?.Resume == day.AddDays(15) &&
+                    original.Balance == cash - fee && original.Recruitment.WasSigned(candidate) &&
+                    original.AllPlayerMembers.Count(m => m.Id == id) == 1,
+                    "Old journals retain exactly one paid signing without inventing a cancellation.");
+            }
             if (fromLetter && nickname == "Scout27")
             {
                 var older = recoverySave.Load();

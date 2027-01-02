@@ -406,10 +406,30 @@ namespace ESportsClub.Club
         internal int?[] KnownReactions(Candidate candidate, DateTime day, Choice choice, Action<int, int, int> onTriedOption = null) =>
             Rules.KnownReactions(candidate.Player, choice, Refusals(candidate, day).Select(entry => entry.Terms), onTriedOption);
 
-        private bool CanNegotiate(Candidate candidate, DateTime day, Choice choice) =>
+        internal bool CanNegotiate(Candidate candidate, DateTime day, Choice choice) =>
             league.Stage == LegacyOpeningLeague.OpeningStage.Confirmed && league.RunningMobaDraft == null &&
             !IsFullOn(day) && candidate != null && Rules.Contains(choice) && day.Date >= marketDay &&
-            OffersLeft(candidate, day) > 0 && Market(day).Contains(candidate);
+            OffersLeft(candidate, day) > 0 && !league.ContractMarket.PausedSigning(candidate, day).HasValue &&
+            Market(day).Contains(candidate);
+
+        internal bool CanRestoreCancelledSigning(int memberId, DateTime day, Choice choice)
+        {
+            // Recruitment replays before the contract journal. A later signing may already have
+            // removed this candidate, and the market clock cannot be moved backwards.
+            if (!Rules.Contains(choice) || memberId < league.RecruitedMemberId(0))
+                return false;
+            int sequence = memberId - league.RecruitedMemberId(0);
+            if (marketDay < day)
+                AdvanceThrough(day);
+            var candidate = issuedMarket.TryGetValue(sequence, out var issued) ? issued.Candidate :
+                league.Scouting.SeekCandidates(day).FirstOrDefault(c => c.Sequence == sequence);
+            if (candidate == null || !candidate.AvailableOn(day) || OffersLeft(candidate, day) == 0 ||
+                league.WasPublicFreeAgentSigned(memberId, day) || !Quote(candidate, day, choice).Accepted)
+                return false;
+            long resume = day.AddDays(LegacyOpeningContractMarket.CancelledNegotiationDays).Ticks;
+            return !journal.Any(entry => entry.candidate == sequence && entry.signedTicks < resume &&
+                (!entry.refused || entry.signedTicks > day.Ticks));
+        }
 
         internal bool TrySubmitOffer(Candidate candidate, DateTime day, Choice choice)
         {
