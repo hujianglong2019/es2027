@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 using static ESportsClub.Club.LegacyOpeningCareerMenu;
 using static ESportsClub.Club.LegacyTitleGameSettings;
@@ -272,6 +273,33 @@ namespace ESportsClub.Club
                 MarkSelected(rows[selected], true);
             confirm.gameObject.SetActive(selected >= 0);
             delete.gameObject.SetActive(CanDelete);
+            FocusCareerSlot();
+        }
+
+        // UICareerSaveLoadItem selects its highlighted button even with Navigation.None.
+        // Only the computer and in-career settings supply an active file. Let uGUI issue
+        // Submit once to that row, leaving the subsequent decision to the confirmation.
+        private void FocusCareerSlot()
+        {
+            if (activeFile == null || !root.activeInHierarchy || confirmation.Open ||
+                selected < 0 || selected >= entries.Count || EventSystem.current == null ||
+                EventSystem.current.alreadySelecting)
+                return;
+            var row = rows[selected];
+            if (row.isActiveAndEnabled && row.IsInteractable())
+                row.Select();
+        }
+
+        internal bool KeepCareerSlotFocus()
+        {
+            if (!root.activeInHierarchy || activeFile == null)
+                return false;
+            // A click on the scroll background can clear selection. Never take focus
+            // from a live control, in particular the default Cancel choice.
+            var focus = EventSystem.current?.currentSelectedGameObject;
+            if (focus == null || !focus.activeInHierarchy)
+                FocusCareerSlot();
+            return true;
         }
 
         private void MarkSelected(Button row, bool active)
@@ -315,7 +343,7 @@ namespace ESportsClub.Club
                 var remaining = new List<Entry>(discovered);
                 remaining.Remove(target);
                 Populate(remaining);
-            });
+            }, FocusCareerSlot);
         }
 
         private void ShowConfirmation()
@@ -327,7 +355,7 @@ namespace ESportsClub.Club
                     Localize($"在第 {selected + 1} 个位置新建独立存档？", $"Create a separate save in slot {selected + 1}?") :
                     Localize($"覆盖第 {selected + 1} 个存档？原进度将丢失。", $"Overwrite save {selected + 1}? Its progress will be lost.");
             confirmation.Show(prompt, saving ? "Write Player Career Computer Save" : "Load Selected Player Career",
-                OpenSelected);
+                OpenSelected, FocusCareerSlot);
         }
 
         private void OpenSelected()

@@ -424,7 +424,14 @@ namespace ESportsClub.Club
         internal void UpdateShortcuts()
         {
             TickCityReward();
-            if (settings != null || !root.gameObject.activeInHierarchy || browsingSaves || leavePrompt?.Open == true)
+            if (settings != null || !root.gameObject.activeInHierarchy || leavePrompt?.Open == true)
+                return;
+            if (browsingSaves)
+            {
+                settingsSaves.KeepCareerSlotFocus();
+                return;
+            }
+            if (dormSaves?.KeepCareerSlotFocus() == true)
                 return;
             if (navigation != null && navigation.gameObject.activeSelf)
             {

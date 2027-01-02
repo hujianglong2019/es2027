@@ -4,6 +4,7 @@ using System.Collections;
 using System.IO;
 using System.Linq;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace ESportsClub.Club
@@ -50,6 +51,14 @@ namespace ESportsClub.Club
             const string delete = "Delete Player Career Save", confirm = "Confirm Player Career Save Deletion";
             const string cancel = "Cancel Player Career Save Confirmation", enter = "Open Player Career Slots";
             const string close = "Cancel Player Career Title Load";
+            bool Focused(string name) => button(name) is { } control && control.IsInteractable() &&
+                EventSystem.current.currentSelectedGameObject == control.gameObject;
+            void SubmitFocused(string name)
+            {
+                var events = EventSystem.current;
+                require(Focused(name) && ExecuteEvents.Execute(events.currentSelectedGameObject,
+                    new BaseEventData(events), ExecuteEvents.submitHandler), "Expected Submit on " + name);
+            }
             press("Enter Career Game");
             yield return null;
             press("Open Career Story Mode");
@@ -113,22 +122,36 @@ namespace ESportsClub.Club
                 "Protect the active slot and select the first free numbered destination.");
             Dialog().RequestDeletion();
             require(!Dialog().Open, "The delete shortcut must ignore an empty slot.");
-            press("Confirm Player Career Computer Save");
+            require(Focused(computer + "2"), "The first free slot must accept Submit immediately.");
+            EventSystem.current.SetSelectedGameObject(null);
+            require(dorm.KeepCareerSlotFocus() && Focused(computer + "2"),
+                "Clicking the scroll background must not strand the highlighted slot.");
+            SubmitFocused(computer + "2");
             foreach (var step in Capture("New")) yield return step;
-            press(cancel);
+            require(dorm.KeepCareerSlotFocus() && Dialog().Open && Focused(cancel) && !wrote,
+                "One Submit must open the prompt without accepting a write or stealing focus from Cancel.");
+            SubmitFocused(cancel);
             yield return null;
+            require(!Dialog().Open && Focused(computer + "2") && !wrote,
+                "Cancelling a new save returns to the highlighted empty slot.");
             press(computer + "1");
             foreach (var step in Capture("DormSelected")) yield return step;
-            press("Confirm Player Career Computer Save");
+            SubmitFocused(computer + "1");
             foreach (var step in Capture("Overwrite")) yield return step;
             press(cancel);
             yield return null;
+            require(Focused(computer + "1") && !wrote, "Return to the selected occupied slot after cancellation.");
             press(delete);
             foreach (var step in Capture("DormDelete")) yield return step;
+            require(Focused(cancel) && dorm.TryBack() && Focused(computer + "1") && File.Exists(spare),
+                "Backing out of deletion restores the same slot without deleting its file.");
+            press(delete);
+            yield return null;
             press(confirm);
             yield return null;
             require(!File.Exists(spare) && File.ReadAllText(snow) == active && !wrote && button(delete) == null &&
-                !button(computer + "0").IsInteractable(), "Deleting a different save must never write the current story.");
+                !button(computer + "0").IsInteractable() && Focused(computer + "1"),
+                "Deletion must focus the new free destination and leave the current story untouched.");
             press("Close Player Career Computer Saves");
             yield return null;
             require(closed, "Return to the computer.");
@@ -165,10 +188,22 @@ namespace ESportsClub.Club
             yield return null;
             require(loaded != null && loaded.Store.FileName == Path.GetFileName(latest) &&
                 loaded.Store.Load().manualSlot == 20, "Load the actual file shown in slot 20.");
+            // In-career settings supplies the active file and may reload it, but cannot delete it.
+            bool reloaded = false;
+            review.Show(library, _ => reloaded = true, currentFile: loaded.Store.FileName);
+            yield return null;
+            SubmitFocused(row + "19");
+            yield return null;
+            require(Focused(cancel) && !reloaded && button(delete) == null && !button(row + "19").IsInteractable(),
+                "The current file may prompt for reload without confirming it or exposing deletion.");
+            SubmitFocused(cancel);
+            yield return null;
+            require(!reloaded && Focused(row + "19") && review.TryBack(),
+                "Cancel must restore the displayed load slot, including on a scrolled list.");
             dorm.ShowDestinations(library, new LegacyPlayerCareer(loaded.Store, loaded.Checkpoint),
                 (_, _) => wrote = true, () => closed = true);
             foreach (var step in Capture("ExtraSlot")) yield return step;
-            require(!button(computer + "19").IsInteractable() && button(computer + "21").IsInteractable() &&
+            require(!button(computer + "19").IsInteractable() && Focused(computer + "21") &&
                 button(computer + "21").transform.Find("select").gameObject.activeSelf,
                 "A full library still offers a separate save and protects the active file.");
             press("Close Player Career Computer Saves");

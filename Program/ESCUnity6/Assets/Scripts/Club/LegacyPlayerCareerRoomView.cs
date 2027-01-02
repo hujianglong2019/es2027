@@ -313,7 +313,7 @@ namespace ESportsClub.Club
         }
         internal void Tick(float delta)
         {
-            if (!root.gameObject.activeInHierarchy || !effectWaiting)
+            if (!root.gameObject.activeInHierarchy || saves?.KeepCareerSlotFocus() == true || !effectWaiting)
                 return;
             if (traitResult.Visible)
             {
