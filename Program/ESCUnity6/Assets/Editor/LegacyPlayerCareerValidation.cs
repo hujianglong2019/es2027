@@ -570,6 +570,7 @@ namespace ESportsClub.Editor
                 "下一场比赛的对手是IGG" => "今天咱们研究一下{nextmatch:team}。",
                 "只有赢得这场比赛我们才有资格参加地区赛预选赛" => "这队不好对付，咱们得提前做准备。",
                 "大伙过来一下，我们准安排训练赛了。" => "大伙过来一下，咱们准备打训练赛了。",
+                "哦?有什么事吗？" => "哦？有什么事吗？",
                 "{player:nickname}要吃饭了，一起吗？" => "{player:nickname}，一起去吃饭吗？",
                 _ => InvitationTemplate(line)
             })), "Coach dialogue, its addressee and the dynamic opponent must switch back without a reload.");
@@ -2335,7 +2336,7 @@ namespace ESportsClub.Editor
                             }
                             yield return null;
                             PointerClick("Aim Chess Player Talent");
-                            Require(Control<Text>("Player Career Chess Target Hint").text == "Loud Cheer · Self · Select a target" &&
+                            Require(Control<Text>("Player Career Chess Target Hint").text == "Loud Cheer · Self · Click your hero" &&
                                 battle.LastTalent == null && ((Array)InvokeRegionalCup(battle, "CaptureCommands")).Length == 1,
                                 "Opening the target picker must not spend spirit or record a command.");
                             var cell = battle.Capture().ActivePiece.Location;
@@ -2478,7 +2479,7 @@ namespace ESportsClub.Editor
                         InvokeRegionalCup(chessView, "Tick", 12f);
                         InvokeRegionalCup(chessView, "OnCellClick", Icon(own));
                         InvokeRegionalCup(careerView, "ExitPracticeMatch");
-                        Require(Control<Text>(hint).text == "Loud Cheer · Self · Select a target" &&
+                        Require(Control<Text>(hint).text == "Loud Cheer · Self · Click your hero" &&
                             Control<Button>(talent).IsInteractable() && battle.LastTalent == null &&
                             battle.Capture().ActiveIndex == 0 && battle.Capture().Pieces[0].Spirit == 50 &&
                             File.ReadAllText(playerFile) == readyCheckpoint,
@@ -2492,7 +2493,7 @@ namespace ESportsClub.Editor
                             "Q then T must select the allied combatant without spending the pending self-cast.");
                         yield return null;
                         PointerClick("Close Chess Player Profile");
-                        Require(Control<Text>(hint).text == "Loud Cheer · Self · Select a target" &&
+                        Require(Control<Text>(hint).text == "Loud Cheer · Self · Click your hero" &&
                             Control<Button>(talent).IsInteractable() && battle.LastTalent == null,
                             "Closing the player profile must also resume directly and clear stale hover.");
                         InvokeRegionalCup(chessView, "OnCellClick", Icon(own));
@@ -2565,7 +2566,7 @@ namespace ESportsClub.Editor
                                 Mathf.Approximately((float)ReadRegionalCup(stage, "distance"), fullDistance) &&
                                 focus.z >= fullDistance - .001f && Vector2.Distance(focus, Vector2.one * .5f) < .001f,
                                 $"Reset must centre the full board at overview zoom (projection {focus}, zoom {fullDistance}).");
-                            Require(Control<Text>(hint).text == "Loud Cheer · Self · Select a target" &&
+                            Require(Control<Text>(hint).text == "Loud Cheer · Self · Click your hero" &&
                                 battle.LastTalent == null && battle.Capture().Pieces[0].Spirit == 50,
                                 "Reset must clear hover but preserve the pending talent and its spirit.");
                             yield return null;
