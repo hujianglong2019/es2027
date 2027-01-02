@@ -977,8 +977,10 @@ namespace ESportsClub.Club
                         ClickStandalone(nav.GetComponentInChildren<Button>());
                         yield return null;
                     }
-                    var row = view.GetComponentsInChildren<LegacyOpeningMailGroup>()
-                        .Single(group => group.name == "Cup Reward Mail").Row;
+                    // The date header owns the visible button even if the original mail group is hidden.
+                    var row = view.GetComponentsInChildren<LegacyOpeningMailGroup>(true)
+                        .Single(group => group.name == "Cup Reward Mail" && group.Row != null &&
+                            group.Row.gameObject.activeInHierarchy).Row;
                     ScrollTo(row);
                     yield return null;
                     ClickStandalone(row.GetComponent<Button>());
