@@ -442,13 +442,37 @@ namespace ESportsClub.Club
             Debug.Log($"MOBA result mail settled once: 5 games, {rewards.Length} knowledge rewards, net {mail.finance.Net}.");
         }
 
+        private static void PrepareTreatedReserve(string sample, string path, Action<bool, string> require)
+        {
+            // The Youth Cup predates a normal clinic build. Only the disposable copy starts with
+            // a paid, unhealed case. InjuryLineup exercises TryTreat with a preinstalled clinic.
+            var (club, day) = JsonUtility.FromJson<LegacyOpeningSave.Checkpoint>(File.ReadAllText(sample)).Restore();
+            var reserve = club.Reserves.Single();
+            club.TeamRelations.GrantCupMorale(reserve.Id, -4f - club.TeamRelations.GetMorale(reserve.Id));
+            club.Injuries.AdvanceTo(day);
+            var injury = new LegacyOpeningInjuries.PlayerState(reserve.Id)
+            {
+                mental = 20f, channel = LegacyOpeningInjuries.InjuryChannel.Mental, injuryId = 1, treatedTicks = day.Date.Ticks
+            };
+            var paid = new LegacyOpeningInjuries.Treatment(reserve.Id, day.Date, injury.channel, injury.injuryId,
+                club.PlayerTreatmentFee(reserve, day), "治疗 " + reserve.Draft.PlayerIdentity.Nickname);
+            require(club.TrySpend(paid.cost, paid.Day, LegacyOpeningFinanceLedger.Kind.Treatment, paid.title),
+                "The controlled reserve treatment must be funded.");
+            var copy = club.CaptureCheckpoint(day);
+            copy.injuries.players = copy.injuries.players.Where(p => p.memberId != reserve.Id).Append(injury).ToArray();
+            copy.injuries.treatments = copy.injuries.treatments.Append(paid).ToArray();
+            File.WriteAllText(path, JsonUtility.ToJson(copy));
+        }
+
         private IEnumerator InspectMobaSeries(string phase, Action<string> press, Func<string, Button> button,
             Func<string, string> snapshot, Action<bool, string> require)
         {
             string sample = Path.Combine(Application.dataPath, "..", "Samples", phase + ".json");
             string path = Path.Combine(Application.persistentDataPath, "legacy-opening." +
                 Guid.NewGuid().ToString("N") + ".json");
-            File.Copy(sample, path);
+            bool rotate = phase == "MobaBenchNext";
+            if (rotate) PrepareTreatedReserve(sample, path, require);
+            else File.Copy(sample, path);
             File.SetLastWriteTimeUtc(path, DateTime.UtcNow);
             while (button("Enter Career Game") == null) yield return null;
             yield return null;
@@ -572,13 +596,18 @@ namespace ESportsClub.Club
             press("Btn_StartMatch");
             foreach (var step in Capture("Tactics")) yield return step;
             var tactics = home.GetComponentInChildren<LegacyOpeningMobaTacticsPanel>();
-            bool rotate = phase == "MobaBenchNext";
             int formerStarter = league.PlayerTeam.Members[0].Id;
             int newStarter = formerStarter;
+            LegacyOpeningMobaMatchInput.Starter expectedReserve = null;
+            bool InTreatment() => league.Injuries.GetHealth(newStarter).Treated &&
+                league.Injuries.QuoteTreatment(newStarter, fixture.Date) == null &&
+                league.Injuries.TreatmentHistory.Count(t => t.memberId == newStarter) == 1;
             if (rotate)
             {
                 var before = league.Balance;
                 newStarter = league.Reserves.Single().Id;
+                require(InTreatment() && Mathf.Approximately(league.TeamRelations.GetMorale(newStarter), -4f),
+                    "Load the low-morale reserve with a single paid course of treatment.");
                 var member = league.PlayerTeam.Members[1];
                 var priorScore = league.GetMobaSeriesScore(fixture);
                 var second = tactics.GetComponentsInChildren<LegacyOpeningMobaTacticsRow>()[1].transform.Find("person");
@@ -640,7 +669,8 @@ namespace ESportsClub.Club
                     "Inspecting the replacement must not change the starter or the balance.");
                 ClickStandalone(substitute);
                 foreach (var step in Capture("Substitute")) yield return step;
-                require(league.PlayerTeam.Members[0].Id == newStarter && league.Reserves.Single().Id == formerStarter &&
+                require(InTreatment() && league.Balance == before &&
+                    league.PlayerTeam.Members[0].Id == newStarter && league.Reserves.Single().Id == formerStarter &&
                     league.GetMobaGames(fixture).Single().Statistics.Player[0].MemberId == formerStarter,
                     "Changing the second lineup must not overwrite the first game's top laner.");
                 ClickStandalone(tactics.transform.Find("MOBA Lineup Profile/Btn_Close").GetComponent<Button>());
@@ -698,6 +728,14 @@ namespace ESportsClub.Club
                     int skilled = Enumerable.Range(1, picks.Count - 1).First(i => picks[i]?.SkillEffectId > 0);
                     foreach (var step in InspectMoraleAdvice(board, skilled, Capture, require)) yield return step;
                 }
+                expectedReserve = league.PreparedMobaDraft.CreateMatchInput(1729).Player.Starters[0];
+                var starter = expectedReserve;
+                float position = string.Equals(starter.MainPosition, starter.Lane.ToString(), StringComparison.OrdinalIgnoreCase)
+                    ? 1f : league.MobaMatchRules.PositionDebuff;
+                require(InTreatment() && starter.MemberId == newStarter && starter.MoraleBonuses.Any(v => v < 0f) &&
+                    starter.Abilities.SequenceEqual(starter.BaseAbilities.Select((value, index) =>
+                        (value + starter.MoraleBonuses[index]) * position * .5f)),
+                    "Apply the migration's mental injury factor once after morale and lane modifiers.");
             }
             if (phase == "MobaSkills")
                 foreach (var step in InspectParkedResearch(press, button, Capture, require)) yield return step;
@@ -787,9 +825,16 @@ namespace ESportsClub.Club
             require(!home.IsMobaMatchRunning && games.Count == previous + 1 && games[^1].Statistics != null &&
                 games[^1].CanReplay, "A native game must save its statistics and replay.");
             if (rotate)
+            {
                 require(games[0].Statistics.Player[0].MemberId == formerStarter &&
                     games[1].Statistics.Player[0].MemberId == newStarter,
                     "Game reports must keep both starting lineups after the substitution.");
+                var recorded = games[1].Replay.CreateInput(games[1]).Player.Starters[0];
+                require(InTreatment() && recorded.MemberId == newStarter && recorded.HeroId == expectedReserve.HeroId &&
+                    recorded.ActiveSkillEffectId == expectedReserve.ActiveSkillEffectId &&
+                    recorded.Abilities.SequenceEqual(expectedReserve.Abilities),
+                    "Game two must replay the exact lineup and penalties previewed before kickoff.");
+            }
             var score = league.GetMobaSeriesScore(fixture);
             require(score.Blue + score.Red == games.Count && (league.GetMobaResult(fixture) != null) ==
                 (Math.Max(score.Blue, score.Red) > bestOf / 2), "End a series only at the winning threshold.");

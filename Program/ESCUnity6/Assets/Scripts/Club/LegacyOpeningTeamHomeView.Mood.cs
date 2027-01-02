@@ -27,7 +27,7 @@ namespace ESportsClub.Club
         private void HideConditionHint() => conditionHints?.Hide();
     }
 
-    // Both the club roster and the manager's pre-match tactics use UITeamMemberItemBaseInfo.
+    // The roster, pre-match tactics and manager BP all use UITeamMemberItemBaseinfo.
     internal sealed class LegacyOpeningTeamConditionHints
     {
         private readonly RectTransform root, frame;
@@ -47,34 +47,45 @@ namespace ESportsClub.Club
         internal void Bind(Transform card, Member member, LegacyOpeningLeague state, DateTime currentDay,
             Action<int> open)
         {
-            league = state;
-            day = currentDay;
             var mood = card.Find("Emotion").GetComponent<Image>();
             var morale = card.Find("Morale").GetComponent<Image>();
-            LegacyTeamMoodTarget Attach(Image icon, Action show)
-            {
-                icon.raycastTarget = true;
-                var target = icon.GetComponent<LegacyTeamMoodTarget>() ?? icon.gameObject.AddComponent<LegacyTeamMoodTarget>();
-                target.Show = () =>
-                {
-                    Hide();
-                    hintSource = icon;
-                    show();
-                };
-                target.Hide = () =>
-                {
-                    if (hintSource == icon) Hide();
-                };
-                return target;
-            }
             var emotion = Attach(mood, () => ShowMoodHint(mood, member.Id));
-            Attach(morale, () => ShowMoraleHint(morale, member.Id));
+            BindMorale(morale, member.Id, state, currentDay);
             emotion.BindClick(mood, () =>
             {
                 Hide();
                 if (mood.gameObject.activeInHierarchy)
                     open(member.Id);
             });
+        }
+
+        internal void BindMorale(Image icon, int memberId, LegacyOpeningLeague state, DateTime currentDay,
+            Func<float> rivalMorale = null, Image hit = null, Func<bool> available = null)
+        {
+            league = state;
+            day = currentDay;
+            Attach(hit != null ? hit : icon, () =>
+            {
+                if (available == null || available())
+                    ShowMoraleHint(icon, memberId, rivalMorale?.Invoke());
+            });
+        }
+
+        private LegacyTeamMoodTarget Attach(Image icon, Action show)
+        {
+            icon.raycastTarget = true;
+            var target = icon.GetComponent<LegacyTeamMoodTarget>() ?? icon.gameObject.AddComponent<LegacyTeamMoodTarget>();
+            target.Show = () =>
+            {
+                Hide();
+                hintSource = icon;
+                show();
+            };
+            target.Hide = () =>
+            {
+                if (hintSource == icon) Hide();
+            };
+            return target;
         }
 
         internal void Hide()
@@ -128,18 +139,28 @@ namespace ESportsClub.Club
             PlaceHint(moodDetail, icon);
         }
 
-        private void ShowMoraleHint(Image icon, int id)
+        private void ShowMoraleHint(Image icon, int id, float? rivalMorale)
         {
             moraleDetail ??= LoadPanel("team_morale_hint", root, "Team Morale Hint", font);
+            var self = moraleDetail.Find("Self");
+            self.gameObject.SetActive(!rivalMorale.HasValue);
+            moraleDetail.Find("Other").gameObject.SetActive(rivalMorale.HasValue);
+            Copy(moraleDetail, "CurrentMorale/Text").text = Localize("当前士气", "Morale");
+            var state = Copy(moraleDetail, "CurrentMorale/State");
+            // UIMoraleDetail.Show only exposes the grade for members of another team.
+            if (rivalMorale is float value)
+            {
+                state.text = Relations.MoraleName(Relations.ClassifyMorale(value));
+                Copy(moraleDetail, "Other/Text").text = Localize("只能查看自己战队选手的士气详情",
+                    "Morale details are only available for players on your team.");
+                PlaceHint(moraleDetail, icon);
+                return;
+            }
             var model = league.TeamRelations;
             var current = model.GetMorale(id);
             var adjustment = model.GetMoraleAdjustment(id);
             var other = model.GetBaseMorale(id);
-            moraleDetail.Find("Other").gameObject.SetActive(false);
-            var self = moraleDetail.Find("Self");
-            self.gameObject.SetActive(true);
-            Copy(moraleDetail, "CurrentMorale/Text").text = Localize("当前士气", "Morale");
-            Copy(moraleDetail, "CurrentMorale/State").text = Relations.MoraleName(model.GetMoraleState(id));
+            state.text = Relations.MoraleName(model.GetMoraleState(id));
             Copy(self, "CurrentMoraleValue/Text").text = Localize("当前士气值", "Current value");
             var amount = Copy(self, "CurrentMoraleValue/Value");
             amount.color = icon.color;

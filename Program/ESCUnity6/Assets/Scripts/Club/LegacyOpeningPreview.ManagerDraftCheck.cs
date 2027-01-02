@@ -300,6 +300,38 @@ namespace ESportsClub.Club
                 "Return to the same manual choice, bans, heroes, skills and seed.");
         }
 
+        private static IEnumerable InspectDraftMoraleHints(LegacyOpeningMobaDraftBoard board,
+            Func<string, IEnumerable> capture, Action<bool, string> require)
+        {
+            foreach (bool own in new[] { true, false })
+            {
+                var side = board.transform.Find(own ? "UIBanPickNew/Blue" : "UIBanPickNew/Red");
+                var row = side.GetComponentsInChildren<LegacyOpeningMobaDraftRow>()[0];
+                var pointer = DraftPointerAt(row.transform.Find("Member/Head/Morale"));
+                var hit = pointer.pointerCurrentRaycast.gameObject;
+                var target = hit?.GetComponentInParent<LegacyTeamMoodTarget>();
+                require(target != null && (!own || ExecuteEvents.GetEventHandler<IPointerClickHandler>(hit) ==
+                    row.transform.Find("Member/HintBtn").gameObject),
+                    $"Hover the morale icon without taking over the advice button. Hit {hit?.name}.");
+                ExecuteEvents.Execute(target.gameObject, pointer, ExecuteEvents.pointerEnterHandler);
+                foreach (var step in capture(own ? "DraftMorale" : "RivalMorale")) yield return step;
+                var panel = board.transform.Find("Team Morale Hint");
+                require(panel != null && panel.gameObject.activeInHierarchy &&
+                    panel.Find("Self").gameObject.activeSelf == own && panel.Find("Other").gameObject.activeSelf != own &&
+                    panel.Find("CurrentMorale/State").GetComponent<Text>().text ==
+                        LegacyOpeningTeamRelations.MoraleName(LegacyOpeningTeamRelations.ClassifyMorale(row.Morale)) &&
+                    panel.GetComponentsInChildren<Graphic>().All(g => !g.raycastTarget),
+                    "Show the correct morale grade and expose details only on the manager's team.");
+                var label = panel.Find(own ? "Self/CurrentMoraleValue/Value" : "Other/Text").GetComponent<Text>();
+                require(own ? label.text == "-4.0" : !string.IsNullOrWhiteSpace(label.text) &&
+                    label.text.Any(ch => ch >= 0x4E00 && ch <= 0x9FFF) != LegacyTitleGameSettings.English &&
+                    label.cachedTextGenerator.characterCountVisible >= label.text.Length,
+                    "Show the reserve's exact morale or the complete localized opponent restriction.");
+                ExecuteEvents.Execute(target.gameObject, pointer, ExecuteEvents.pointerExitHandler);
+                require(!panel.gameObject.activeSelf, "Dismiss the morale panel on pointer exit.");
+            }
+        }
+
         private IEnumerable InspectMoraleAdvice(LegacyOpeningMobaDraftBoard board, int lane,
             Func<string, IEnumerable> capture, Action<bool, string> require)
         {
@@ -321,6 +353,8 @@ namespace ESportsClub.Club
                     relations.GrantCupMorale(memberId, (poor ? -5f : -4f) - relations.GetMorale(memberId));
                     board.RefreshAfterClub();
                     foreach (var step in capture((lane == 0 ? "Reserve" : "Skilled") + (poor ? "Poor" : "Bad"))) yield return step;
+                    if (lane == 0 && !poor)
+                        foreach (var step in InspectDraftMoraleHints(board, capture, require)) yield return step;
                     string warning = board.Localize("STRINGS.UI.MOBA_BP.MORALEEFFECT_" + (poor ? "POOR" : "BAD"));
                     require(speech.gameObject.activeInHierarchy && speech.text.StartsWith(warning + "\n", StringComparison.Ordinal) &&
                         speech.text.Length > warning.Length + 1 && speech.cachedTextGenerator.lineCount >= 2 &&

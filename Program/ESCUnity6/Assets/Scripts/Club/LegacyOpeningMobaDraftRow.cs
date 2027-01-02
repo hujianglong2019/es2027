@@ -47,6 +47,26 @@ namespace ESportsClub.Club
         }
 
         internal float Morale => status.GetMorale(member, moraleAdjustment);
+
+        internal void BindMorale(LegacyOpeningTeamConditionHints hints, LegacyOpeningLeague league, int memberId,
+            DateTime day, bool own, Func<bool> available)
+        {
+            var icon = transform.Find("Member/Head/Morale").GetComponent<Image>();
+            Image hit = null;
+            if (own)
+            {
+                // The blue row's advice button covers the original morale arrow. Keep clicks
+                // on the button while forwarding just the arrow's hover to UIMoraleDetail.
+                hit = new GameObject("Morale", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
+                hit.transform.SetParent(rowButton.transform, false);
+                hit.rectTransform.sizeDelta = icon.rectTransform.rect.size;
+                hit.transform.position = icon.transform.position;
+                hit.color = Color.clear;
+                hit.canvasRenderer.cullTransparentMesh = false;
+            }
+            hints.BindMorale(icon, memberId, league, day, own ? null : () => Morale, hit, available);
+        }
+
         internal LegacyOpeningMobaDraftHero Hero => hero;
         internal LegacyOpeningMobaPickSkill Skill => skill;
 

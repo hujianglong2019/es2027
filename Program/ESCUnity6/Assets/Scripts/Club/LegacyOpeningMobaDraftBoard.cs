@@ -71,6 +71,7 @@ namespace ESportsClub.Club
         private LegacyOpeningMobaSkillGuide skillGuide;
         private LegacyOpeningMobaSkillHint.Panel skillHint;
         private LegacyOpeningMobaDraftHeroHint.Panel heroHint;
+        private LegacyOpeningTeamConditionHints conditionHints;
         private LegacyOpeningMobaDraftDetails draftDetails;
         private Button returnToClub;
         private Text returnLabel;
@@ -102,6 +103,8 @@ namespace ESportsClub.Club
             league.PreparedMobaDraft = draft;
             random = new System.Random();
             opposingTeam = state.GetMatchTeam(draft.Fixture.Team2Id);
+            conditionHints = new LegacyOpeningTeamConditionHints((RectTransform)transform,
+                (RectTransform)transform.Find("UIBanPickNew"), turnTip.font);
             BindSide(player, league.PlayerTeam, true);
             BindSide(opponent, opposingTeam, false);
             foreach (var slot in player.bans)
@@ -273,6 +276,8 @@ namespace ESportsClub.Club
                     isPlayer ? () => Inspect(position) : null, isPlayer ? league.TeamMoraleAdjustment(team.Members[i].Id) : 0f);
                 row.name = i.ToString(CultureInfo.InvariantCulture);
                 row.gameObject.SetActive(true);
+                row.BindMorale(conditionHints, league, team.Members[i].Id, draft.Fixture.Date.Date,
+                    isPlayer, () => !matchRunning && boardInput.interactable && boardInput.blocksRaycasts);
                 side.Rows[i] = row;
             }
             side.content.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical,
@@ -557,6 +562,7 @@ namespace ESportsClub.Club
         private void CloseHeroOverlays()
         {
             heroHint?.Hide();
+            conditionHints?.Hide();
             if (swapSource < 0)
                 return;
             player.Rows[swapSource].Hero.transform.Find("select").gameObject.SetActive(false);
