@@ -31,19 +31,43 @@ namespace ESportsClub.Club
             returnToSchedule = true;
         }
 
-        internal Button ScheduleAction(Transform parent, string symbol, int column, string name,
-            UnityEngine.Events.UnityAction click)
+        private Button CreateScheduleAction(Transform parent, string symbol, string name, UnityEngine.Events.UnityAction click)
         {
             var control = Object.Instantiate(exit, parent, false);
             var rect = (RectTransform)control.transform;
-            rect.anchorMin = rect.anchorMax = new Vector2(1, .5f);
             rect.pivot = new Vector2(.5f, .5f);
-            rect.anchoredPosition = new Vector2(-420 - 276 * column, 0);
             SetSymbol(control, symbol);
             control.onClick = new Button.ButtonClickedEvent();
             control.onClick.AddListener(click);
             control.name = name;
             control.gameObject.SetActive(true);
+            return control;
+        }
+
+        internal Button ScheduleAction(Transform parent, string symbol, int column, string name,
+            UnityEngine.Events.UnityAction click)
+        {
+            var control = CreateScheduleAction(parent, symbol, name, click);
+            var rect = (RectTransform)control.transform;
+            rect.anchorMin = rect.anchorMax = new Vector2(1, .5f);
+            rect.anchoredPosition = new Vector2(-420 - 276 * column, 0);
+            return control;
+        }
+
+        internal Button ScheduleOpponent(Transform match)
+        {
+            // UICareerMain.OpenOpTeam starts on the first opponent. Keep both links inside
+            // NextMatchDetail so the no-fixture state hides them with the date and logos.
+            void Inspect() => OpenNextOpponent(true);
+            var crest = match.Find("Club2").GetComponent<Image>();
+            crest.raycastTarget = true;
+            var link = crest.gameObject.AddComponent<Button>();
+            link.targetGraphic = crest;
+            link.onClick.AddListener(Inspect);
+            var control = CreateScheduleAction(match, "icon_detail2", "Open Career Schedule Opponent", Inspect);
+            var rect = (RectTransform)control.transform;
+            rect.anchorMin = rect.anchorMax = new Vector2(.5f, .5f);
+            rect.anchoredPosition = new Vector2(0, -560);
             return control;
         }
     }
@@ -53,7 +77,7 @@ namespace ESportsClub.Club
         private readonly RectTransform summary;
         private RectTransform schedule, scheduleClock;
         private LegacyPlayerCareerScheduleBackdrop scheduleArt;
-        private Button scheduleNext, scheduleCoach, scheduleDorm, scheduleReturn, scheduleTeam;
+        private Button scheduleNext, scheduleCoach, scheduleDorm, scheduleReturn, scheduleTeam, scheduleOpponent;
         private Text scheduleDate, scheduleCash, scheduleName, scheduleProgress;
 
         private void HideSchedule()
@@ -105,6 +129,7 @@ namespace ESportsClub.Club
             void Caption(Button b, string text) => b.GetComponentInChildren<Text>(true).text = text;
             Caption(scheduleReturn, Localize("外出", "Go out"));
             Caption(scheduleTeam, Localize("队伍", "Squad"));
+            Caption(scheduleOpponent, Localize("查看对手", "Scout"));
             Caption(scheduleNext, advanceCaption.text);
             Caption(scheduleCoach, career.CoachAppointmentAvailable ? Localize("教练预约", "Coach meeting") :
                 Localize("教练与备战", "Match prep"));
@@ -128,6 +153,7 @@ namespace ESportsClub.Club
                 "PlayerCareer/FreeTime/" + asset, schedule, name, font).transform;
             var status = Load("status_panel", "Career Schedule Status");
             status.Find("BottomBar").gameObject.SetActive(false);
+            scheduleOpponent = freeTime.ScheduleOpponent(status.Find("StatusPanel/NextMatchDetail"));
             var bar = Load("scene_bottom", "Career Schedule Bar").Find("Content");
             scheduleDate = bar.Find("Date").GetComponent<Text>();
             scheduleCash = bar.Find("Money").GetComponent<Text>();

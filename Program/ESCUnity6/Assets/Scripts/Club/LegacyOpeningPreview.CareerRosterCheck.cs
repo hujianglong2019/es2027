@@ -87,6 +87,34 @@ namespace ESportsClub.Club
             yield return null;
             press("Career Map Site 5");
             yield return new WaitForSecondsRealtime(.6f);
+            require(career.TryNextFreeTimeMatch(out _, out var opponent) && !string.IsNullOrEmpty(opponent.title),
+                "The roster fixture must have an upcoming opponent.");
+            press("Exit Career Free Time");
+            foreach (var step in capture("ScheduleScout")) yield return step;
+            const string scout = "Open Career Schedule Opponent";
+            var inspect = button(scout);
+            Complete(inspect.GetComponentInChildren<Text>(), english ? "Scout" : "查看对手");
+            var crest = inspect.transform.parent.Find("Club2");
+            Complete(crest.Find("name2").GetComponent<Text>(), opponent.name);
+            ClickStandalone(crest.GetComponent<Button>());
+            foreach (var step in capture("ScheduleOpponent")) yield return step;
+            Complete(Nick(), opponent.opponents[0].nickname);
+            require(button("Open Career Member Bag") == null, "Do not allow feeding a scheduled opponent.");
+            press("Previous Player Career Coach Scout Member");
+            yield return null;
+            Complete(Nick(), opponent.opponents.Last().nickname);
+            press("Close Player Career Coach Scout");
+            yield return null;
+            press(scout);
+            yield return null;
+            Complete(Nick(), opponent.opponents[0].nickname);
+            playerCareer.ExitPracticeMatch();
+            yield return null;
+            require(button(scout) == inspect && button("Exit Career Free Time") == null &&
+                File.ReadAllText(path) == original, "Both opponent links must return to the same schedule without writing.");
+            press("Open Player Career Free Time");
+            yield return new WaitForSecondsRealtime(.6f);
+            require(button("Use Original Player Career Computer") != null, "Resume the dorm after scouting.");
             foreach (var step in capture("Next")) yield return step;
             var card = button("Open Career Next Match");
             require(card != null && card.GetComponent<CanvasGroup>().alpha == 1 &&
@@ -104,8 +132,6 @@ namespace ESportsClub.Club
                 ExecuteEvents.Execute(help.Target, pointer, ExecuteEvents.pointerExitHandler);
                 require(!help.Popup.activeSelf && Nick().text == first, "Leave the stat hint on the same opponent.");
             }
-            require(career.TryNextFreeTimeMatch(out _, out var opponent) && !string.IsNullOrEmpty(opponent.title),
-                "The roster fixture must have an upcoming opponent.");
             var rival = LegacyPlayerCareer.CoachScoutRole(opponent.id, opponent.opponents[0].role);
             var preview = HoverSkill(rival.skills);
             foreach (var step in capture("ScoutSkill")) yield return step;

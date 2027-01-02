@@ -109,7 +109,7 @@ namespace ESportsClub.Club
             finishRect.anchorMin = finishRect.anchorMax = new Vector2(1, 0);
             finishRect.anchoredPosition = new Vector2(-688, 27);
             matchCard = CreateMatchCard(root, font, "Open Career Next Match");
-            matchCard.GetComponent<Button>().onClick.AddListener(OpenNextOpponent);
+            matchCard.GetComponent<Button>().onClick.AddListener(() => OpenNextOpponent(false));
             LegacyPlayerCareerPanelEntrance.Attach(matchCard.gameObject, nextMatch: true);
             up = CreateMapExit(root, font, "Back to Free Time Map");
             up.onClick.AddListener(() =>
@@ -196,10 +196,15 @@ namespace ESportsClub.Club
             icon.preserveAspect = true;
         }
 
-        private void OpenNextOpponent()
+        private void OpenNextOpponent(bool fromSchedule)
         {
             if (!career.TryNextFreeTimeMatch(out _, out var opponent))
                 return;
+            if (fromSchedule)
+            {
+                ReturnToLocation(career);
+                returnToSchedule = true;
+            }
             OpenRosterLayer();
             LegacyOpeningModalBackdrop.Show(scoutLayer, .86f);
             scout.ShowRival(career, opponent);

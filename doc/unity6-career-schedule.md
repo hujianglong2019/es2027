@@ -1,5 +1,11 @@
 # 生涯自由活动与日程
 
+## 1 月 2 日　A08 从日程查看下一场对手
+
+原版 `UICareerMain.prefab` 第 3248 行绑定 `OpenOpTeam`。`UICareerMain.cs` 的 `OnDateChanged` 从次日开始找第一场 PlayMatch，`OpenOpTeam` 按对方名单打开第一名选手。原版没有迁移版的整页日程。主线 `aabde6b3` 已有场景比赛卡，日程页的下一场比赛只读。现在点日程的对方队徽或“查看对手 / Scout”可打开同一名单，返回资料页上一级时仍在日程。没有后续赛事时两个入口随比赛信息隐藏。
+
+Win64 复验用 `CareerRoster` 的 `FreeNoon` 副本。4 月 14 日午间进宿舍 → 返回日程 → 点对方队徽 → 向左切到末位 → 返回 → 查看对手（应从第一位重新打开）→ Esc → 外出，仍在原宿舍。检查点 `ScheduleScout`、`ScheduleOpponent` 会核对简英按钮、队名、首末两人、对手无食品操作和存档不变。第二次返回调用 Esc 对应处理函数。已过轻编译，简英 720p、1080p 的实际命中、截图和实体按键待总控验证。
+
 ## 1 月 2 日　UI167 第一次晨训
 
 4 月 10 日 `morning3` 曾直接进入下段。`0f8477d7` 按原 `EMCareerActionManager.cs` 364–382、`UICareerTrainResult.cs` 104–114 和计划 10001 接回[选英雄](../Program/ESCUnity6/Builds/Session-20261226/Review-02-0845/Standalone/Screens/AprilCoachHero-zh-1280x720.png)、[黑场](../Program/ESCUnity6/Builds/Session-20261226/Review-02-0845/Standalone/Screens/AprilCoachInProgress-zh-1280x720.png)、[行动值](../Program/ESCUnity6/Builds/Session-20261226/Review-02-0845/Standalone/Screens/AprilCoachStamina-zh-1280x720.png)、[扣除后](../Program/ESCUnity6/Builds/Session-20261226/Review-02-0845/Standalone/Screens/AprilCoachSpent-zh-1280x720.png)、[午间教练](../Program/ESCUnity6/Builds/Session-20261226/Review-02-0845/Standalone/Screens/AprilCoachNoon-zh-1280x720.png)。复用常规训练结算，行动值 90 → 50，经验 +4、理解 +5，重开无重复奖励。
