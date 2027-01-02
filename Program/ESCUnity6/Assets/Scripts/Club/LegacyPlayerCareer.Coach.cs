@@ -42,6 +42,8 @@ namespace ESportsClub.Club
                 return LegacyTitleGameSettings.Localize("这队不好对付，咱们得提前做准备。", "They're tough. We need to be ready.");
             if (original == "大伙过来一下，我们准安排训练赛了。")
                 return LegacyTitleGameSettings.Localize("大伙过来一下，咱们准备打训练赛了。", "Gather round, everyone. We're getting ready for a scrim.");
+            if (original == "喝酒吗，{npc:16:name}？")
+                return LegacyTitleGameSettings.Localize("喝酒吗，{player:nickname}？", "Want a drink, {player:nickname}?");
             return LegacyTitleGameSettings.English ? EnglishCoachCopy(original) : original;
         }
 
@@ -71,7 +73,6 @@ namespace ESportsClub.Club
             "毕竟训练还是挺累的，不是吗？" => "Training takes it out of you, doesn't it?",
             "{npc:16:name}似乎心事重重，有时间的话去{base}找他吧。" =>
                 "Something's weighing on {npc:16:name}. Visit him at {base} when you can.",
-            "喝酒吗，{npc:16:name}？" => "Want a drink, {npc:16:name}?",
             "或许……还能聊一聊，稍微放松一下。" => "Maybe we could talk and relax for a bit.",
             "被{npc:16:name}请吃饭了，有时间的话就去{base}找他吧。" =>
                 "{npc:16:name} offered to buy you dinner. Meet him at {base} when you're free.",
@@ -92,9 +93,10 @@ namespace ESportsClub.Club
             {
                 var coach = current.calendar.coach;
                 int notified = Math.Max(coach.notifiedLevel, current.imported?.coachInviteThrough ?? 0);
-                if (!CanVisitEveningCoach || coach.relationLevel < 1 || coach.relationLevel <= notified || coach.relationValue < 100)
+                if (InNpcDialogue || !CanVisitEveningCoach || coach.relationLevel < 1 || coach.relationLevel <= notified || coach.relationValue < 100)
                     return null;
-                // The shipped level-two branch references Lu Ming's Netbar appointment, not a coach meeting.
+                // The earlier manual menu uses career_coach.json. Automatic calls follow
+                // the release dialogue graph, whose level keys differ from that menu.
                 int level = Mathf.Min(6, coach.relationLevel);
                 return OriginalCoach.appointment.SingleOrDefault(invitation => invitation.level == level);
             }
@@ -105,11 +107,17 @@ namespace ESportsClub.Club
             if (!CoachAppointmentAvailable)
                 return false;
             var next = current;
-            next.calendar.coach.notifiedLevel = CoachRelationLevel;
-            next.calendar.coach.response = accept ? 1 : 2;
-            next.calendar.coach.responseDay = CareerDayOffset;
+            RecordCoachAnswer(ref next, accept);
             Commit(next, Node.id);
             return true;
+        }
+
+        private static void RecordCoachAnswer(ref Checkpoint next, bool accept)
+        {
+            ref var coach = ref next.calendar.coach;
+            coach.notifiedLevel = coach.relationLevel;
+            coach.response = accept ? 1 : 2;
+            coach.responseDay = next.calendar.dayOffset;
         }
 
         private static bool ValidCoach(Checkpoint save)

@@ -158,6 +158,21 @@ namespace ESportsClub.Club
 
         internal int NpcArrival { get; private set; }
 
+        private static bool CoachCallPending(Checkpoint save)
+        {
+            var coach = save.calendar.coach;
+            // The released level-five jump (6611591903662281533) opens Lu Ming's
+            // phone, not Zhao Feng's. Do not consume either contact's response.
+            return coach.relationLevel != 5 && coach.relationValue >= 100 &&
+                coach.relationLevel > Math.Max(coach.notifiedLevel, save.imported?.coachInviteThrough ?? 0);
+        }
+
+        // The base-night activity is separate from the released "npc story 6.10"
+        // visits. At noon the coach is at the arena even though his text says base.
+        private FreeTimeLocation CoachCallVenue => IsNoonFreeTime
+            ? FreeTime.locations.FirstOrDefault(scene => VisitFor(NpcActors.Value[16], scene.id) != null)
+            : CanVisitEveningCoach ? FreeTime.locations.Single(scene => scene.id == 2) : null;
+
         // The original pops the last eligible visitor before displaying the phone.
         // Persist the notification with the first line so a reload continues the same call.
         internal bool TryStartNpcAppointment()
@@ -169,18 +184,26 @@ namespace ESportsClub.Club
             for (int i = actors.Length - 1; i >= 0; i--)
             {
                 var actor = actors[i];
-                // The coach also has a separate response and scouting flow.
-                if (actor.id == 16 || string.IsNullOrEmpty(actor.appointment))
+                if (string.IsNullOrEmpty(actor.appointment))
                     continue;
-                var relation = NpcRelationFor(current, actor.id);
-                if (relation.level <= relation.invitedThrough || relation.points < 100 ||
-                    !actor.visits.Any(visit => VisitFor(actor, visit.scene) != null))
-                    continue;
-
                 var next = current;
-                relation.invitedThrough = relation.level;
-                next.calendar.npcRelations = NpcRelations(next)
-                    .Select(item => item.npc == actor.id ? relation : item).ToArray();
+                if (actor.id == 16)
+                {
+                    // A pending phone line survives reload. The coach's separate ledger
+                    // records the level only with an explicit accept or decline.
+                    if (!CoachCallPending(current) || CoachCallVenue == null)
+                        continue;
+                }
+                else
+                {
+                    var relation = NpcRelationFor(current, actor.id);
+                    if (relation.level <= relation.invitedThrough || relation.points < 100 ||
+                        !actor.visits.Any(visit => VisitFor(actor, visit.scene) != null))
+                        continue;
+                    relation.invitedThrough = relation.level;
+                    next.calendar.npcRelations = NpcRelations(next)
+                        .Select(item => item.npc == actor.id ? relation : item).ToArray();
+                }
                 next.calendar.npcDialogue = new NpcDialogueProgress
                 {
                     npc = actor.id, scene = NpcArrival > 0 ? NpcArrival : SavedFreeTimeLocation?.id ?? 2,
@@ -215,7 +238,11 @@ namespace ESportsClub.Club
             var line = NpcLines.Value[next.calendar.npcDialogue.line];
             int options = line.choices is { Length: > 0 } ? line.choices.Length : 1;
             next.calendar.npcDialogue.rewardLevel = 0;
-            return (uint)choice < options && RunNpcDialogue(next, NpcDestination(line, choice));
+            if ((uint)choice >= options)
+                return false;
+            if (InNpcAppointment && next.calendar.npcDialogue.npc == 16 && options == 2)
+                RecordCoachAnswer(ref next, choice == 0);
+            return RunNpcDialogue(next, NpcDestination(line, choice));
         }
 
         private bool RunNpcDialogue(Checkpoint next, string destination)
@@ -280,7 +307,8 @@ namespace ESportsClub.Club
                         }
                         break;
                     case "Scene":
-                        progress.scene = node.attribute;
+                        progress.scene = progress.appointment && progress.npc == 16
+                            ? CoachCallVenue.id : node.attribute;
                         progress.blackout = false;
                         break;
                     case "OpenPhone":
@@ -318,6 +346,7 @@ namespace ESportsClub.Club
         // substituting names, so choices and serialized dialogue node IDs remain unchanged.
         private static string NpcChineseText(string original) => original switch
         {
+            "喝酒吗，{npc:16:name}？" => "喝酒吗，{player:nickname}？",
             "{npc:18:nickname}似乎因为经济问题又进入了窘境，有时间的话去电玩城找他吧。" => "{npc:18:nickname}似乎因为经济问题又进入了窘境，有时间的话去网吧找他吧。",
             "{npc:21:nickname}似乎肠胃不适很舒服，有时间去{base}看看他吧。" => "{npc:21:nickname}似乎肠胃不太舒服，有时间去{base}看看他吧。",
             "不行，我今天又别的事情！下次找你！" => "不行，我今天有别的事情！下次找你！",
@@ -378,7 +407,7 @@ namespace ESportsClub.Club
             "最近还得加紧下训练，感觉自己还是追不上你们的水平。" => "I need to train harder. I still can't keep up with you.",
             "最近状态不是很好……" => "I haven't been playing well lately...",
             "心情也不是很好，能找你聊一聊吗？" => "I'm feeling pretty low, too. Can we talk?",
-            "喝酒吗，{npc:16:name}？" => "Want a drink, {npc:16:name}?",
+            "喝酒吗，{npc:16:name}？" => "Want a drink, {player:nickname}?",
             "或许……还能聊一聊，稍微放松一下。" => "Maybe we could talk and unwind a little.",
             "我请客。" => "My treat.",
             "最近想了很多事情，也做出了决定！" => "I've thought it over and made up my mind!",
@@ -4382,6 +4411,11 @@ namespace ESportsClub.Club
             string copy = (LegacyTitleGameSettings.English ? NpcDialogueText(value) : NpcChineseText(value)) ?? "";
             if (!copy.Contains("{"))
                 return copy;
+            if (InNpcAppointment && current.calendar.npcDialogue.npc == 16 && copy.Contains("{base}"))
+            {
+                string place = IsNoonFreeTime ? CoachCallVenue.DisplayName : FreeTimeCopy("战队基地");
+                copy = copy.Replace("{base}", LegacyTitleGameSettings.English ? "the " + place.ToLowerInvariant() : place);
+            }
             // This story refers to the preliminary opponent even after the fixture changes.
             string opponent = $"{{team:{AprilPrelimOpponentId}:name}}";
             if (copy.Contains(opponent))
@@ -4535,15 +4569,17 @@ namespace ESportsClub.Club
             if (progress.appointment)
             {
                 var relation = NpcRelationFor(save, progress.npc);
-                if (relation.invitedThrough == 0 || relation.invitedThrough != relation.level ||
-                    relation.points != 100 || progress.rewardLevel != 0 || progress.blackout)
+                bool notified = progress.npc == 16 ? CoachCallPending(save) :
+                    relation.invitedThrough > 0 && relation.invitedThrough == relation.level;
+                if (!notified || relation.points != 100 || progress.rewardLevel != 0 || progress.blackout)
                     return false;
             }
             var date = CareerDateFor(save);
             int slot = save.node == "calendar:noon:free" ? 1 : 2;
             return NpcActors.Value.TryGetValue(progress.npc, out var npc) &&
                 // Older versions allowed a visit before the NPC arrived. Resume such a conversation in place.
-                (progress.npc == 15 && progress.scene == 5 && slot == 1 ||
+                (progress.appointment && progress.npc == 16 && save.node == "evening3:free" ||
+                    progress.npc == 15 && progress.scene == 5 && slot == 1 ||
                     npc.visits.Any(visit => visit.slot == slot && visit.weekday == (int)date.DayOfWeek && visit.earliest <= NpcDateKey(date))) &&
                 FreeTime.locations.Any(scene => scene.id == progress.scene) &&
                 progress.sum is >= 0 and <= 1000 && NpcLines.Value.TryGetValue(progress.line, out var line) &&

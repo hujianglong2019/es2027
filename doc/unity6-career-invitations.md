@@ -1,5 +1,17 @@
 # 生涯手机邀约与到场续读
 
+## 1 月 2 日　赵峰主动发短信
+
+原工程 `EMCareerGame.NPCAppointmentCheck/ProceedAppointment` 按排班、关系满 100 和未通知等级逐个发起邀约。`NPC_16_教练-赵峰.asset` 的 base night coach 在晚间训练室，发行版 3483620 的 `npc-stories.json` 另有 6 月 10 日起的午间城市赛场排班。主线 `6e1d76be` 有晚间手动预约，自动队列跳过了 16。
+
+接回发行版短信树 `8130766495508341612`，从宿舍通知进入手机，回应后记录等级和日期。赴约按当期排班到场，拒绝留在宿舍。简英短信同步显示会面地点和玩家昵称。五级跳转 `6611591903662281533` 引用了卢明的短信树，自动邀约跳过该级，保留原手动入口。
+
+三项轻编译通过（警告 8/8/1）。临时 .NET 隔离测试用发行表和 PhoneVisit 副本，替换 Unity 资源、JSON、语言和随机接口，实际邀约与存读逻辑通过 885 项断言，覆盖简英、午晚、赴约、拒绝、排队及读档。未运行 Unity 或游戏。
+
+Win64 待验。用独立 `PhoneVisit.json` 副本先跑 `ContactQueue -checkCoachCall`，再沿用该档跑 `ContactReload -checkCoachCall`。6 月 13 日午间宿舍 → 赵峰短信 → 同意 → 城市赛场 → 重开继续 → 点赵峰交谈。两阶段同加 `-checkCoachEvening` 验晚间训练室，同加 `-checkCoachDecline` 验拒绝后仍可用宿舍电脑。简英检查 CoachMessage、CoachReply、CoachArrival 和赴约后的 CoachTalk。
+
+## 12 月 30 日　既有联系人
+
 12 月 30 日，`1b146b6`，输入 `207d97846885a613`。使用独立测试产品和样本副本。见 [154 项校验](unity6-career-invitations.sha256)，路径相对本机 `Program/ESCUnity6/Builds/Session-20261226`。15:10 版未含修复。
 
 ## 入口和调整
