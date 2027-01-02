@@ -1,5 +1,11 @@
 # 杯赛赞助品牌与同名合同
 
+## 1 月 2 日　吸引力、候选和合同的星级读数
+
+UI162，`6994f54f`。原 UIBusiness、UITeamShowCupSponsers 上的 UIOverallStar 启用了悬停提示，UIOverallStar.Show 用 UIHintCustom 给出两位小数。把提示接回杯赛、联赛吸引力、候选样卡和已签合同。移出、切标签和关闭页面时收起，点击星条仍选中候选，保留原签约交易逻辑。
+
+[08:12 校验](unity6-business-precise-stars.sha256)含 10 段、240 次指针、177 图。两页四组组合及报价、公关。对照[杯赛吸引力](../Program/ESCUnity6/Builds/Session-20261226/Review-02-0812/Standalone/Screens/SponsorBrandsCupAppealStars-zh-1280x720.png)、[点击候选](../Program/ESCUnity6/Builds/Session-20261226/Review-02-0812/Standalone/Screens/SponsorBrandsOfferStars-zh-1920x1080.png)、[已签杯赛](../Program/ESCUnity6/Builds/Session-20261226/Review-02-0812/Standalone/Screens/SponsorBrandsCupContractStars-en-1280x720.png)与[联赛合同](../Program/ESCUnity6/Builds/Session-20261226/Review-02-0812/Standalone/Screens/BusinessDetailsLeagueContractStars-en-1920x1080.png)。英文一星目前写作 1.00 Stars，单复数待修。
+
 原版隔离副本在简中 1280×720、英文 1920×1080 打开 UIBusiness 及 UITeamShowCupSponsers。两版都指定相同的两组报价，未依赖随机抽取次序。旧版开局日直接展示，Unity 6 从次日的报价信进入。
 
 | 槽位 | 报价 ID | 简中 | 英文 | 图标序号 |

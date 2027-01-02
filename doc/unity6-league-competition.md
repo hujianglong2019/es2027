@@ -1,5 +1,17 @@
 # 联赛详情与常规赛个人榜
 
+## 1 月 2 日　联赛邮件点击翻页
+
+UI163，`b9883edc`。小窗中拖动结果不稳定，原 Scrollbar 的轨道图形默认禁用。保留图像宽度和颜色，只启用透明的点击区域，拖动和滚轮继续沿用原控件。鼠标点滑块下方[向下翻页](../Program/ESCUnity6/Builds/Session-20261226/Review-02-0814/Standalone/Screens/MobaTableEndDigestPageDown-zh-1280x720.png)，点上方[返回页首](../Program/ESCUnity6/Builds/Session-20261226/Review-02-0814/Standalone/Screens/MobaTableEndDigestPageUp-en-1920x1080.png)。这项扩展供小窗用户使用，没有改原版通用邮件。
+
+[08:14 校验](unity6-league-mail-track-clicks.sha256)含 9 段、481 次指针、221 图。逐方向在滑块外按下并松开，验证最多两次可走完此信、读信对象和余额不变。含两项目财务和赞助兼容检查。普通版鼠标实测另记。
+
+## 1 月 2 日　赛季总结小窗口拖动
+
+UI159，`d8cbce5c`。07:45 的 854×480 客户区用滚轮能读完，滑块只有约 3.6 像素，三次拖动未使榜单滚动。仅在联赛信件克隆原 UIEmail 的滑块，保留 8 单位图像宽度和原有滚轮步幅，把可抓取区域扩至 24 单位。对齐 Scrollbar 实际使用的 handleRect，避免只改射线范围使起点跳动。
+
+[07:54 校验](unity6-league-mail-scroll-grip.sha256)含 6 段、284 次指针、142 图。MobaTableEnd 四组组合分别验证滚轮一步，从左右两侧超出图像 5 单位处射线按下，四步拖动至[报告底部](../Program/ESCUnity6/Builds/Session-20261226/Review-02-0754/Standalone/Screens/MobaTableEndDigestReport-zh-1280x720.png)和回顶。另验两项目活动信。
+
 ## 1 月 2 日　赛季总结的队名、获奖人和正文滚动
 
 UI152。原 UIEmailContentSeasonResult、UIClubIcon 和 UITeamMemberHead 分别填表及提供队名、人名链接。修复 `3698f000` 将 902 信中晋降级名次、两名赛季之星和最佳五人挂回可见的文字，跳过同名的禁用 Text。显示获奖当时的姓名、头像，按成员编号查在籍、对手或已有离队记录。缺个人统计时不造头像和获奖人。

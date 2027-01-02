@@ -1,5 +1,15 @@
 # 1 月 2 日 Win64 阶段试玩
 
+## 08:06 版
+
+[普通程序](../Program/ESCUnity6/Builds/Preview-20270102-0806/Win64/ESportsClub.exe) · [完整 ZIP](../Program/ESCUnity6/Builds/Preview-20270102-0806/ESportsClub-Preview-20270102-0806-Win64.zip) · [桌面 62 项](unity6-jan02-desktop-0806.sha256) · [同输入与解压 322 项](unity6-jan02-preview-0806.sha256)
+
+`7637b5e0`，输入 `989aa0516ca711a5` 共 4,561 项，核过 07:45 之后的 12 项差异。ZIP 153,021,767 字节，SHA-256 `fbe8edcddf1a85810b6cc51665c4a6d39d129e93aab3c52a9b14c757c6dbf1d7`，解压 150 项一致。同输入专项 12 段。普通包两次退出 0，58 张实屏，三路及进程音量 0，D3D11，独立档及偏好核对通过。
+
+- 6 月 1 日档。关闭转会窗后按[韩国区顶级联赛筛选](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0806/screens/s30.jpg)，从 [Soft](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0806/screens/s31.jpg) 进入 [LCK 132 场战绩](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0806/screens/s32.jpg)，从[个人榜点开 NBK-](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0806/screens/s35.jpg)再[回原选手](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0806/screens/s37.jpg)。
+- 7 月 3 日档。[春季回单](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0806/screens/w11.jpg) → 季军 Kimi → [Aux](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0806/screens/w13.jpg) → [夏季乙级](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0806/screens/w14.jpg) → [原笔奖金](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0806/screens/w19.jpg)。本队已晋级甲级。
+- 08:06 存在三个问题。[第十名 Double BB 队名误报未注册](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0806/screens/s33.jpg)、[自定义筛选与联赛菜单同时展开](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0806/screens/s28.jpg)、小窗[滚轮可到邮件底部](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0806/screens/s12.jpg)但桌面拖动未带动内容。独立包滑块双向指针检查通过，仍需普通程序复查。
+
 ## 07:45 版
 
 [直接启动](../Program/ESCUnity6/Builds/Preview-20270102-0745/Win64/ESportsClub.exe) · [完整 ZIP](../Program/ESCUnity6/Builds/Preview-20270102-0745/ESportsClub-Preview-20270102-0745-Win64.zip) · [普通桌面 59 项](unity6-jan02-desktop-0745.sha256) · [同输入与解压 207 项](unity6-jan02-preview-0745.sha256)

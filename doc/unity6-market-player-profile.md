@@ -1,5 +1,19 @@
 # 转会和自由市场的选手资料
 
+## 1 月 2 日　联赛赛果和赛季积分
+
+UI161，`7637b5e0`。低级别首季的两个上级联赛在升降级模块单独保存。查看已注册球员时按联赛、赛季、日期和原始主客队槽位读这些数据及海外赛果，与战队近期战绩共用比分。记录不完整时标“已记录赛果”并留空排名，不在查看时补赛。联盟中的每个人只计该组已记录的 KDA。尚有一处从该页面继续点排名的战队名称会失败，见 08:06 桌面记录。
+
+[08:04 校验](unity6-division-recorded-games.sha256)含 12 段、693 次指针、298 图。MOBA 和 FPS 各测简中、英文两尺寸，从本队待打升降级赛时进入目标球员。核对 12 支队、22 轮、132 场总数、末轮 6 场主客场和比分及击杀榜首。返回后继续原升降级赛。另验闭窗、冬季资格赛。海外样本在检查前完成赛程，另用普通包复测真实六月档。
+
+[甲级积分与击杀](../Program/ESCUnity6/Builds/Session-20261226/Review-02-0804/Standalone/Screens/MobaTableEndHigherLeague-zh-1280x720.png) · [中国区末轮](../Program/ESCUnity6/Builds/Session-20261226/Review-02-0804/Standalone/Screens/MobaTableEndHigherSchedule-zh-1280x720.png) · [亚洲 FPS](../Program/ESCUnity6/Builds/Session-20261226/Review-02-0804/Standalone/Screens/FpsTableEndHigherLeague-en-1920x1080.png) · [欧洲 FPS 个人榜](../Program/ESCUnity6/Builds/Session-20261226/Review-02-0804/Standalone/Screens/FpsTableEndOverseasStat-en-1920x1080.png)。
+
+## 1 月 2 日　按本季注册打开对手联赛
+
+UI160，`bdb6f23a`。对照 UITeamMemberItemBaseinfo 的联赛名称和 UITMPTextSelector 的赛事详情跳转。转会、对手战队等入口复用 player_information 的 competition/Name，补上联赛名称按钮。点击时按现队注册确定联赛和当季赛程。其他地区及非开局级别沿用其自己的配置，避免按玩家能选择的开局列表找错联赛。查阅时冻结下层，退出恢复原行和卷动位置，无新增报价。
+
+[07:56 校验](unity6-player-registered-league.sha256)共 14 段、1,029 次指针、551 图。闭窗的 MOBA、FPS 各四组组合。打开[中国甲级选手](../Program/ESCUnity6/Builds/Session-20261226/Review-02-0756/Standalone/Screens/MobaClosedDomesticPlayer-zh-1280x720.png)、[韩国顶级联赛](../Program/ESCUnity6/Builds/Session-20261226/Review-02-0756/Standalone/Screens/MobaClosedWorldLeague-zh-1280x720.png)、[欧洲 FPS 赛程](../Program/ESCUnity6/Builds/Session-20261226/Review-02-0756/Standalone/Screens/FpsClosedWorldSchedule-en-1280x720.png)、[亚洲 FPS 规则](../Program/ESCUnity6/Builds/Session-20261226/Review-02-0756/Standalone/Screens/FpsClosedDomesticAbout-en-1920x1080.png)。逐行比对排名队名和完整轮次参赛队。另验开窗报价、身份编辑、转会历史和活动信。以上样本在首轮开赛前，已赛数据另验。
+
 ## 1 月 2 日　在队球员的现合同
 
 `7888d01e`。原版 UITeamMemberItemContractSelf 的 contractDetail 感应区控制八行详情。迁移的资料页原先只留薪资和到期日。复用原 UIContractTransfer 的 351×285 合同表，悬停查看现约开始、到期、月薪、签字费、转会挂牌价、违约金、胜场和联赛夺冠奖励。切换选手或移出时收起，避免上一人的信息残留。
