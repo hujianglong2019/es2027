@@ -1,5 +1,11 @@
 # 杯赛赞助品牌与同名合同
 
+## 1 月 2 日　08:23 普通版双语复查
+
+[中文杯赛吸引力 1.00 星](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0823/screens/m12.jpg)、[已签湖秀科技 2.00 星](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0823/screens/m13.jpg)，英文 [1.00 star](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0823/screens/h08.jpg)、[2.00 stars](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0823/screens/h09.jpg)。核过[候选卡](../Program/ESCUnity6/Builds/Session-20261226/Review-02-0822/Standalone/Screens/SponsorBrandsOfferStars-en-1920x1080.png)和合同的英文读数，见 [L249](unity6-localization-review.md) 和 [08:22 专项](unity6-sponsor-star-language.sha256)。
+
+1 月 23 日档沿原财务窗口的流水进入[联赛签约款明细](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0823/screens/m08.jpg)，该明细为迁移版扩展。原赞助页 → [查看合同和收款记录](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0823/screens/m14.jpg) → [第二页](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0823/screens/m15.jpg) → [定位本笔合同](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0823/screens/m16.jpg) → [回到入账流水](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0823/screens/m17.jpg)。基础款 50,000，成绩奖金 18,000 单列，流水只有一笔 50,000。
+
 ## 1 月 2 日　吸引力、候选和合同的星级读数
 
 UI162，`6994f54f`。原 UIBusiness、UITeamShowCupSponsers 上的 UIOverallStar 启用了悬停提示，UIOverallStar.Show 用 UIHintCustom 给出两位小数。把提示接回杯赛、联赛吸引力、候选样卡和已签合同。移出、切标签和关闭页面时收起，点击星条仍选中候选，保留原签约交易逻辑。

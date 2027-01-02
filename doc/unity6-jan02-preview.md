@@ -1,5 +1,16 @@
 # 1 月 2 日 Win64 阶段试玩
 
+## 08:23 版
+
+[普通程序](../Program/ESCUnity6/Builds/Preview-20270102-0823/Win64/ESportsClub.exe) · [完整 ZIP](../Program/ESCUnity6/Builds/Preview-20270102-0823/ESportsClub-Preview-20270102-0823-Win64.zip) · [桌面 101 项](unity6-jan02-desktop-0823.sha256) · [同输入与解压 503 项](unity6-jan02-preview-0823.sha256)
+
+`8b21cd3a`，输入 `351f042de976ecb7` 共 4,561 项，对 08:06 的 8 项差异均逐一核对。ZIP 153,022,136 字节，SHA-256 `d5b6182fb9d2fecf80d587620a7463b3b84c291081821c39e7941c6053c08e3e`，解压 150 项一致。对应 Win64 专项 16 段，[前一轮 13 段](unity6-market-menu-registered-team.sha256)是英文单复数修正前的中间版本。
+
+- 08:06 三处差异复核。使用相同六月进度，[小窗口邮件双向翻动](unity6-league-competition.md)、[转会菜单不重叠、海外队名下钻至选手](unity6-market-player-profile.md)均通过。移出菜单自动收起未含在 08:23。
+- 七月晋级档。[上季领奖单](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0823/screens/w09.jpg) → [第三名 Kimi](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0823/screens/w10.jpg) → Aux → [夏季乙级赛程](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0823/screens/w13.jpg) → [原回单](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0823/screens/w16.jpg) → [本队本笔奖金](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0823/screens/w17.jpg)。
+- 一月档和英文六月档。[湖秀科技合同与双语星级](unity6-sponsor-brands.md)。英文冠军信[未领](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0823/screens/h04.jpg) → [到账](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0823/screens/h05.jpg) → [赛季总览](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0823/screens/h12.jpg)。重开[再次点原领取位置](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0823/screens/j06.jpg) → [仍为一笔 50,000](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0823/screens/j08.jpg) → [原信已领取](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0823/screens/j09.jpg)。余额从 300,000 到 350,000。两次退出后的新旧进度和设置共 3 个文件内容相同。
+- 普通包仅使用清洁解压副本和隔离档，5 次 D3D11 正常退出，94 张实屏，原手动槽和各自的测试偏好未改。游戏三路音量和各进程音频会话都为 0，无听感结论。未带入另行开发的俱乐部美术，未做整包集中回归或打标签。
+
 ## 08:06 版
 
 [普通程序](../Program/ESCUnity6/Builds/Preview-20270102-0806/Win64/ESportsClub.exe) · [完整 ZIP](../Program/ESCUnity6/Builds/Preview-20270102-0806/ESportsClub-Preview-20270102-0806-Win64.zip) · [桌面 62 项](unity6-jan02-desktop-0806.sha256) · [同输入与解压 322 项](unity6-jan02-preview-0806.sha256)

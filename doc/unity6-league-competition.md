@@ -1,5 +1,9 @@
 # 联赛详情与常规赛个人榜
 
+## 1 月 2 日　08:23 小窗口的联赛总结
+
+UI159、UI163 普通版复查。相同六月档下[点轨道下行](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0823/screens/s06.jpg)到[榜单](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0823/screens/s07.jpg)，再从滑块[拖回页首](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0823/screens/s08.jpg)，从滑块左缘[拖到底](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0823/screens/s09.jpg)，点上方[返回页首](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0823/screens/s11.jpg)。实际窗口内容区约 854×480。记录见 [桌面核对](unity6-jan02-desktop-0823.sha256)。
+
 ## 1 月 2 日　联赛邮件点击翻页
 
 UI163，`b9883edc`。小窗中拖动结果不稳定，原 Scrollbar 的轨道图形默认禁用。保留图像宽度和颜色，只启用透明的点击区域，拖动和滚轮继续沿用原控件。鼠标点滑块下方[向下翻页](../Program/ESCUnity6/Builds/Session-20261226/Review-02-0814/Standalone/Screens/MobaTableEndDigestPageDown-zh-1280x720.png)，点上方[返回页首](../Program/ESCUnity6/Builds/Session-20261226/Review-02-0814/Standalone/Screens/MobaTableEndDigestPageUp-en-1920x1080.png)。这项扩展供小窗用户使用，没有改原版通用邮件。

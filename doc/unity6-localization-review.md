@@ -2857,3 +2857,7 @@ Player Register 改为 Player Registration，增加与同屏其他未开放服�
 ## L248　联赛赛季总结的名次、场均和赛季评分（2027 年 1 月 2 日）
 
 中文原混有 1st、Kills/场、Assists/场，改用“第 1 名”“场均击杀”“场均助攻”。英语使用 Kills per match、Assists per match，按出场数选择 match 或 matches。MVP 分值按赛季总击杀加 0.3 倍总助攻、除以至少为一的总死亡数计算，改称“赛季评分”，不再写作逐场平均。只修显示和文字适配，原赛果与计算保留。[双语实屏与名次](unity6-league-competition.md)。
+
+## L249　赞助星级按显示值区分英文单复数（2027 年 1 月 2 日）
+
+`8b21cd3a`。原[1.00 stars](../Program/ESCUnity6/Builds/Session-20261226/Review-02-0812/Standalone/Screens/SponsorBrandsCupAppealStars-en-1280x720.png)在显示值恰为 1.00 时改用 [1.00 star](../Program/ESCUnity6/Builds/Session-20261226/Review-02-0822/Standalone/Screens/SponsorBrandsCupAppealStars-en-1280x720.png)。核对 [2.00 stars](../Program/ESCUnity6/Builds/Session-20261226/Review-02-0822/Standalone/Screens/SponsorBrandsLeagueAppealStars-en-1280x720.png)与 [1.80 stars](../Program/ESCUnity6/Builds/Session-20261226/Review-02-0822/Standalone/Screens/BusinessDetailsLeagueContractStars-en-1920x1080.png)，保留两位小数。简中仍显示“星”，不改星数、报价或收益。[普通程序双语](unity6-sponsor-brands.md)。

@@ -188,6 +188,8 @@
 | UI161 | 人员 | 春季已赛 → 对手资料 → 跨级和海外积分、比分及个人榜 → 返回 | UICompetitionDetail,UITeamMember | LegacyOpeningContractMarket、LegacyOpeningLeague.Statistics、LegacyOpeningPreview.LeagueTableCheck | RecordedScore + DivisionResults + InspectRivalFinals + @UI/Club/league_competition#Home/Name/cpDate | 已验 | [原版当季赛程和 Win64 简中、英文 720p、1080p 赛果](unity6-market-player-profile.md)。 |
 | UI162 | 经营 | 赞助吸引力、候选与合同 → 悬停星条 → 点星条选候选 | UIBusiness,UITeamShowCupSponsers | LegacyOpeningBusinessView、LegacyOpeningPreview.SponsorsCheck | BindStarHint + InspectSponsorStars + LeagueContractStars | 已验 | [原版 UIOverallStar 与 Win64 简中、英文 720p、1080p](unity6-sponsor-brands.md)。 |
 | UI163 | 经营 | 联赛邮件 → 点滑块前后轨道 → 读完并回顶 | UIEmail,Content_ThisSeasonResult | LegacyOpeningMailbox.LeagueResults、LegacyOpeningPreview.LeagueTableCheck | track.raycastPadding + DigestPageDown + DigestPageUp | 已验 | [原版轨道扩展与 Win64 简中、英文 720p、1080p](unity6-league-competition.md)。 |
+| UI164 | 人员 | 转会条件、选手能力互切 → 点联赛框收起 → 再点展开、保留草稿 | UITransfers | LegacyOpeningContractMarketView.PlayerMarket、LegacyOpeningPreview.ManagerCheck | Dismiss Market Menu + InspectMarketMenus + MenuDismissed | 已验 | [原版操作和 Win64 简中、英文 720p、1080p 对照](unity6-market-player-profile.md)。 |
+| UI165 | 人员 | 跨级和海外积分榜 → 队名 → 当天队员 → 原联赛和选手 | UICompetitionDetail,UITeam | LegacyOpeningStandingsView、LegacyOpeningPlayerDetail、LegacyOpeningPreview.ManagerCheck | InspectRivalLeague + BindRivalLeague + @UI/Club/league_competition#Home/TeamRank/Rank/RankItem/clubicon/name | 已验 | [原版队名入口与 Win64 简中、英文 720p、1080p](unity6-market-player-profile.md)。 |
 
 ### 23 时专项反馈
 

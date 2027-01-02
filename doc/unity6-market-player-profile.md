@@ -1,5 +1,13 @@
 # 转会和自由市场的选手资料
 
+## 1 月 2 日　转会筛选与积分榜下一层
+
+UI164、UI165，`7a76a4aa`。两轮 Win64 见 [08:20](unity6-market-menu-registered-team.sha256)（13 段、1,229 次指针、616 张图）和 [08:22](unity6-sponsor-star-language.sha256)（16 段、880 次指针、475 张图，含赞助和财务）。合计覆盖 MOBA、FPS，简中与英文，1280×720 和 1920×1080。普通版见 [08:23](unity6-jan02-preview.md)。
+
+- 原版 UITransferMarket.cs 第 61–62、588–633 行让条件与能力列表互斥，移出相应列表就收起。08:06 [两层列表重叠](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0806/screens/s28.jpg)。08:23 可以直接换列表，点外面首次只收起，避免直接选人或展开下层联赛。对比[能力列表](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0823/screens/s18.jpg)、[第一次点击](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0823/screens/s19.jpg)、[第二次点击](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0823/screens/s20.jpg)和[保留的 120 名结果](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0823/screens/s32.jpg)。本条验证互斥、点击和保留选择。移出即收起另行验证。
+- 原版 UICompetitionDetail 的 Home/TeamRank/Rank/RankItem/clubicon/name 经 UIClubIcon 给队名绑定点击。读档中的查看窗口需要带上经理的当天和保存回调，独立查看时沿用该联赛截止日。08:06 [第十名 Double BB 误报未注册](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0806/screens/s33.jpg)。同一六月档重验[韩国联赛 132 场](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0823/screens/s24.jpg) → [第十名](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0823/screens/s25.jpg) → [Soft](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0823/screens/s26.jpg) → [返回原联赛](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0823/screens/s28.jpg)。另从[个人榜](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0823/screens/s29.jpg)查看 [NBK- 与 Skulls](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0823/screens/s30.jpg)，退回仍选中 Soft。
+- 专项核对 [MOBA 跨级](../Program/ESCUnity6/Builds/Session-20261226/Review-02-0822/Standalone/Screens/MobaClosedDomesticTeam-zh-1920x1080.png)、[FPS 海外](../Program/ESCUnity6/Builds/Session-20261226/Review-02-0822/Standalone/Screens/FpsClosedWorldTeam-en-1280x720.png)、[完赛后的海外战队](../Program/ESCUnity6/Builds/Session-20261226/Review-02-0822/Standalone/Screens/FpsTableEndOverseasTeam-en-1920x1080.png)和[菜单收起](../Program/ESCUnity6/Builds/Session-20261226/Review-02-0820/Standalone/Screens/PlayerMarketMenuDismissed-zh-1280x720.png)。
+
 ## 1 月 2 日　联赛赛果和赛季积分
 
 UI161，`7637b5e0`。低级别首季的两个上级联赛在升降级模块单独保存。查看已注册球员时按联赛、赛季、日期和原始主客队槽位读这些数据及海外赛果，与战队近期战绩共用比分。记录不完整时标“已记录赛果”并留空排名，不在查看时补赛。联盟中的每个人只计该组已记录的 KDA。尚有一处从该页面继续点排名的战队名称会失败，见 08:06 桌面记录。
