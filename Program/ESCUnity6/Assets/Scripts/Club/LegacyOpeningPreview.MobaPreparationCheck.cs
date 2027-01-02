@@ -10,6 +10,94 @@ namespace ESportsClub.Club
 {
     public sealed partial class LegacyOpeningPreview
     {
+        private static Button MobaProfileRenewal(Transform profile) => profile.GetComponentsInChildren<Button>()
+            .SingleOrDefault(b => b.name == "btnRenewal" && b.transform.parent.name == "contractSelf");
+
+        private static IEnumerable OpenMobaProfileContract(Transform profile, Action<bool, string> require)
+        {
+            var renewal = MobaProfileRenewal(profile);
+            require(renewal != null && renewal.IsInteractable() && !renewal.transform.parent.parent.Find("Cover").gameObject.activeSelf,
+                "The own-player profile needs an accessible contract button.");
+            ScrollTo((RectTransform)renewal.transform);
+            yield return null;
+            ClickStandalone(renewal);
+            yield return null;
+            var layer = profile.GetComponentInParent<LegacyOpeningMobaOverview>()?.transform ?? profile.parent;
+            var sheet = layer.GetComponentsInChildren<Transform>().Single(t => t.name == "Player Terms");
+            require(!renewal.IsInteractable() && sheet.Find("Player/Show Contract Profile/name").GetComponent<Text>().text ==
+                profile.Find("Title/Text").GetComponent<Text>().text, "The contract must cover the selected player's profile.");
+        }
+
+        private IEnumerable InspectMobaPregameRenewal(Action<string> press, Func<string, Button> button,
+            Func<string, IEnumerable> capture, Action<bool, string> require)
+        {
+            var config = LegacyOpeningConfig.Load("CHN", LegacyOpeningConfig.Game.MOBA, 2, LegacyOpeningConfig.Finance.Normal);
+            var club = new LegacyOpeningLeague.ClubIdentity("Season Test", "Manager", "1_1_1_1_1_1", "CHN", "Zhejiang");
+            var state = CreateRenewalClub(config, club, out var day);
+            var reserve = state.Reserves.Single();
+            var starters = state.PlayerTeam.Members.Select(m => m.Id).ToArray();
+            var offer = new LegacyOpeningRecruitment.Choice(3, 0, 0, 1, 1, true);
+            var quote = state.ContractMarket.QuoteRenewal(reserve, day, offer, true);
+            state.ManagerTutorial.SetEnabled(false);
+            var sample = Instantiate(homePrefab, transform, false);
+            sample.Show(state, day);
+            yield return null;
+            if (button("Close Mailbox") != null) press("Close Mailbox");
+            yield return null;
+            if (sample.GetComponentInChildren<LegacyOpeningMobaOverview>() == null)
+            {
+                var nav = sample.GetComponentsInChildren<LegacyOpeningHomeNav>().Single(n => n.name == "pergame");
+                ClickStandalone(nav.GetComponentInChildren<Button>());
+                yield return null;
+            }
+            var page = sample.GetComponentInChildren<LegacyOpeningMobaOverview>();
+            ClickStandalone(page.transform.Find("UICenter/TabsBg/1 (1)").GetComponent<Button>());
+            yield return null;
+            var tactics = page.GetComponentInChildren<LegacyOpeningMobaTacticsPanel>();
+            var row = tactics.GetComponentsInChildren<LegacyOpeningMobaTacticsRow>().Last().GetComponent<Button>();
+            ScrollTo((RectTransform)row.transform);
+            yield return null;
+            ClickStandalone(row);
+            yield return null;
+            var card = tactics.transform.Find("MOBA Lineup Profile");
+            var before = page.CapturePreparation();
+            long balance = state.Balance;
+            int changes = 0;
+            sample.CheckpointChanged += _ => changes++;
+            foreach (var step in OpenMobaProfileContract(card, require)) yield return step;
+            press("Toggle Player Claims");
+            yield return null;
+            var menus = page.GetComponentsInChildren<Dropdown>().Where(d => d.name.StartsWith("Player Clause "))
+                .OrderBy(d => d.name).ToArray();
+            require(menus.Length == 7, "Open the reserve's seven contract terms.");
+            for (int i = 0; i < menus.Length; i++) menus[i].value = offer.Option(i);
+            foreach (var step in capture("PregameRenewal")) yield return step;
+            press("Send Player Terms");
+            yield return null;
+            press("Confirm Player Terms");
+            yield return null;
+            require(changes == 0 && state.Balance == balance && !state.ContractMarket.PendingContract(reserve, day).HasValue,
+                "Negotiating must not spend funds before payment.");
+            press("Confirm Renewal Payment");
+            yield return null;
+            var signed = state.ContractMarket.PendingContract(reserve, day);
+            require(signed.HasValue && signed.Value.Equals(quote.Terms) && card.gameObject.activeInHierarchy &&
+                MobaProfileRenewal(card).GetComponentInChildren<Text>().text == LegacyTitleGameSettings.Localize("查看新合同", "New contract"),
+                "Show the new contract on the original reserve's profile.");
+            foreach (var step in OpenMobaProfileContract(card, require)) yield return step;
+            foreach (var step in capture("PregameSigned")) yield return step;
+            require(MatchesSignedTerms(button("Manage Signed Contract"), signed.Value) && button("Send Player Terms") == null,
+                "The signed renewal can be read without a new offer.");
+            press("Cancel Player Contract");
+            yield return null;
+            require(changes == 1 && state.Balance == balance - quote.SigningFee && sample.CurrentDate == day &&
+                page.CapturePreparation().Equals(before) && !state.MobaLineupLocked && row.IsInteractable() &&
+                starters.SequenceEqual(state.PlayerTeam.Members.Select(m => m.Id)) && state.Reserves.Single() == reserve,
+                "Charge once and preserve the scheduled match, lineup and preparation page.");
+            Destroy(sample.gameObject);
+            yield return null;
+        }
+
         private IEnumerable InspectCupPreparation(LegacyOpeningMobaOverview pregame, LegacyOpeningLeague.PlayerFixture fixture,
             Action<string> press, Func<string, Button> button, Func<string, IEnumerable> capture, Action<bool, string> require)
         {
@@ -160,6 +248,7 @@ namespace ESportsClub.Club
             press("MOBA Rival Starter 4");
             foreach (var step in capture("OpponentStarter")) yield return step;
             var opponent = pregame.transform.Find("MOBA Opponent Profile");
+            require(MobaProfileRenewal(opponent) == null, "Opponent scouting must not expose our renewal controls.");
             var sheet = opponent.GetComponentInChildren<ScrollRect>().content;
             require(opponent.Find("Title/Text").GetComponent<Text>().text == rival.Draft.PlayerIdentity.Nickname &&
                 sheet.Find("investigate/Investigate/ProgressText").GetComponent<Text>().text ==
@@ -184,6 +273,12 @@ namespace ESportsClub.Club
                     pregame.CapturePreparation().Equals(before), "Reading the current starter must not advance the match.");
                 if (pass == 0)
                 {
+                    foreach (var step in OpenMobaProfileContract(frame, require)) yield return step;
+                    foreach (var step in capture("StarterContract")) yield return step;
+                    press("Cancel Player Contract");
+                    yield return null;
+                    require(pregame.CapturePreparation().Equals(before) && MobaProfileRenewal(frame).IsInteractable() &&
+                        league.GetMobaGames(fixture).Single() == firstGame, "Return to the same starter between games.");
                     ClickStandalone(frame.GetComponentInChildren<LegacyOpeningPlayerDetail>().TutorialAbilityTab);
                     yield return null;
                     var pool = frame.GetComponentInChildren<LegacyOpeningHeroPool>();
@@ -439,6 +534,16 @@ namespace ESportsClub.Club
             ClickStandalone(row);
             foreach (var step in capture("BpPlayer")) yield return step;
             var frame = GameObject.Find("MOBA BP Member Profile").transform;
+            var page = bp.GetComponentInParent<LegacyOpeningMobaOverview>();
+            var before = page.CapturePreparation();
+            var picks = league.PlayerTeam.MobaTactics.GetPickPreferences(0).ToArray();
+            foreach (var step in OpenMobaProfileContract(frame, require)) yield return step;
+            foreach (var step in capture("BpContract")) yield return step;
+            ClickStandalone(frame.parent.GetComponentsInChildren<Button>().Single(b => b.name == "Cancel Player Contract"));
+            yield return null;
+            require(!row.IsInteractable() && MobaProfileRenewal(frame).IsInteractable() && page.CapturePreparation().Equals(before) &&
+                picks.SequenceEqual(league.PlayerTeam.MobaTactics.GetPickPreferences(0)),
+                "The BP profile must still cover the same pick row without advancing the draft.");
             var corners = new Vector3[4];
             ((RectTransform)bp.transform).GetWorldCorners(corners);
             float right = corners[2].x;

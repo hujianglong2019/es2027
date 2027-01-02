@@ -231,6 +231,12 @@ namespace ESportsClub.Club
             detail.SetClubAndLeague(league.PlayerClub, league.GetDomesticLeagueName(league.GetEnrolledLeagueId(lineupDay)),
                 league.IdentityEditConfig.Colors);
             var lanes = LegacyMobaEnglish.LaneNames(positionLabels);
+            GetComponentInParent<LegacyOpeningMobaOverview>()?.BindProfileContract(profile, detail, row =>
+            {
+                RefreshPreferences();
+                CloseProfile();
+                if (row >= 0) OpenProfile(row);
+            });
             detail.Show(member, league, position => lanes[LegacyOpeningMobaTactics.PositionIndex(position)], lineupDay);
             var scroll = detail.GetComponentInParent<ScrollRect>();
             scroll.StopMovement();

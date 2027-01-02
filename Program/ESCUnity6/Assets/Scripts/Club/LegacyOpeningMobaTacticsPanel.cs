@@ -330,6 +330,12 @@ namespace ESportsClub.Club
             detail.SetVisible(true);
             detail.SetClubAndLeague(league.PlayerClub, league.GetDomesticLeagueName(league.GetEnrolledLeagueId(lineupDay)),
                 league.IdentityEditConfig.Colors);
+            GetComponentInParent<LegacyOpeningMobaOverview>()?.BindProfileContract(profile, detail, row =>
+            {
+                RefreshLineup();
+                if (row < 0) CloseProfile();
+                else OpenProfile(row);
+            });
             detail.Show(member, league, PositionLabel, lineupDay);
             bool reserve = index >= league.PlayerTeam.Members.Count;
             profileViewport.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, profile.rect.height - 120f);

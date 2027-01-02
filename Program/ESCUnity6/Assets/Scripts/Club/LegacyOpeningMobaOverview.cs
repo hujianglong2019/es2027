@@ -2,6 +2,7 @@ using System;
 using System.Globalization;
 using System.Linq;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 using Member = ESportsClub.Club.LegacyOpeningLeague.LeagueMember;
 using Preparation = ESportsClub.Club.LegacyOpeningSave.MobaPreparation;
@@ -107,6 +108,9 @@ namespace ESportsClub.Club
         private Action releaseClubLinks;
         private RectTransform starterProfile;
         private LegacyOpeningMobaPickSelector starterPool;
+        private LegacyOpeningContractMarketView contracts;
+        private RectTransform contractHost;
+        private Action returnFromContract;
         internal event Action<LegacyOpeningLeague.PlayerFixture> CupDetailsRequested;
         private int matchDayStep;
 
@@ -114,6 +118,7 @@ namespace ESportsClub.Club
         internal event Action<LegacyOpeningMobaResult> ReportRequested;
         internal event Action Closed;
         internal event Action PreparationChanged;
+        internal event Action ContractChanged;
         internal Action<Action> SaveSettingsAs => requestDraft == null ? null :
             GetComponentInParent<LegacyOpeningHomeView>()?.SavePreparationAs;
         internal event Action<LegacyOpeningLeague.PlayerFixture> CupSponsorsRequested;
@@ -419,7 +424,73 @@ namespace ESportsClub.Club
             selectedTab.sizeDelta = rect.sizeDelta;
         }
 
-        private void OnDisable() => CloseStarter();
+        private void OnDisable()
+        {
+            if (returnFromContract != null)
+            {
+                contracts.Close();
+                ReturnFromContract();
+            }
+            CloseStarter();
+        }
+
+        // UIPerGame opens UITeamMember from all three preparation pages. The BP profile
+        // lives on a separate selector layer while the underlying page is already locked.
+        internal void BindProfileContract(RectTransform frame, LegacyOpeningPlayerDetail detail, Action<int> restore)
+        {
+            detail.BindRenewal(league.MobaLineupLocked ? null : OpenContract);
+
+            void OpenContract(Member player)
+            {
+                if (!isActiveAndEnabled || !frame.gameObject.activeInHierarchy || returnFromContract != null ||
+                    league.MobaLineupLocked || player == null || !league.AllPlayerMembers.Contains(player))
+                    return;
+                var layer = frame.IsChildOf(transform) ? transform : frame.parent;
+                var input = layer.GetComponent<CanvasGroup>() ?? layer.gameObject.AddComponent<CanvasGroup>();
+                if (!input.interactable) return;
+                if (contracts == null)
+                {
+                    contractHost = new GameObject("MOBA Pregame Contracts", typeof(RectTransform),
+                        typeof(CanvasGroup)).GetComponent<RectTransform>();
+                    contractHost.GetComponent<CanvasGroup>().ignoreParentGroups = true;
+                    contractHost.SetParent(transform, false);
+                    contracts = new LegacyOpeningContractMarketView(contractHost, competition.font,
+                        () => ContractChanged?.Invoke(), ReturnFromContract);
+                }
+                var canvas = (RectTransform)GetComponentInParent<Canvas>().rootCanvas.transform;
+                contractHost.SetParent(layer, false);
+                contractHost.sizeDelta = canvas.rect.size;
+                contractHost.position = canvas.TransformPoint(canvas.rect.center);
+                contractHost.SetAsLastSibling();
+                var scroll = detail.GetComponentInParent<ScrollRect>();
+                float position = scroll.verticalNormalizedPosition;
+                var selected = EventSystem.current?.currentSelectedGameObject;
+                input.interactable = false;
+                returnFromContract = () =>
+                {
+                    if (input != null) input.interactable = true;
+                    if (!isActiveAndEnabled || frame == null || !frame.gameObject.activeInHierarchy) return;
+                    int row = Array.FindIndex(league.AllPlayerMembers.ToArray(), m => m.Id == player.Id);
+                    restore(row);
+                    if (row >= 0 && scroll != null && scroll.isActiveAndEnabled)
+                        scroll.verticalNormalizedPosition = position;
+                    if (selected != null && selected.activeInHierarchy && selected.transform.IsChildOf(frame))
+                        EventSystem.current?.SetSelectedGameObject(selected);
+                };
+                contracts.Show(league, lineupDay, true);
+                contracts.ShowProfileReturn();
+                contracts.SelectRenewalMember(player);
+                contracts.OpenRenewalContract();
+            }
+        }
+
+        private void ReturnFromContract()
+        {
+            var restore = returnFromContract;
+            returnFromContract = null;
+            if (isActiveAndEnabled && contractHost.parent != transform) contractHost.SetParent(transform, false);
+            restore?.Invoke();
+        }
 
         private void CloseStarter()
         {
@@ -483,6 +554,24 @@ namespace ESportsClub.Club
                 };
                 pool.InspectPool(league, member);
             }, Swap, out var detail, out var viewport, out _, out var swap);
+            var starters = league.PlayerTeam.Members.Select(m => m.Id).ToArray();
+            BindProfileContract(frame, detail, row =>
+            {
+                // Managing a signed deal can change the lineup while the overview is covered.
+                var current = league.PlayerTeam.Members.Select(m => m.Id).ToArray();
+                if (!starters.SequenceEqual(current))
+                {
+                    starters = current;
+                    ShowFixture(league, currentFixture);
+                }
+                if (row < 0 || row >= league.PlayerTeam.Members.Count)
+                {
+                    CloseStarter();
+                    return;
+                }
+                member = league.PlayerTeam.Members[row];
+                detail.Show(member, league, LegacyOpeningCoachView.TrainingPositionName, lineupDay);
+            });
             refresh();
             frame.Find("Title/Text").GetComponent<Text>().text = member.Draft.PlayerIdentity.Nickname;
             detail.SetVisible(true);

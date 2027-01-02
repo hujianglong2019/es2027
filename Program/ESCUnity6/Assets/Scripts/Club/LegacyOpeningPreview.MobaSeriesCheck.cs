@@ -507,6 +507,11 @@ namespace ESportsClub.Club
             string path = Path.Combine(Application.persistentDataPath, "legacy-opening." +
                 Guid.NewGuid().ToString("N") + ".json");
             bool rotate = phase == "MobaBenchNext";
+            if (phase == "MobaCup")
+            {
+                while (button("Enter Career Game") == null) yield return null;
+                foreach (var step in InspectMobaPregameRenewal(press, button, Capture, require)) yield return step;
+            }
             if (rotate) PrepareTreatedReserve(sample, path, require);
             else File.Copy(sample, path);
             File.SetLastWriteTimeUtc(path, DateTime.UtcNow);
