@@ -419,7 +419,7 @@ namespace ESportsClub.Club
                 LegacyPlayerCareerDraftRules.QualifierTalent(actor.TalentId) is not { } talent)
                 return Localize("本局无法使用该天赋", "Talent unavailable in this battle");
             string text = Localize("天赋 · ", "Talent · ") + talent.DisplayName + "\n" +
-                LegacyCareerChessView.TalentScope(skill.Target) + " · " + LegacyCareerChessView.ReachText(skill.Range, skill.Area) +
+                LegacyCareerChessView.TalentReachText(skill.Target, skill.Range, skill.Area) +
                 Localize($"\n消耗 {skill.Cost} 精神", $"\nSpirit cost {skill.Cost}");
             if (skill.Reserve > 0)
                 text += Localize($" · 自动预留 {skill.Reserve:0.#} 精神", $" · Auto reserve {skill.Reserve:0.#} spirit");

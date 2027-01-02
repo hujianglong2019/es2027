@@ -201,11 +201,13 @@ namespace ESportsClub.Simulation
             internal readonly bool Self, OnDeath, Magic;
             internal readonly TalentBuffKind Modifier;
             internal readonly int Ability, Turns;
+            internal readonly (LegacyCareerRelationTalents.Effect Source, int Result)? ShieldFormula;
 
             internal TalentPreview(PreviewKind kind, float value = 0, bool self = false, bool onDeath = false,
-                bool magic = false, TalentBuffKind modifier = default, int ability = -1, int turns = 0, float chance = 1) =>
-                (Kind, Value, Self, OnDeath, Magic, Modifier, Ability, Turns, Chance) =
-                (kind, value, self, onDeath, magic, modifier, ability, turns, chance);
+                bool magic = false, TalentBuffKind modifier = default, int ability = -1, int turns = 0, float chance = 1,
+                (LegacyCareerRelationTalents.Effect Source, int Result)? shieldFormula = null) =>
+                (Kind, Value, Self, OnDeath, Magic, Modifier, Ability, Turns, Chance, ShieldFormula) =
+                (kind, value, self, onDeath, magic, modifier, ability, turns, chance, shieldFormula);
         }
 
         // Read only the current hero's inputs. Never roll a hit, choose a destination or consume shields.
@@ -252,7 +254,7 @@ namespace ESportsClub.Simulation
                 {
                     float value = RelationFormula(stats.HeroId, attack, effect.value);
                     float probability = death ? 1 : chance;
-                    bool self = RelationEffectTargetsCaster(effect.kind);
+                    bool self = talent.Target == TalentTarget.Self || RelationEffectTargetsCaster(effect.kind);
                     if (effect.kind == 0)
                         result.Add(new TalentPreview(PreviewKind.Damage, value, self, death,
                             effect.damageType == 2 || effect.damageType == 0 && stats.IsMagic, chance: probability));
@@ -264,8 +266,12 @@ namespace ESportsClub.Simulation
                     {
                         int turns = (int)RelationFormula(stats.HeroId, attack, effect.duration);
                         var kind = effect.kind == 19 ? TalentBuffKind.Speed : RelationBuffKind(effect.kind);
-                        result.Add(new TalentPreview(PreviewKind.Modifier, effect.kind is 50 or 51 or 52 ? turns : value,
-                            self, death, modifier: kind, ability: effect.ability, turns: turns, chance: probability));
+                        // GetTalentEffectDescription floors the formula result. Buff.OnStart instead gives
+                        // the shield its entry time as capacity. Keep both readings separate in the preview.
+                        bool shield = effect.kind is 50 or 51 or 52;
+                        result.Add(new TalentPreview(PreviewKind.Modifier, shield ? turns : value,
+                            self, death, modifier: kind, ability: effect.ability, turns: turns, chance: probability,
+                            shieldFormula: shield ? (effect, Mathf.FloorToInt(value)) : null));
                     }
                 }
             }

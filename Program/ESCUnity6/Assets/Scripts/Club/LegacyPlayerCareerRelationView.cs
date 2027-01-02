@@ -205,8 +205,8 @@ namespace ESportsClub.Club
             if (previewLink)
                 result += Localize(" · 查看英雄 →", " · Preview heroes →");
             if (LegacyCareerChessBoard.ManualTalentReach((uint)talent.id) is { } reach)
-                result += "\n" + Localize("手操 · ", "Manual · ") + LegacyCareerChessView.TalentScope(reach.Target) + " · " +
-                    LegacyCareerChessView.ReachText(reach.Range, reach.Area);
+                result += "\n" + Localize("手操 · ", "Manual · ") +
+                    LegacyCareerChessView.TalentReachText(reach.Target, reach.Range, reach.Area);
             return result;
         }
 
@@ -223,9 +223,13 @@ namespace ESportsClub.Club
 
             string Describe(Relation.Effect effect)
             {
+                string turns = Formula(effect.duration);
+                string duration = !effect.timed || effect.kind == 21 ? "" :
+                    Localize($"，持续 {turns} 回合", turns == "1" ? " for 1 turn" : $" for {turns} turns");
+                if (effect.kind is 50 or 51 or 52)
+                    return ShieldDescription(effect, turns, duration);
                 string value = Formula(effect.value);
                 string ability = LegacyCareerChessView.AbilityLabel(effect.ability);
-                string turns = Formula(effect.duration);
                 string target = source.target == 3 || effect.kind is 12 or 31
                     ? Localize("自身", "Self ") : Localize("目标", "Target ");
                 string line = effect.kind switch
@@ -236,40 +240,51 @@ namespace ESportsClub.Club
                     19 => Localize("自身行动速度 ", "Own action speed ") + value,
                     21 => Localize($"自身回合结束时行动值设为 {value}", $"Set own action to {value} at turn end"),
                     40 => Localize("尝试移至目标身边", "Try to move next to the target"),
-                    // EMMobaWarChessRoleBuff.OnStart uses entryTime for shield capacity as well as duration.
-                    50 => Localize("通用护盾 ", "Universal shield ") + turns,
-                    51 => Localize("物理护盾 ", "Physical shield ") + turns,
-                    52 => Localize("魔法护盾 ", "Magic shield ") + turns,
                     70 => Localize("目标无法移动", "Target cannot move"),
                     _ => throw new InvalidOperationException($"Unknown relationship reward effect {effect.kind}.")
                 };
-                return !effect.timed || effect.kind == 21 ? line :
-                    line + Localize($"，持续 {turns} 回合", turns == "1" ? " for 1 turn" : $" for {turns} turns");
+                return line + duration;
             }
 
             static string Signed(string value, Relation.Term[] terms) =>
                 terms[^1].number < 0 ? value : "+" + (terms.Length > 1 ? "(" + value + ")" : value);
+        }
 
-            static string Formula(Relation.Term[] terms)
+        internal static string ShieldDescription(Relation.Effect effect, string capacity, string duration = "", int? calculated = null)
+        {
+            string shield = effect.kind switch
             {
-                string Role(int id) => LegacyPlayerCareer.ResearchRules.roles.Single(r => r.character == id).DisplayName +
-                    Localize("技能", " score");
-                string Part(Relation.Term term) => term.kind switch
-                {
-                    0 => term.number.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture),
-                    1 => term.number.ToString("0.##%", System.Globalization.CultureInfo.InvariantCulture),
-                    21 => Role(term.argument),
-                    28 => Localize("英雄总攻击", "(AD + AP)"),
-                    31 => " + ", 32 => " - ", 33 => " × ", 34 => " / ",
-                    _ => throw new InvalidOperationException($"Unknown relationship reward term {term.kind}.")
-                };
-                if (terms.Length == 3 && terms[1].kind == 33 && terms[2].number < 0)
-                    return Part(terms[2]) + " × " + Part(terms[0]);
-                int count = terms.Length;
-                if (count >= 3 && terms[^2].kind == 33 && terms[^1].kind == 0 && terms[^1].number == 1)
-                    count -= 2;
-                return string.Concat(terms.Take(count).Select(Part));
-            }
+                50 => Localize("通用护盾", "Universal shield"),
+                51 => Localize("物理护盾", "Physical shield"),
+                52 => Localize("魔法护盾", "Magic shield"),
+                _ => throw new InvalidOperationException($"Unknown shield effect {effect.kind}.")
+            };
+            string absorption = Localize($"{shield} · 实战最多吸收 {capacity} 点伤害", $"{shield} · Absorbs up to {capacity} damage in battle");
+            string formula = Localize("技能公式 ", "Skill formula ") + Formula(effect.value);
+            if (calculated.HasValue)
+                formula += $" = {calculated.Value}";
+            return absorption + duration + "\n" + formula;
+        }
+
+        private static string Formula(Relation.Term[] terms)
+        {
+            string Role(int id) => LegacyPlayerCareer.ResearchRules.roles.Single(r => r.character == id).DisplayName +
+                Localize("技能", " score");
+            string Part(Relation.Term term) => term.kind switch
+            {
+                0 => term.number.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture),
+                1 => term.number.ToString("0.##%", System.Globalization.CultureInfo.InvariantCulture),
+                21 => Role(term.argument),
+                28 => Localize("英雄总攻击", "(AD + AP)"),
+                31 => " + ", 32 => " - ", 33 => " × ", 34 => " / ",
+                _ => throw new InvalidOperationException($"Unknown relationship reward term {term.kind}.")
+            };
+            if (terms.Length == 3 && terms[1].kind == 33 && terms[2].number < 0)
+                return Part(terms[2]) + " × " + Part(terms[0]);
+            int count = terms.Length;
+            if (count >= 3 && terms[^2].kind == 33 && terms[^1].kind == 0 && terms[^1].number == 1)
+                count -= 2;
+            return string.Concat(terms.Take(count).Select(Part));
         }
 
         private void ShowReward(Transform row, LegacyPlayerCareer.NpcReward reward)

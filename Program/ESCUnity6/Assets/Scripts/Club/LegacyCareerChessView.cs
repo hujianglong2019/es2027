@@ -433,9 +433,7 @@ namespace ESportsClub.Club
                 return;
             }
             int cost = board.ActiveTalentCost;
-            string scope = TalentScope(board.ActiveTalentTarget);
-            if (board.ActiveTalentRange != 0 || board.ActiveTalentArea != 0)
-                scope += "\n" + ReachText(board.ActiveTalentRange, board.ActiveTalentArea);
+            string scope = TalentReachText(board.ActiveTalentTarget, board.ActiveTalentRange, board.ActiveTalentArea, "\n");
             string text = scope + "\n" +
                 Localize($"精神消耗 {cost} · 当前 {Mathf.FloorToInt(active.Spirit)}",
                     $"Spirit cost {cost} · Available {Mathf.FloorToInt(active.Spirit)}");
@@ -446,7 +444,10 @@ namespace ESportsClub.Club
             ShowActionHint(text, talentName.text, notes.Length == 0 ? null : Localize("技能效果", "Effects"), notes);
         }
 
-        internal static string TalentScope(TalentTarget? target) => target switch
+        internal static string TalentReachText(TalentTarget? target, float? range, float area, string separator = " · ") =>
+            target == TalentTarget.Self ? TalentScope(target) : TalentScope(target) + separator + ReachText(range, area);
+
+        private static string TalentScope(TalentTarget? target) => target switch
         {
             TalentTarget.AllAllies => Localize("全体友方", "All allies"),
             TalentTarget.AllEnemies => Localize("全体敌方", "All enemies"),
@@ -542,7 +543,7 @@ namespace ESportsClub.Club
                     Localize($" · 消耗 {cost} 精神", $" · Cost {cost} spirit")
             };
             if (player.TalentId == id && LegacyCareerChessBoard.InspectTalent(player) is { } skill)
-                lines.Add(TalentScope(skill.Target) + " · " + ReachText(skill.Range, skill.Area));
+                lines.Add(TalentReachText(skill.Target, skill.Range, skill.Area));
             else if (talent.characters != null && LegacyPlayerCareer.TalentRequirement(talent) is { Length: > 0 } requirement)
                 lines.Add(requirement);
             var effects = board == null ? LegacyCareerChessBoard.PreviewEncounterTalent(player.Combat, id) :
@@ -2021,6 +2022,9 @@ namespace ESportsClub.Club
 
             private static string EffectText(LegacyCareerChessBoard.TalentPreview effect)
             {
+                if (effect.ShieldFormula is { } shield)
+                    return LegacyPlayerCareerRelationView.ShieldDescription(shield.Source, effect.Value.ToString("0.##"),
+                        calculated: shield.Result);
                 string damage = effect.Magic ? Localize("魔法伤害", "Magic damage") : Localize("物理伤害", "Physical damage");
                 return effect.Kind switch
                 {
@@ -2104,7 +2108,7 @@ namespace ESportsClub.Club
                         name.text += Localize(" · 查看效果", " · View effects");
                     name.color = equipped ? new Color32(255, 219, 135, 255) : Color.white;
                     string detail = equipped && LegacyCareerChessBoard.InspectTalent(owner) is { } skillInfo
-                        ? $"{TalentScope(skillInfo.Target)} · {ReachText(skillInfo.Range, skillInfo.Area)}"
+                        ? TalentReachText(skillInfo.Target, skillInfo.Range, skillInfo.Area)
                         : LegacyPlayerCareer.TalentRequirement(talent);
                     string cost = LegacyCareerChessBoard.TalentCost((uint)talent.id) is int spirit
                         ? Localize($"消耗 {spirit} 精神", $"Cost {spirit} spirit")

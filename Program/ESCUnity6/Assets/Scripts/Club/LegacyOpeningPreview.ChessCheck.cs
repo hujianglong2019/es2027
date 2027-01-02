@@ -175,7 +175,8 @@ namespace ESportsClub.Club
                 };
                 var red = new[]
                 {
-                    Player(4, 18, 4, manual ? 901u : 401u, 0, 10, 10, 10, 20, new[] { 0, 0, 2, 100, 0, 8 }, manual, talent),
+                    Player(4, talent == 30002 ? 14 : 18, 4, manual ? 901u : 401u, 0, 10, 10, 10, 20,
+                        new[] { 0, 0, 2, 100, 0, 8 }, manual, talent),
                     Player(5, 23, 3, 201, 0, 10, 10, 10, 20, new[] { 0, 0, 9, 100, 0, 1 }, manual, talent)
                 };
                 return new LegacyCareerChessEventInput(LegacyCareerChessEventKind.Gank, 0, 0, blue, red, quickPass: skip);
@@ -686,6 +687,17 @@ namespace ESportsClub.Club
             foreach (var step in AwaitActorCard()) yield return step;
             caster = board.Capture().ActiveIndex;
             CheckMarkers(caster);
+            var shieldButton = GameObject.Find("Player Career Chess Talent");
+            ExecuteEvents.Execute(shieldButton, cursor, ExecuteEvents.pointerEnterHandler);
+            yield return null;
+            var shieldHint = GameObject.Find("Original Chess Skill").transform.Find("ContentEffectDesc/Desc").GetComponent<Text>();
+            // Hero 14 at level 1 has Tank 7 and 55 combined attack. Only two points can actually be absorbed.
+            require(shieldHint.text.StartsWith(LegacyTitleGameSettings.Localize("施法者", "Caster")) &&
+                shieldHint.text.Contains(LegacyTitleGameSettings.Localize("实战最多吸收 2 点伤害", "Absorbs up to 2 damage in battle")) &&
+                shieldHint.text.EndsWith(" = 485") && shieldHint.cachedTextGenerator.vertexCount > 0 &&
+                board.LastTalent == null, "Show the spell formula separately from the caster's actual shield.");
+            foreach (var item in WaitForScreen(snapshot("ChessShieldHint"))) yield return item;
+            ExecuteEvents.Execute(shieldButton, cursor, ExecuteEvents.pointerExitHandler);
             press("Player Career Chess Talent");
             yield return null;
             var beforeShield = board.Capture().ActivePiece;
@@ -721,7 +733,7 @@ namespace ESportsClub.Club
             Tap(self);
             yield return null;
             bool Shielded() => board.InspectEffects(caster).Any(impact =>
-                impact.Kind == LegacyCareerChessBoard.TalentBuffKind.MagicShield && impact.Value > 0);
+                impact.Kind == LegacyCareerChessBoard.TalentBuffKind.MagicShield && impact.Value == 2);
             require(Shielded() && view.ChargingTalent && !Tip(caster).gameObject.activeSelf,
                 "Commit the shield immediately, clear aiming and play the charge.");
             foreach (var item in WaitForScreen(snapshot("ChessShieldCharge"))) yield return item;
