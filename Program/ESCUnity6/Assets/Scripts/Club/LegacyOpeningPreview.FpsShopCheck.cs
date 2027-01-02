@@ -106,16 +106,16 @@ namespace ESportsClub.Club
             DragEquipment(weapon, panel, Gap(3, -1, 54), () =>
             {
                 var receiver = panel.Find("Player/Player3/name/nickName").GetComponent<Text>().text;
-                require(panel.Find("Text").GetComponent<Text>().text ==
+                require(panel.Find("TempItem").gameObject.activeSelf && panel.Find("Text").GetComponent<Text>().text ==
                     LegacyTitleGameSettings.Localize($"目标 · {receiver}", $"Target · {receiver}") &&
                     draft.Orders.SequenceEqual(ordersBefore), "Preview the gap recipient before releasing the gun.");
-            });
+            }, PointerEventData.InputButton.Right);
             foreach (var step in Page("GapTransfer")) yield return step;
             require(draft.AssignedGun(0, 1) < 0 && draft.AssignedGun(2, 1) == purchase &&
                 draft.Orders[purchase].from == 0 && Balances(500, 100, 800, 800, 800),
                 "Give the pistol to the adjacent player without changing who pays.");
             DragEquipment(panel.Find($"Weapons/Scroll View/Viewport/Content/Inventory P250 {purchase}"),
-                panel, Gap(1, 1, 54));
+                panel, Gap(1, 1, 54), button: PointerEventData.InputButton.Middle);
             yield return null;
             require(draft.Orders.SequenceEqual(ordersBefore) && Balances(500, 100, 800, 800, 800),
                 "Return the assigned inventory item through the opposite edge.");
@@ -134,6 +134,15 @@ namespace ESportsClub.Club
             yield return null;
             require(draft.Orders.SequenceEqual(ordersBefore) && draft.UnassignedSpend == 0 &&
                 Balances(500, 100, 800, 800, 800), "Return the same pistol to its owner without a second charge.");
+            ClickFpsStoreItem(weapon, require, PointerEventData.InputButton.Right);
+            yield return null;
+            require(draft.Orders[purchase].to == -1 && draft.UnassignedSpend == 300 && !panel.Find("TempItem").gameObject.activeSelf,
+                "A right-click without dragging must still unassign the purchased pistol.");
+            DragEquipment(panel.Find($"Weapons/Scroll View/Viewport/Content/Inventory P250 {purchase}"),
+                panel.Find("Player/Player1"), button: PointerEventData.InputButton.Right);
+            yield return null;
+            require(draft.Orders.SequenceEqual(ordersBefore) && Balances(500, 100, 800, 800, 800),
+                "Right-dragging inventory assigns once and does not fire the unassign shortcut.");
             foreach (var step in CheckNames(panel, "FullName")) yield return step;
             Click(panel, "Swap guns");
             foreach (var step in Page("Partners")) yield return step;
@@ -416,10 +425,13 @@ namespace ESportsClub.Club
                 $"$1000/$650/$350, {end.FirstScore}-{end.SecondScore}, {playback.ElapsedTicks} ticks, unchanged slot.");
         }
 
-        private static void ClickFpsStoreItem(Transform item, Action<bool, string> require)
+        private static void ClickFpsStoreItem(Transform item, Action<bool, string> require,
+            PointerEventData.InputButton button = PointerEventData.InputButton.Left)
         {
             Canvas.ForceUpdateCanvases();
             var pointer = DraftPointerAt(item);
+            pointer.button = button;
+            pointer.pointerId = -1 - (int)button;
             var hit = pointer.pointerCurrentRaycast.gameObject;
             require(hit != null && ExecuteEvents.GetEventHandler<IPointerClickHandler>(hit) == item.gameObject,
                 "The shop pointer must reach " + item.name);
@@ -600,8 +612,9 @@ namespace ESportsClub.Club
             Transform Panel() => transform.Find("FPS Custom Equipment/Panel");
             Button Control(string path) => Panel().Find(path).GetComponent<Button>();
             void Press(string path) => ClickStandalone(Control(path));
-            void BuyFlash(int recipient) => DragEquipment(Panel().Find("Store/Scroll View/Viewport/Content/Store Flashbang"),
-                Panel().Find($"Player/Player{recipient}"));
+            void BuyFlash(int recipient, PointerEventData.InputButton button = PointerEventData.InputButton.Left) =>
+                DragEquipment(Panel().Find("Store/Scroll View/Viewport/Content/Store Flashbang"),
+                    Panel().Find($"Player/Player{recipient}"), button: button);
             string Cash(int player) => Panel().Find($"Player/Player{player}/money/money").GetComponent<Text>().text;
 
             IEnumerable OpenSnipers()
@@ -619,7 +632,7 @@ namespace ESportsClub.Club
             foreach (var step in OpenSnipers()) yield return step;
             var price = Awp().Find("Text").GetComponent<Text>();
             var originalPrice = price.color;
-            DragEquipment(Awp(), Panel().Find("Player/Player2"));
+            DragEquipment(Awp(), Panel().Find("Player/Player2"), button: PointerEventData.InputButton.Right);
             float deadline = Time.realtimeSinceStartup + 1f;
             while (price.color.g > originalPrice.g * .6f && Time.realtimeSinceStartup < deadline)
                 yield return null;
@@ -648,8 +661,18 @@ namespace ESportsClub.Club
             yield return null;
             Press("Store/Group/Toggle (7)");
             yield return null;
-            BuyFlash(1);
+            ClickFpsStoreItem(Panel().Find("Store/Scroll View/Viewport/Content/Store Flashbang"), require,
+                PointerEventData.InputButton.Right);
             yield return null;
+            var offer = Panel().parent.Find("Equipment confirmation/Animation");
+            require(offer != null && offer.Find("btn/Next buyer") != null && Cash(5) == "$800",
+                "A store right-click should offer team purchase without paying yet.");
+            ClickStandalone(offer.Find("btn/Cancel").GetComponent<Button>());
+            yield return null;
+            BuyFlash(1, PointerEventData.InputButton.Right);
+            yield return null;
+            require(Panel().parent.Find("Equipment confirmation") == null && Cash(1) == "$800" && Cash(5) == "$600",
+                "Right-dragging from the same row must give the flash without opening team purchase.");
             Press("BtnConfirm");
             yield return null;
             Plan("BuyTendency_Setting/ECO");
@@ -663,8 +686,10 @@ namespace ESportsClub.Club
 
             Press("Player/Player1");
             yield return null;
-            BuyFlash(2);
+            BuyFlash(2, PointerEventData.InputButton.Middle);
             yield return null;
+            require(Cash(1) == "$600" && Cash(2) == "$800" && Cash(5) == "$600",
+                "A middle-button gift charges the active buyer exactly once.");
             Press("Switcher/BtnWeapon");
             yield return null;
             Press("Weapons/Toggles/ToggleSecondary");
@@ -777,7 +802,8 @@ namespace ESportsClub.Club
                 $"{game.ElapsedTicks} ticks, {result.FirstScore}-{result.SecondScore}.");
         }
 
-        private static void DragEquipment(Transform source, Transform target, Vector2? blank = null, Action preview = null)
+        private static void DragEquipment(Transform source, Transform target, Vector2? blank = null, Action preview = null,
+            PointerEventData.InputButton button = PointerEventData.InputButton.Left)
         {
             Canvas.ForceUpdateCanvases();
             var camera = source.GetComponentInParent<Canvas>().worldCamera;
@@ -785,7 +811,8 @@ namespace ESportsClub.Club
                 RectTransformUtility.WorldToScreenPoint(camera, node.TransformPoint(((RectTransform)node).rect.center));
             var input = new PointerEventData(EventSystem.current)
             {
-                position = Center(source), pressPosition = Center(source), button = PointerEventData.InputButton.Left
+                position = Center(source), pressPosition = Center(source), button = button,
+                pointerId = -1 - (int)button, eligibleForClick = true
             };
             var hits = new List<RaycastResult>();
             EventSystem.current.RaycastAll(input, hits);
@@ -794,6 +821,8 @@ namespace ESportsClub.Club
             input.pointerCurrentRaycast = input.pointerPressRaycast = hits[0];
             input.pointerDrag = source.gameObject;
             ExecuteEvents.Execute(source.gameObject, input, ExecuteEvents.beginDragHandler);
+            if (input.eligibleForClick)
+                throw new InvalidOperationException($"{button} drag must consume the click on {source.name}.");
             input.dragging = true;
             input.position = blank ?? Center(target);
             EventSystem.current.RaycastAll(input, hits);
@@ -802,6 +831,16 @@ namespace ESportsClub.Club
                 throw new InvalidOperationException($"Cannot drop onto {target.name}, hit {hits.FirstOrDefault().gameObject?.name}.");
             input.pointerCurrentRaycast = hits[0];
             ExecuteEvents.Execute(source.gameObject, input, ExecuteEvents.dragHandler);
+            if (button == PointerEventData.InputButton.Right && preview != null)
+            {
+                // A second button released while the right button is held cannot drop the shared icon.
+                var other = new PointerEventData(EventSystem.current)
+                {
+                    position = input.position, pointerCurrentRaycast = hits[0], pointerPressRaycast = input.pointerPressRaycast,
+                    button = PointerEventData.InputButton.Left, pointerId = -1, dragging = true
+                };
+                ExecuteEvents.Execute(source.gameObject, other, ExecuteEvents.endDragHandler);
+            }
             preview?.Invoke();
             ExecuteEvents.Execute(source.gameObject, input, ExecuteEvents.endDragHandler);
             Debug.Log($"Standalone pointer drag {source.name} to {target.name}");

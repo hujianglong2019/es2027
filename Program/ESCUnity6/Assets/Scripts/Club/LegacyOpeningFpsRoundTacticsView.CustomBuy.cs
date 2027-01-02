@@ -165,6 +165,7 @@ namespace ESportsClub.Club
         private Text orderHeading;
         private readonly Button[] orderPlayers = new Button[5];
         private readonly RectTransform dragGhost;
+        private (int Pointer, PointerEventData.InputButton Button)? dragOwner;
         private readonly RectTransform[] players = new RectTransform[5];
         private readonly string[] names, fullNames;
         private readonly LegacyFpsEquipmentDraft draft;
@@ -1383,6 +1384,9 @@ namespace ESportsClub.Club
 
         private void Refresh()
         {
+            // Rebuilding a store tab can remove the original drag target before its release.
+            dragOwner = null;
+            dragGhost.gameObject.SetActive(false);
             int unused = draft.UnassignedSpend;
             title.text = storeOpen
                 ? Localize($"付款人 · {names[buyer]}", $"Buyer · {names[buyer]}")
@@ -1954,9 +1958,11 @@ namespace ESportsClub.Club
                         hint.text = instructions;
                 });
             }
+            bool OwnsDrag(PointerEventData pointer) =>
+                previousTitle != null && dragOwner == (pointer.pointerId, pointer.button);
             void Drag(PointerEventData pointer)
             {
-                if (previousTitle == null || pointer.button != PointerEventData.InputButton.Left)
+                if (!OwnsDrag(pointer))
                     return;
                 if (RectTransformUtility.ScreenPointToWorldPointInRectangle((RectTransform)dragGhost.parent, pointer.position,
                     pointer.pressEventCamera, out var position))
@@ -1998,9 +2004,11 @@ namespace ESportsClub.Club
             }
             BindEvent(EventTriggerType.BeginDrag, pointer =>
             {
-                if (pointer.button != PointerEventData.InputButton.Left)
-                    return;
+                // The original shop accepts all three mouse buttons. Only the initiating
+                // button may move or release the shared icon, and a drag is never a click.
                 pointer.eligibleForClick = false;
+                if (dragOwner.HasValue)
+                    return;
                 if (Shortfall() > 0)
                 {
                     var price = source.Find("Text").GetComponent<Text>();
@@ -2013,6 +2021,7 @@ namespace ESportsClub.Club
                         : Localize(" · 点击查看代购", " · Click to check team funds");
                     return;
                 }
+                dragOwner = (pointer.pointerId, pointer.button);
                 previousTitle = title.text;
                 if (listIcon != null)
                     listIcon.color = EmptySlot;
@@ -2026,8 +2035,9 @@ namespace ESportsClub.Club
             BindEvent(EventTriggerType.Drag, Drag);
             BindEvent(EventTriggerType.EndDrag, pointer =>
             {
-                if (previousTitle == null || pointer.button != PointerEventData.InputButton.Left)
+                if (!OwnsDrag(pointer))
                     return;
+                dragOwner = null;
                 dragGhost.gameObject.SetActive(false);
                 if (listIcon != null)
                     listIcon.color = Equipped;
@@ -2039,7 +2049,7 @@ namespace ESportsClub.Club
             });
             BindEvent(EventTriggerType.PointerClick, pointer =>
             {
-                if (pointer.dragging)
+                if (pointer.dragging || dragOwner.HasValue)
                     return;
                 if (AlreadyEquipped())
                 {
