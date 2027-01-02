@@ -30,6 +30,7 @@ namespace ESportsClub.Club
         }
 
         internal void OpenSponsors() => sponsors();
+        internal void OpenDetails() => details();
 
         internal void Bind(Transform parent, Action changed, Action<LegacyOpeningFpsMatchResult> review)
         {
@@ -129,7 +130,7 @@ namespace ESportsClub.Club
             // The light event ribbons otherwise erase white edition names and prize amounts.
             backdrop.color = new Color32(142, 155, 177, 255);
             Label(info, "BtnDetail/Text").text = Localize("赛事详情", "Cup details");
-            info.Find("BtnDetail").GetComponent<Button>().onClick.AddListener(() => details());
+            info.Find("BtnDetail").GetComponent<Button>().onClick.AddListener(OpenDetails);
 
             var prizes = info.Find("Bonus");
             prizes.gameObject.SetActive(rewards != null);

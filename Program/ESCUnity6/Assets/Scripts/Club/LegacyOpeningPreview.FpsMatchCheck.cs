@@ -546,6 +546,47 @@ namespace ESportsClub.Club
                 "Update two names between maps through the squad editor.");
         }
 
+        private IEnumerable CheckFpsOverviewCup(LegacyOpeningLeague.PlayerFixture fixture, Action<string> press,
+            Func<string, Button> button, Func<string, IEnumerable> capture, Action<bool, string> require)
+        {
+            var header = home.transform.Find("FPS Match Preparation/content/FPS Overview/overview");
+            var link = header.Find("cup").GetComponent<Button>();
+            string Caption(string path) => header.Find(path).GetComponent<Text>().text;
+            var labels = league.GetCupMatchLabels(fixture);
+            var day = home.CurrentDate;
+            var balance = league.Balance;
+            int sponsor = league.CupSponsors.Selected(fixture);
+            int? next = league.NextFpsSeriesMap(fixture);
+            require(fixture.CompetitionId == 1004 && Caption("matchHolder") == "BO3" &&
+                Caption("competitionPhase") == labels.Round && Caption("cup/Name") == labels.Name &&
+                link.transform.Find("Icon").GetComponent<Image>().sprite.name == "regional_10_bg_10" &&
+                Caption("cupScore1") == "1" && Caption("cupScore2") == "1" &&
+                !header.Find("score").gameObject.activeSelf && !header.Find("competitionName").gameObject.activeSelf,
+                "Use the original cup badge and the split 1–1 score for the Cruise Challenge decider.");
+            ClickStandalone(link);
+            yield return null;
+            var cup = button("Close Club Cup").transform.parent;
+            require(cup.GetComponentsInChildren<Text>(true).Single(t => t.name == "Cup Dates").text
+                .Contains((fixture.SeasonId / 1000000).ToString()), "Open the fixture's own cup edition.");
+            press("Cup Schedule Tab");
+            yield return null;
+            foreach (var step in capture("OverviewDraw")) yield return step;
+            require(cup.GetComponentsInChildren<Text>().Single(t => t.name == "Cup Schedule Name").text == labels.Name,
+                "Open the selected draw directly from the pregame overview.");
+            press("Cup Schedule Prizes");
+            yield return null;
+            foreach (var step in capture("OverviewPrizes")) yield return step;
+            var champion = cup.GetComponentsInChildren<Transform>().Single(row => row.name == "Cup Prize Band 1");
+            require(champion.Find("FirstBonus").GetComponent<Text>().text == LegacyTitleGameSettings.FormatMoney(30000),
+                "Cup 1004 pays 50 percent of its 60,000 pool for first place.");
+            press("Close Club Cup");
+            yield return null;
+            require(link.isActiveAndEnabled && button("Close Club Cup") == null && home.CurrentDate == day &&
+                league.Balance == balance && league.NextFpsSeriesMap(fixture) == next &&
+                league.CupSponsors.Selected(fixture) == sponsor && !league.CupSponsors.CanSelect(fixture) &&
+                league.GetFpsSeriesScore(fixture) == (1, 1), "Restore the overview without settling or unlocking the series.");
+        }
+
         private IEnumerable CheckFpsBonusTab(LegacyOpeningLeague.PlayerFixture fixture, Action<string> press,
             Func<string, Button> button, Func<string, IEnumerable> capture, Action<bool, string> require)
         {
@@ -572,6 +613,8 @@ namespace ESportsClub.Club
                     foreach (var step in InspectPregameClubs(record, fixture, press, button, capture, require, cupRecord: true))
                         yield return step;
                 }
+                else if (tab == "Overview")
+                    foreach (var step in CheckFpsOverviewCup(fixture, press, button, capture, require)) yield return step;
                 var active = (RectTransform)button("FPS " + tab + " Tab").transform;
                 var marker = (RectTransform)active.parent.Find("Btn_Select");
                 require(Vector2.Distance(active.anchoredPosition, marker.anchoredPosition) < 1f, "Wrong FPS tab highlight.");

@@ -307,12 +307,13 @@ namespace ESportsClub.Club
             var matchDate = Label(title, "timeDay");
             FitCaption(matchDate, FormatDate(fixture.Date), matchDate.fontSize);
             Label(title, "timeHour").text = fixture.Date.ToString("HH:mm", CultureInfo.InvariantCulture);
+            // EMMatch.holdTypeText displays the game system, not the prefab's sample venue.
+            Label(title, "matchHolder").text = $"BO{fixture.BestOf}";
             var (blue, red) = league.GetFpsSeriesScore(fixture);
             string gameNumber = $"{blue + red + 1}/{fixture.BestOf}";
             FitCaption(Label(title, "MatchCount"), Localize($"第{gameNumber}场", $"Game {gameNumber}"), 19);
             Label(title, "score").text = $"{blue} : {red}";
-            title.Find("cupScore1").gameObject.SetActive(false);
-            title.Find("cupScore2").gameObject.SetActive(false);
+            BindOverviewCup(title, cup, blue, red);
             if (fixture.IsPromotionPlayoff)
             {
                 var ranks = league.GetFpsPlayoffRanks(fixture);
@@ -942,6 +943,51 @@ namespace ESportsClub.Club
                 int xp = league.FpsTactics.Experience(selected);
                 FitCaption(title, Localize($"{name} · 战术经验 {xp}", $"{name} · {xp} tactic XP"), 21);
             };
+        }
+
+        private static void BindOverviewCup(Transform title, LegacyOpeningFpsCupView cup, int first, int second)
+        {
+            // UICompetitionScheduleItem.ShowCup uses the two scores beside VS and
+            // UIPerGameOverviewFps links its cup badge to UICupIcon.OpenUICup.
+            var link = title.Find("cup").GetComponent<Button>();
+            link.gameObject.SetActive(cup != null);
+            title.Find("competitionName").gameObject.SetActive(cup == null);
+            title.Find("score").gameObject.SetActive(cup == null);
+            title.Find("cupScore1").gameObject.SetActive(cup != null);
+            title.Find("cupScore2").gameObject.SetActive(cup != null);
+            if (cup == null) return;
+            Label(title, "cupScore1").text = first.ToString();
+            Label(title, "cupScore2").text = second.ToString();
+
+            // Share the edition already bound to the Cup tab, including its localized name.
+            var info = cup.Root.transform.Find("CupInfo");
+            var icon = link.transform.Find("Icon").GetComponent<Image>();
+            icon.sprite = info.GetComponent<Image>().sprite;
+            icon.enabled = icon.sprite != null;
+            var name = Label(link.transform, "Name");
+            name.text = Label(info, "CupName").text;
+            name.raycastTarget = false;
+            // Keep the badge and its caption clear of the first club link starting at x=217.
+            var area = (RectTransform)link.transform;
+            area.anchoredPosition = new Vector2(105, -52);
+            area.sizeDelta = new Vector2(208, 102);
+            icon.rectTransform.anchoredPosition = new Vector2(-50, 0);
+            name.rectTransform.anchoredPosition = new Vector2(416, 71);
+            var phase = Label(title, "competitionPhase");
+            var action = Label(title, "competitionRound");
+            foreach (var caption in new[] { phase, action })
+            {
+                caption.rectTransform.sizeDelta = new Vector2(112, 28);
+                caption.rectTransform.anchoredPosition = new Vector2(152, caption == phase ? -37 : -67);
+                caption.raycastTarget = false;
+                FitCaption(caption, caption == phase ? phase.text : Localize("赛事详情", "Cup details"), 18);
+            }
+            action.color = new Color32(255, 210, 104, 255);
+            link.targetGraphic = icon;
+            link.onClick.AddListener(() =>
+            {
+                if (link.isActiveAndEnabled && link.IsInteractable()) cup.OpenDetails();
+            });
         }
 
         private static string PlayoffRank(int rank) => Localize($"第{rank}名", $"#{rank}");

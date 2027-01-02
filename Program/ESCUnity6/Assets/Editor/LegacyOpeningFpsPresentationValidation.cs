@@ -122,6 +122,12 @@ namespace ESportsClub.Editor
                     league.GetDuePlayerFixture(fixture.Date, _ => false) == fixture,
                     "Reopening the same match must preserve the scheduled fixture without settling it.");
                 var preview = prep.Find("content/FPS Overview");
+                var header = preview.Find("overview");
+                Require(!fixture.IsCup && !header.Find("cup").gameObject.activeSelf &&
+                    !header.Find("cupScore1").gameObject.activeSelf && !header.Find("cupScore2").gameObject.activeSelf &&
+                    header.Find("score").gameObject.activeInHierarchy && header.Find("competitionName").gameObject.activeInHierarchy &&
+                    header.Find("matchHolder").GetComponent<Text>().text == $"BO{fixture.BestOf}",
+                    "A regular FPS overview keeps the single score, competition name and actual match format.");
                 var media = preview.Find("MediaPrediction/MediaPrediction/Viewport/Content/Item");
                 var opponent = (LegacyOpeningLeague.LeagueTeam)InvokeRegionalCup(league, "GetMatchTeam", fixture.Team2Id);
                 string mediaText = media?.Find("mediaContent").GetComponent<Text>().text ?? "";
