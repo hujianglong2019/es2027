@@ -290,10 +290,14 @@ namespace ESportsClub.Editor
                     int beforeUnderstanding = (int)Call(Career(), "HeroUnderstanding", 1);
                     PointerClick(InterviewAdvance);
                     yield return null;
-                    PointerClick(StoryAdvance);
-                    yield return null;
-                    PointerClick(StoryAdvance);
-                    yield return null;
+                    // A click while the subtitle is typing completes that line only.
+                    for (int clicks = 0; Node("action") != "TrainingPlan"; clicks++)
+                    {
+                        Require(clicks < 4 && Node("id") is "calendar:train:start00" or "calendar:train:start01",
+                            "Leave both morning lines before opening the paid day's training plan.");
+                        PointerClick(StoryAdvance);
+                        yield return null;
+                    }
                     PointerClick("Confirm Player Career Training Plan");
                     yield return null;
                     PointerClick("Select Player Career Training Hero 1");

@@ -56,7 +56,11 @@ namespace ESportsClub.Editor
                 Reach(career, April16.AddDays(13), "PracticeLineup", path);
                 Require(Read<string>(Read<object>(career, "ActivePracticeOpponent"), "name") == "CrazyPink",
                     "The 29 April mandatory match must use the real CrazyPink roster.");
-                VerifyNativeDefeat(career, path);
+                // Rule 9 now wins the former loss fixture. Exercise both outcomes from this same pre-match save.
+                string beforeMatch = File.ReadAllText(path);
+                VerifyNativeResult(career, path, 1, won: true);
+                File.WriteAllText(path, beforeMatch);
+                VerifyNativeResult(Load(path), path, 2, won: false);
                 VerifyGrownVictory(path);
                 Debug.Log("April player career passed. Original daily training, livestream, CrazyPink, and next date reloaded.");
             }
@@ -154,32 +158,40 @@ namespace ESportsClub.Editor
             }
         }
 
-        private static int PreparePreliminary(object career)
+        private static int PreparePreliminary(object career, int randomState = 1)
         {
             Do(career, "ConfirmPracticeLineup");
             Do(career, "EnterPracticeTutorial");
             Do(career, "BeginPracticeDraft", 1729);
             for (int turn = 0; turn < 16; turn++)
                 Do(career, "AdvancePracticeDraft");
-            UnityEngine.Random.InitState(1);
+            UnityEngine.Random.InitState(randomState);
             for (int step = 0; step < 3; step++)
                 Do(career, "AdvancePracticePreparation");
             return (int)Call(career, "PreparePracticeSimulationSeed");
         }
 
-        private static void VerifyNativeDefeat(object career, string path)
+        private static void VerifyNativeResult(object career, string path, int randomState, bool won)
         {
-            int seed = PreparePreliminary(career);
+            int seed = PreparePreliminary(career, randomState);
             career = Load(path);
             var match = Qualifier.GetMethod("OpenMatch", Static).Invoke(null, new[] { career, (object)seed });
             Require(Read<LegacyOpeningMobaMatchInput>(match, "Input").Opponent.Starters
                 .Select(p => p.MemberId).SequenceEqual(Enumerable.Range(9002001, 5).Select(id => -id)),
                 "CrazyPink's original five roles must reach the native BO1.");
             var (encounters, _, _) = LegacyCareerPracticeMatchValidation.ResolveMatch(match);
-            Require(Read<LegacyMobaMatchClock.Finish>(match, "Result").WinnerSide == 1 && encounters.Count > 0,
-                "The unmodified CrazyPink matchup must complete its witnessed defeat through native chess.");
+            var result = Read<LegacyMobaMatchClock.Finish>(match, "Result");
+            Debug.Log($"CrazyPink original lineup, seed {seed}, side {result.WinnerSide}, {result.Reason}, " +
+                $"{encounters.Count} encounters, tick {Read<int>(match, "TickCount")}.");
+            Require(result.WinnerSide == (won ? 0 : 1) && encounters.Count > 0,
+                $"The unmodified CrazyPink matchup must finish its witnessed {(won ? "win" : "loss")} through native chess.");
             int money = Read<int>(career, "Money");
             Do(career, "RecordPracticeResult", match);
+            if (won)
+            {
+                CheckWinnerContinuation(path, money);
+                return;
+            }
             career = Load(path);
             Require(Node(career, "id") == "april:prelim:loss:2" && Read<int>(career, "Money") == money &&
                 Read<string>(career, "QualifierTitle") == "城市16强",
