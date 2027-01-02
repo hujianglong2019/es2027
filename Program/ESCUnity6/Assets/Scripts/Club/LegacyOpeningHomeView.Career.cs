@@ -15,8 +15,17 @@ namespace ESportsClub.Club
         // must not be bypassed just because a shortcut is used instead of a click.
         internal bool TogglePauseFromKeyboard()
         {
-            if (!isActiveAndEnabled || (!PauseOpen && !CanBrowsePages))
+            if (!isActiveAndEnabled)
                 return false;
+            if (!PauseOpen)
+            {
+                if (managerTutorial != null && managerTutorial.BlocksInput)
+                    return false;
+                if (pregame != null && pregame.TryCloseLineupLayer())
+                    return true;
+                if (!CanBrowsePages)
+                    return false;
+            }
             var button = PauseOpen ? resumeButton : pauseButton;
             var events = UnityEngine.EventSystems.EventSystem.current;
             if (button == null || !button.isActiveAndEnabled || !button.IsInteractable() || events == null)

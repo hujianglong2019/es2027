@@ -15,6 +15,12 @@ namespace ESportsClub.Club
 
         private static IEnumerable OpenMobaProfileContract(Transform profile, Action<bool, string> require)
         {
+            var overview = profile.GetComponentInChildren<LegacyOpeningPlayerDetail>().TutorialOverviewTab;
+            if (overview.isActiveAndEnabled && overview.IsInteractable())
+            {
+                ClickStandalone(overview);
+                yield return null;
+            }
             var renewal = MobaProfileRenewal(profile);
             require(renewal != null && renewal.IsInteractable() && !renewal.transform.parent.parent.Find("Cover").gameObject.activeSelf,
                 "The own-player profile needs an accessible contract button.");
