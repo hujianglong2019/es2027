@@ -228,6 +228,14 @@ namespace ESportsClub.Editor
             var fixture = league.GetDuePlayerFixture(day, _ => false);
             Require(fixture != null, $"An original FPS fixture must be due on {day:yyyy-MM-dd}.");
             var (player, opponent) = league.GetFpsLineups(fixture);
+            var injuries = ReadRegionalCup(league, "Injuries");
+            InvokeRegionalCup(injuries, "AdvanceTo", day.Date);
+            (float Mental, float Physical) Fitness(int id)
+            {
+                var health = InvokeRegionalCup(injuries, "GetHealth", id);
+                return ((float)ReadRegionalCup(health, "Mental"), (float)ReadRegionalCup(health, "Physical"));
+            }
+            var beforeMatch = player.ToDictionary(member => member.Id, member => Fitness(member.Id));
             LegacyFpsStarter[] Side(System.Collections.Generic.IEnumerable<LegacyOpeningLeague.LeagueMember> members) =>
                 members.Select(member => new LegacyFpsStarter(member.Id, member.Draft.PlayerIdentity.Nickname, member.Draft.Abilities)).ToArray();
             var firstSide = Side(player);
@@ -262,6 +270,23 @@ namespace ESportsClub.Editor
                 league.TryRecordFpsMatch(fixture, seed, frame.FirstScore, frame.SecondScore, input.MapId, replay, statistics) &&
                 !league.TryRecordFpsMatch(fixture, seed, frame.FirstScore, frame.SecondScore),
                 "The native final may settle the correct FPS fixture only once, on an original map.");
+            // This career plays the original friendlies and ASL2. Check both axes independently of the model.
+            Require(fixture.IsFriendly || fixture.CompetitionId == 31, "Expected the level-two FPS league.");
+            foreach (var member in player)
+            {
+                var before = beforeMatch[member.Id];
+                var now = Fitness(member.Id);
+                float ageFactor = Mathf.Clamp01(1f - .2f * (day.Year - member.Draft.PlayerIdentity.BirthDate.Year - 23));
+                float Remaining(float value, float endurance)
+                {
+                    float cost = fixture.IsFriendly ? 1.5f - endurance * ageFactor * .01f :
+                        10f - 6f * endurance * ageFactor * .01f;
+                    return Mathf.Max(0f, value - cost);
+                }
+                Require(Mathf.Abs(now.Mental - Remaining(before.Mental, member.Draft.MentalEndurance)) < .0001f &&
+                    Mathf.Abs(now.Physical - Remaining(before.Physical, member.Draft.BodyEndurance)) < .0001f,
+                    "A native FPS result must debit both conditions once, never on an invalid map or a repeated result.");
+            }
             if (statistics != null)
                 foreach (var pair in frame.Players.Zip(statistics.Players, (live, saved) => (live, saved)))
                     Require(pair.saved.HasAwpStats && pair.live.AwpShots == pair.saved.AwpShots && pair.live.AwpHits == pair.saved.AwpHits &&

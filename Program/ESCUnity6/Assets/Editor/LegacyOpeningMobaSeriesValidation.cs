@@ -258,13 +258,21 @@ namespace ESportsClub.Editor
                 returned.ActiveSkillEffectId == injured.SelectedSkillEffectId &&
                 returned.Abilities.SequenceEqual(preview.CreateMatchInput(1729).Player.Starters[lane].Abilities),
                 "Starting the injured reserve again at Poor morale must lower mastery and restore the selected effect.");
+            var finalFive = league.Teams.Single(team => team.Id == fixture.Team1Id).Members.Take(5).ToArray();
+            var before = finalFive.ToDictionary(member => member.Id, member => Physical(member.Id));
+            float Expected(LegacyOpeningLeague.LeagueMember member)
+            {
+                int age = fixture.Date.Year - member.Draft.PlayerIdentity.BirthDate.Year;
+                float endurance = member.Draft.BodyEndurance * Math.Max(0f, 1f - .2f * Math.Max(0, age - 23));
+                return Math.Max(0f, before[member.Id] - (4f + 6f * (100f - endurance) / 100f));
+            }
             Play(second);
-            int age = fixture.Date.Year - retained.Draft.PlayerIdentity.BirthDate.Year;
-            float endurance = retained.Draft.BodyEndurance * Math.Max(0f, 1f - 0.2f * Math.Max(0, age - 23));
-            float once = 100f - (4f + 6f * (100f - endurance) / 100f);
+            // EMTeam.EndMatch iterates members[0..4] once after the series is decided.
             Require(InTreatment() && second.Player.Starters[lane].MemberId == reserve.Id && league.GetMobaResult(fixture) != null &&
-                Physical(outgoing) < 100f && Physical(reserve.Id) < 100f && Math.Abs(Physical(retained.Id) - once) < 0.0001f,
-                "Settling the series must charge both rotated players and charge the retained starter only once.");
+                finalFive.Length == 5 && before.ContainsKey(reserve.Id) && before.ContainsKey(retained.Id) &&
+                !before.ContainsKey(outgoing) && Physical(outgoing) == 100f &&
+                finalFive.All(member => Math.Abs(Physical(member.Id) - Expected(member)) < .0001f),
+                "The five final starters pay once. The withdrawn first-game starter retains his fitness.");
         }
 
         private static LegacyOpeningMobaMatchInput CompleteDraft(LegacyOpeningMobaDraft draft, int seed = 1729)

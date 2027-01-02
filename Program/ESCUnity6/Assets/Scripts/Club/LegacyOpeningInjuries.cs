@@ -312,15 +312,11 @@ namespace ESportsClub.Club
                 return;
             AdvanceTo(matchDay);
             int level = fixture.IsFriendly || fixture.IsCup ? 0 : league.LeagueOptions.Single(option => option.Id == fixture.CompetitionId).Level;
-            var roster = league.AllPlayerMembers.ToDictionary(member => member.Id);
             var rules = Rules.Value;
-            // A series can use a different lineup in each game, including before a checkpoint reload.
-            var participants = league.GetMobaGames(fixture).Where(game => game.Statistics != null)
-                .SelectMany(game => game.Statistics.Player).Select(player => player.MemberId).Distinct();
-            foreach (int memberId in participants)
+            // EMMatch.SimMatch waits for a series winner. EMTeam.EndMatch spends fitness
+            // for the five starters at that moment, unlike first-appearance bonuses and morale.
+            foreach (var member in league.PlayerTeam.Members.Take(5))
             {
-                if (!roster.TryGetValue(memberId, out var member))
-                    continue;
                 var state = players.TryGetValue(member.Id, out var stored) ? stored : new PlayerState(member.Id);
                 int age = matchDay.Year - member.Draft.PlayerIdentity.BirthDate.Year;
                 float ageFactor = age < 24 ? 1f : Math.Max(0f, 1f - 0.2f * (age - 23));

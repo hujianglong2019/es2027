@@ -712,6 +712,7 @@ namespace ESportsClub.Club
             int uses = league.CupSponsors.Active(0).Remaining;
             long bonus = lineup.Where(row => row.FirstMap > 0).Sum(row => row.Bonus) + reserve.Bonus;
             var before = league.AllPlayerMembers.ToDictionary(m => m.Id, m => league.TeamRelations.GetBaseMorale(m.Id));
+            var fitness = league.AllPlayerMembers.ToDictionary(m => m.Id, m => league.Injuries.GetHealth(m.Id));
             press("FPS Bonus Tab");
             yield return null;
             press("Bonus Player " + reserve.Member.Id);
@@ -749,6 +750,23 @@ namespace ESportsClub.Club
                 result.Statistics.Players.Any(p => p.Side == 0 && p.MemberId == reserve.Member.Id) &&
                 !result.Statistics.Players.Any(p => p.Side == 0 && p.MemberId == outgoing.Member.Id) &&
                 league.NextFpsSeriesMap(match) == null, "The live map must use the confirmed replacement.");
+            var starters = result.Statistics.Players.Where(p => p.Side == 0).Select(p => p.MemberId).ToHashSet();
+            void CheckCondition(LegacyOpeningLeague state)
+            {
+                foreach (var member in state.AllPlayerMembers)
+                {
+                    var original = fitness[member.Id];
+                    var health = state.Injuries.GetHealth(member.Id);
+                    int age = day.Year - member.Draft.PlayerIdentity.BirthDate.Year;
+                    float factor = Mathf.Clamp01(1 - .2f * (age - 23));
+                    // CfgMatchConsume[0] for a cup or friendly, once even in a BO3.
+                    float Cost(float endurance) => starters.Contains(member.Id) ? 1.5f - endurance * factor / 100f : 0f;
+                    require(Mathf.Approximately(health.Mental, Mathf.Max(0, original.Mental - Cost(member.Draft.MentalEndurance))) &&
+                        Mathf.Approximately(health.Physical, Mathf.Max(0, original.Physical - Cost(member.Draft.BodyEndurance))),
+                        "Spend both fitness costs exactly once for the five decider starters, including the replacement.");
+                }
+            }
+            CheckCondition(league);
             bool won = result.WinnerTeamId == match.Team1Id;
             if (result.SeriesMorale)
             {
@@ -882,6 +900,7 @@ namespace ESportsClub.Club
                 league.Balance == balance + bill.Net && league.MatchMail.EarnedCredit == credit + 3 &&
                 !league.MatchMail.TryAcknowledgeOn(pending, day), "Settle the three-map final bill exactly once.");
             var restored = recoverySave.Load().Restore().League;
+            CheckCondition(restored);
             var letter = Receipt(restored);
             var saved = restored.GetFpsMatchResult(restored.MatchMail.FindFixture(letter));
             require(!letter.Pending && !restored.MatchMail.TryAcknowledgeOn(letter, day) &&
@@ -935,15 +954,21 @@ namespace ESportsClub.Club
             require(friendly?.IsFriendly == true && state.TryRecordFpsMatch(friendly, 1729, 16, 9) &&
                 sponsors.Active(0).Remaining == uses, "Play the same-day friendly without consuming a cup contract.");
             var semi = Due(semiDay);
+            var rested = state.PlayerTeam.Members.Take(5).ToDictionary(m => m.Id, m => state.Injuries.GetHealth(m.Id));
+            bool SameFitness() => rested.All(pair =>
+            {
+                var current = state.Injuries.GetHealth(pair.Key);
+                return current.Mental == pair.Value.Mental && current.Physical == pair.Value.Physical;
+            });
             int[] maps = { 1, 2, 3 };
             require(semi?.CompetitionId == cupId && state.TrySetFpsSeriesMaps(semi, maps) &&
                 state.TryRecordFpsMatch(semi, 1729, 16, 9, 1) && state.TryRecordFpsMatch(semi, 1730, 9, 16, 2) &&
-                Due(finalDay) == null, "A split semifinal must leave the final unseeded.");
+                Due(finalDay) == null && SameFitness(), "A split semifinal cannot seed the final or charge fitness yet.");
             static LegacyOpeningLeague Restore(string json) =>
                 JsonUtility.FromJson<LegacyOpeningSave.Checkpoint>(json).Restore().League;
             state = Restore(JsonUtility.ToJson(state.CaptureCheckpoint(semiDay)));
             semi = Due(semiDay);
-            require(semi?.CompetitionId == cupId && state.GetFpsSeriesScore(semi) == (1, 1) &&
+            require(SameFitness() && semi?.CompetitionId == cupId && state.GetFpsSeriesScore(semi) == (1, 1) &&
                 state.CupSponsors.Selected(semi) == 0 && !state.CupSponsors.TrySelect(semi, -1) &&
                 state.TryRecordFpsMatch(semi, 1731, 16, 9, 3), "Resume the locked semifinal and reach the final.");
             var final = Due(finalDay);

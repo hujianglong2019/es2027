@@ -571,6 +571,7 @@ namespace ESportsClub.Club
             FpsTactics.AwardMapExperience(fixture, seed, mapId);
             if (GetFpsMatchResult(fixture) != null)
             {
+                Injuries.RecordSeries(fixture);
                 MatchMail.RecordResult(fixture);
                 if (fixture.IsWorldCup)
                     RecordWorldCupPlayerResult(fixture);
