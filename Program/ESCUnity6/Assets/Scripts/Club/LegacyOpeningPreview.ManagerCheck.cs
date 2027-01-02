@@ -1039,6 +1039,36 @@ namespace ESportsClub.Club
                 Debug.Log("Standalone market " + kind + " " + string.Join("|", labels));
                 if (kind == "League")
                 {
+                    var selected = list.value;
+                    var first = home.GetComponentsInChildren<Button>().First(b => b.name == "Contract Candidate");
+                    foreach (var control in new[] { first.transform, list.transform })
+                    {
+                        press("Market Conditions");
+                        yield return null;
+                        press("Market Abilities");
+                        yield return null;
+                        require(home.GetComponentsInChildren<Button>().Any(b => b.name == "Choose Ability 0") &&
+                            !home.GetComponentsInChildren<Button>().Any(b => b.name == "Choose Market Age"),
+                            "Switch filter menus in one click without stacking them.");
+                        var rect = (RectTransform)control;
+                        var camera = rect.GetComponentInParent<Canvas>().worldCamera;
+                        var pointer = new PointerEventData(EventSystem.current)
+                        {
+                            button = PointerEventData.InputButton.Left,
+                            position = RectTransformUtility.WorldToScreenPoint(camera, rect.TransformPoint(rect.rect.center))
+                        };
+                        var hits = new System.Collections.Generic.List<RaycastResult>();
+                        EventSystem.current.RaycastAll(pointer, hits);
+                        require(hits.Count > 0 && hits[0].gameObject.name == "Dismiss Market Menu",
+                            "The first click above the player or the league field must only close the menu.");
+                        ExecuteEvents.Execute(hits[0].gameObject, pointer, ExecuteEvents.pointerClickHandler);
+                        yield return null;
+                        require(list == RuleList() && list.value == selected && list.transform.Find("Dropdown List") == null &&
+                            !home.GetComponentsInChildren<Button>().Any(b => b.name is "Choose Ability 0" or
+                                "Dismiss Market Menu" or "Close Listed Profile") && first.isActiveAndEnabled,
+                            "Keep the drafted rule and player list unchanged until the second click.");
+                    }
+                    foreach (var step in Capture("MenuDismissed")) yield return step;
                     var divisions = league.TransferDivisions().ToDictionary(d => d.LeagueId);
                     Debug.Log("Standalone market IDs " + string.Join(",", league.MarketLeagueIds));
                     require(labels.Length == (league.GameType == LegacyOpeningConfig.Game.FPS ? 16 : 20) &&
@@ -1110,8 +1140,7 @@ namespace ESportsClub.Club
             float position = sheet.verticalNormalizedPosition;
             ClickStandalone(link);
             foreach (var step in Capture(stage + "League")) yield return step;
-            var root = name.GetComponentInParent<Canvas>().rootCanvas.transform;
-            var frame = root.Find("Player League Details/Player Competition");
+            var frame = home.transform.Find("Player League Details/Player Competition");
             var page = frame.Find("League Standings");
             var table = page.Find("Home/TeamRank/Rank").GetComponent<ScrollRect>().content;
             var names = current.Table.Rows.Select((row, i) => table.Find("Standing " + (i + 1) + "/clubicon/Team")
@@ -1120,6 +1149,21 @@ namespace ESportsClub.Club
                 frame.Find("UICenter/Title/Player League Title").GetComponent<Text>().text == definition.LeagueAbbreviation &&
                 !current.Table.Rows.Any(row => row.IsPlayer) && current.Table.Rows.Any(row => row.TeamId == rival.TeamId),
                 "Show this league's full table and block the market while it is displayed.");
+            int place = current.Table.Rows.Single(row => row.TeamId == rival.TeamId).Rank;
+            var club = table.Find($"Standing {place}/clubicon/Team").GetComponent<Button>();
+            var selectedClub = current.Teams.Single(item => item.Id == rival.TeamId);
+            ClickStandalone(club);
+            foreach (var step in Capture(stage + "Team")) yield return step;
+            require(!frame.gameObject.activeInHierarchy && !profile.IsInteractable() &&
+                home.GetComponentsInChildren<Text>().Single(t => t.name == "Team Home Title").text
+                    .Contains(LegacyTitleGameSettings.FormatDate(day)) &&
+                selectedClub.Members.Select((player, i) => button("Team Member " + i).transform.Find("person/nickname")
+                    .GetComponent<Text>().text == player.Draft.PlayerIdentity.Nickname).All(matches => matches),
+                "The registered team link must open today's roster instead of reporting an unregistered club.");
+            press("Close Team Home");
+            yield return null;
+            require(club.IsInteractable() && frame.gameObject.activeInHierarchy && !link.IsInteractable() &&
+                button("Close Team Home") == null, "Return to the selected league before returning to the market.");
             if (current.Table.SettledMatches > 0)
             {
                 require(current.Table.SettledMatches == current.Fixtures.Count &&

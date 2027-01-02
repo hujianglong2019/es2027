@@ -205,9 +205,10 @@ namespace ESportsClub.Club
         {
             if (closeClub != null || !source.isActiveAndEnabled || !source.IsInteractable()) return;
             LegacyTitleSettingsView.PlayClick();
-            // Resolve the row at click time because the same panel is reused across rounds and seasons.
+            // A read-only player profile is also used outside Home. As with the leader list,
+            // let the live club date take priority and otherwise keep the displayed split's date.
             closeClub = LegacyOpeningCupView.OpenClubLink(source, root.parent, "League Team", league,
-                archive ? default : throughDate, standings.Rows[slot].TeamId, null, () => closeClub = null);
+                throughDate, standings.Rows[slot].TeamId, null, () => closeClub = null);
             if (closeClub == null)
                 coverage.text = Localize("该战队当前未注册。", "This team is not currently registered.");
         }

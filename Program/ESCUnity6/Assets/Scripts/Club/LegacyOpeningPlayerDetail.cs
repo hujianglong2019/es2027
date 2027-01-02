@@ -124,8 +124,11 @@ namespace ESportsClub.Club
                 label.GetComponentInParent<ScrollRect>().StopMovement();
                 LegacyTitleSettingsView.PlayClick();
                 var controls = LegacyOpeningFreeMarketView.ProfileControls(host);
-                var canvas = host.GetComponentInParent<Canvas>().rootCanvas.transform;
-                ShowProfileLeague(league, competition, member.TeamId, day, controls, canvas, font);
+                // Keep nested club links attached to the live date and identity save callback.
+                var home = host.GetComponentInParent<LegacyOpeningHomeView>();
+                var parent = home != null && home.transform != host
+                    ? home.transform : host.GetComponentInParent<Canvas>().rootCanvas.transform;
+                ShowProfileLeague(league, competition, member.TeamId, day, controls, parent, font);
             });
         }
 

@@ -17,6 +17,7 @@ namespace ESportsClub.Club
     {
         private readonly RectTransform marketBody;
         private RectTransform originalMarket, results, rules, openMarketMenu, marketOfferHint;
+        private RectTransform marketMenuDismiss;
         private bool includeUnlisted;
         private const float RowHeight = 60;
         private ScrollRect marketScroll;
@@ -91,6 +92,16 @@ namespace ESportsClub.Club
             caption.resizeTextForBestFit = true;
             caption.horizontalOverflow = HorizontalWrapMode.Wrap;
             caption.verticalOverflow = VerticalWrapMode.Truncate;
+        }
+
+        // Leave just the two menu buttons clickable so switching lists takes one click.
+        private sealed class MarketMenuDismissArea : MonoBehaviour, ICanvasRaycastFilter
+        {
+            internal RectTransform Conditions, Abilities;
+
+            public bool IsRaycastLocationValid(Vector2 point, Camera camera) =>
+                !RectTransformUtility.RectangleContainsScreenPoint(Conditions, point, camera) &&
+                !RectTransformUtility.RectangleContainsScreenPoint(Abilities, point, camera);
         }
 
         private void BuildPlayerMarket()
@@ -194,6 +205,16 @@ namespace ESportsClub.Club
             }
             MoreOrder(ListingOrder.Default, "默认排序", "Default", .417f);
             MoreOrder(ListingOrder.Styles, "风格数", "Styles", .534f);
+            marketMenuDismiss = Rect("Dismiss Market Menu", originalMarket, 0, 0, 1, 1);
+            marketMenuDismiss.gameObject.SetActive(false);
+            var shade = Tint(marketMenuDismiss, Color.clear);
+            var dismiss = marketMenuDismiss.gameObject.AddComponent<Button>();
+            dismiss.targetGraphic = shade;
+            dismiss.navigation = new Navigation { mode = Navigation.Mode.None };
+            dismiss.onClick.AddListener(HideMarketMenu);
+            var area = marketMenuDismiss.gameObject.AddComponent<MarketMenuDismissArea>();
+            area.Conditions = (RectTransform)strip.Find("condition");
+            area.Abilities = (RectTransform)strip.Find("attribute");
             void Menu(string key, bool abilities)
             {
                 var target = strip.Find(key);
@@ -211,6 +232,13 @@ namespace ESportsClub.Club
                     // Keep the original menu outside Filter's clipping mask.
                     if (menu.parent != originalMarket)
                         menu.SetParent(originalMarket, true);
+                    // Match the transfer window's backdrop despite the scaled player panel.
+                    // Consume the outside click before it can open a rule dropdown or select a player.
+                    Vector2 Local(Vector2 corner) => originalMarket.InverseTransformPoint(root.TransformPoint(corner));
+                    marketMenuDismiss.offsetMin = Local(root.rect.min) - originalMarket.rect.min;
+                    marketMenuDismiss.offsetMax = Local(root.rect.max) - originalMarket.rect.max;
+                    marketMenuDismiss.SetAsLastSibling();
+                    marketMenuDismiss.gameObject.SetActive(true);
                     openMarketMenu = menu;
                     menu.SetAsLastSibling();
                     menu.gameObject.SetActive(true);
@@ -238,6 +266,8 @@ namespace ESportsClub.Club
 
         private void HideMarketMenu()
         {
+            if (marketMenuDismiss != null)
+                marketMenuDismiss.gameObject.SetActive(false);
             if (openMarketMenu != null)
                 openMarketMenu.gameObject.SetActive(false);
             openMarketMenu = null;
