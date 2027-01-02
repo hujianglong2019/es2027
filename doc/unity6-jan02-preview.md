@@ -1,5 +1,13 @@
 # 1 月 2 日 Win64 阶段试玩
 
+## 16:16 版　原版故事档在经理入口导入
+
+[普通程序](../Program/ESCUnity6/Builds/Preview-20270102-1616/Win64/ESportsClub.exe) · [完整 ZIP](../Program/ESCUnity6/Builds/Preview-20270102-1616/ESportsClub-Preview-20270102-1616-Win64.zip) · [校验](../Program/ESCUnity6/Builds/Preview-20270102-1616/ESportsClub-Preview-20270102-1616-Win64.zip.sha256) · [本机证据目录和摘要](unity6-jan02-preview-1616.sha256)。代码 `8d3f8907`，冻结输入 `b06d6ecd13a4b482`，ZIP 153,039,871 字节，SHA-256 `bbb10397a1aa8f852887bcda1f3d55fdd366e4b76cc6d9d8f672948d827f9035`。干净解压和原目录 150 个文件一致。未带测试入口、其他工作区场景改造或新标签。
+
+中文 1280 × 720 普通版，测试配置和进程音量均为 0。全新目录只有故事副本时，[故事菜单载入失效](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-1616/screens/n06.jpg)。本包可从经理模式的[载入列表](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-1616/screens/n09.jpg)操作，选 Lake，确认[导入](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-1616/screens/n11.jpg)并进入[4 月 10 日卧室](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-1616/screens/n13-dorm.jpg)。从[基地](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-1616/screens/n14-club.jpg)点进[训练室](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-1616/screens/n15-train.jpg)，打开[教练问候](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-1616/screens/n16-coach.jpg)和[五项选单](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-1616/screens/n17-options.jpg)，交谈两句后回宿舍，点击[床](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-1616/screens/n23-bed.jpg)，进入[次日点名](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-1616/screens/n28-april11.jpg)。新建一份独立进度，节点 `calendar:digA:2`，副本和设置未改。共 28 张实屏。
+
+此包包含赛前挂牌、解约、FPS 装备拖动、教练交流和战棋自施法提示。战棋护盾说明、队内情绪列表、故事菜单直接导入属于后续提交。
+
 ## 14:58 版
 
 [普通程序](../Program/ESCUnity6/Builds/Preview-20270102-1458/Win64/ESportsClub.exe) · [完整 ZIP](../Program/ESCUnity6/Builds/Preview-20270102-1458/ESportsClub-Preview-20270102-1458-Win64.zip) · [校验](../Program/ESCUnity6/Builds/Preview-20270102-1458/ESportsClub-Preview-20270102-1458-Win64.zip.sha256) · [构建、桌面和存档清单](unity6-jan02-1458.sha256)

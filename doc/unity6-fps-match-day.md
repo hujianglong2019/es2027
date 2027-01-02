@@ -1,5 +1,9 @@
 # FPS 赛前准备、阵容和选图
 
+## 1 月 2 日　装备的拖动、转交和取消
+
+`85538b34` 按原版区分点击与拖动。拖动开始后可用右键、中键拖入购买区域或在队友间转交装备，落点只处理一次。右键单击与右键拖动分别核对，防止分配后又执行一次取消分配。[购买者](../Program/ESCUnity6/Builds/Session-20261226/Review-02-1614/Standalone/Screens/FpsSpareShopCardBuyer-zh-1280x720.png) · [落点](../Program/ESCUnity6/Builds/Session-20261226/Review-02-1614/Standalone/Screens/FpsSpareShopFooterDrop-en-1920x1080.png)。[专项归档](unity6-jan02-shield-and-shop.sha256)含简英各 29 张商店画面和生涯战棋两套画面。赛前[解约及人数不足时补签](unity6-transfer-screens.md)另测。
+
 ## 1 月 2 日　赛前替补续约后回到原选手
 
 `d85502b7` 与 `583300bf`。总览、战术选手卡接原版 UITeamMember 的 contractSelf 与 btnRenewal。自己的选手可进[谈判](../Program/ESCUnity6/Builds/Session-20261226/Review-02-1529/Standalone/Screens/FpsMatchPregameRenewal-zh-1280x720.png)，核对头像和七项合同条件后可取消或签约，签完回到同一人，再点可[查看新合同](../Program/ESCUnity6/Builds/Session-20261226/Review-02-1529/Standalone/Screens/FpsMatchPregameSigned-en-1920x1080.png)。复用面板查看对手时不留续约入口。

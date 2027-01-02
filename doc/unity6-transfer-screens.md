@@ -1,5 +1,11 @@
 # 转会中心与自由市场还原
 
+## 1 月 2 日　赛前解除合同后补位
+
+`5b91f346` 恢复原球员资料的解约操作。取消时仍停在球员资料，余额和名单不变。确认只扣一笔、写一次进度、收起原队员资料。余下五人由替补补上空位并回到比赛准备，名单只剩四人时先转入自由市场补签。
+
+[FPS 解约](../Program/ESCUnity6/Builds/Session-20261226/Review-01-021614B/Standalone/Screens/FpsMatchPregameRelease-zh-1280x720.png) · [补签](../Program/ESCUnity6/Builds/Session-20261226/Review-01-021614B/Standalone/Screens/FpsMatchPregameVacancy-zh-1280x720.png) · [MOBA 解约](../Program/ESCUnity6/Builds/Session-20261226/Review-01-021614B/Standalone/Screens/MobaCupPregameRelease-en-1920x1080.png) · [补签](../Program/ESCUnity6/Builds/Session-20261226/Review-01-021614B/Standalone/Screens/MobaCupPregameVacancy-en-1920x1080.png)。[两项目简英四段](unity6-jan02-pregame-release.sha256)共 658 次指针操作、348 张画面，含各自赛前与合同回归。
+
 ## 1 月 2 日　比赛准备页挂牌和撤销
 
 `7e6efa61`。发行版的 UITeamMemberItemContractSelf.Show 会核对转会窗口与解锁时间，并重绑 btnSell。两项目赛前都用同一资料行接回原版 team_member_listing 和撤回确认框。在 4 月查看近期签约的替补时不可挂牌。续约生效后选下一个转会窗口，FPS 没有下一场时从[战术页首发](../Program/ESCUnity6/Builds/Session-20261226/Review-02-1605/Standalone/Screens/FpsMatchPregameListing-zh-1280x720.png)开价，MOBA 从[战术页替补](../Program/ESCUnity6/Builds/Session-20261226/Review-02-1605/Standalone/Screens/MobaCupPregameListing-en-1920x1080.png)开价。选四档中的第三档，挂牌，回资料后[撤销](../Program/ESCUnity6/Builds/Session-20261226/Review-02-1605/Standalone/Screens/MobaCupPregameWithdrawal-zh-1280x720.png)。每步各存一次，不扣费，保留续约协议、阵容与 BP。对手资料无挂牌按钮。
