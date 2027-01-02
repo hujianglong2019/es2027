@@ -62,10 +62,21 @@ namespace ESportsClub.Club
                 .Concat(staff.List("observers", 16).Select(id => EmployeeAt(Number(id), 2))).ToArray();
             coachPositions = staff.Integer("_coachPositionNum");
             analystPositions = staff.Integer("_observerPositionNum");
-            var secretary = game.Child("_secretary", "EMStaff").Child("_data", "StaffData");
-            secretaryName = secretary.Text("name");
-            secretaryNation = secretary.Integer("nation");
-            secretaryPortrait = secretary.Text("head");
+            // EMGame.Secretary creates the default staff record on first access.
+            // A club saved before visiting that screen still serializes a null field.
+            if (game.Value("_secretary") == null)
+            {
+                secretaryName = LegacyOpeningLeague.DefaultSecretaryName;
+                secretaryNation = 0; // EMNation.NONE
+                secretaryPortrait = "secretary_1.png";
+            }
+            else
+            {
+                var secretary = game.Child("_secretary", "EMStaff").Child("_data", "StaffData");
+                secretaryName = secretary.Text("name");
+                secretaryNation = secretary.Integer("nation");
+                secretaryPortrait = secretary.Text("head");
+            }
             tutorial = game.Has("_tutorial") && game.Value("_tutorial") is true;
             var settings = game.Has("_gameSetting") ? game.Child("_gameSetting", "EMGameSetting") : null;
             Preference[] Preferences(string field) => settings == null ? Array.Empty<Preference>() :

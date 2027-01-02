@@ -47,12 +47,15 @@ namespace ESportsClub.Editor
                 try
                 {
                     VerifyOriginalManagerSlot(profile, library, title, path, day, source);
+                    VerifyOriginalFacilityImport(source, day, historic);
                     if (historic)
                     {
                         VerifyOriginalHistoryGuards(source);
                         Debug.Log("Cross-season table, roster and reload passed.");
                     }
-                    else
+                    // The injected mid-course example needs a real previous day.
+                    // On opening day the title, fixture, facilities and reload still run above.
+                    else if (day > LegacyOpeningConfig.StartDate)
                     {
                         VerifyOriginalTrainingImport(source, day);
                         VerifyActivePotentialImport(source, day);
@@ -66,6 +69,118 @@ namespace ESportsClub.Editor
             }
             Require(converted > 0, "No supported manager fixture.");
             Debug.Log($"Original manager import passed: {converted} resumed from {total} copies.");
+        }
+
+        private static void VerifyOriginalFacilityImport(object source, DateTime day, bool historic)
+        {
+            const BindingFlags factory = BindingFlags.Static | BindingFlags.NonPublic;
+            var create = typeof(LegacyOpeningLeague).GetMethod("FromOriginal", factory);
+            LegacyOpeningLeague Open(object data) => (LegacyOpeningLeague)create.Invoke(null, new[] { data });
+            object Rooms(LegacyOpeningLeague club) => ReadRegionalCup(club, "Construction");
+            int Level(object works, string room) => (int)InvokeRegionalCup(works, "GetLevel", room);
+            var original = Open(source);
+            var natural = Rooms(original);
+            var levels = (int[])ReadRegionalCup(source, "rooms");
+            var restored = Rooms(Reload(original, day).League);
+            bool hasRooms = (bool)ReadRegionalCup(source, "hasFacilities");
+            if (hasRooms)
+            {
+                var ids = new[] { "Home", "TrainingRoom", "BedRoom", "EntertainmentRoom", "Gym", "DiningRoom",
+                    "HealthCenter", "Media", "PeripheralProducts" };
+                for (int i = 0; i < ids.Length; i++)
+                    Require(Level(natural, ids[i]) == levels[i + 1] && Level(restored, ids[i]) == levels[i + 1],
+                        "Every native room level must survive the first conversion and reload.");
+                int building = (int)ReadRegionalCup(source, "buildingRoom");
+                if (building != 0)
+                {
+                    string room = ids[building - 1];
+                    int remaining = (int)ReadRegionalCup(source, "buildingDays");
+                    var finish = day.AddDays(remaining);
+                    long balance = (long)ReadRegionalCup(source, "funds");
+                    var resumed = Reload(original, day).League;
+                    var project = Rooms(resumed);
+                    Require((DateTime)ReadRegionalCup(ReadRegionalCup(project, "Active"), "CompletionDay") == finish &&
+                        resumed.Balance == balance, "The native construction site lost its date or prepaid balance.");
+                    InvokeRegionalCup(project, "AdvanceThrough", finish.AddDays(-1));
+                    Require(Level(project, room) == levels[building], "The native order finished too soon.");
+                    InvokeRegionalCup(project, "AdvanceThrough", finish);
+                    var afterFinish = Reload(resumed, finish).League;
+                    Require(Level(Rooms(afterFinish), room) == levels[building] + 1 &&
+                        ReadRegionalCup(Rooms(afterFinish), "Active") == null && afterFinish.Balance == balance &&
+                        RegionalCupItems(InvokeRegionalCup(Rooms(afterFinish), "Capture")).Length == 1,
+                        "The original prepaid order must finish exactly once and survive another load.");
+                    Debug.Log($"Native order {original.GameType} {room} {remaining} days, completed {finish:yyyy-MM-dd}.");
+                }
+            }
+            Debug.Log($"Manager facilities {original.GameType} {day:yyyy-MM-dd} rooms={hasRooms} " +
+                $"active={ReadRegionalCup(natural, "Active") != null}.");
+            if (historic || ReadRegionalCup(natural, "Active") != null)
+                return;
+
+            // Work only on a separate decoded snapshot. A pending training-room upgrade has
+            // already been paid in the old club. Neither the source file nor its balance changes.
+            object copy = JsonUtility.FromJson(JsonUtility.ToJson(source), source.GetType());
+            void Set(string key, object value) => copy.GetType().GetField(key).SetValue(copy, value);
+            Set("hasFacilities", true);
+            Set("rooms", new[] { 0, 2, 1, 2, 1, 0, 1, 0, 0, 0 });
+            Set("buildingRoom", 2);
+            Set("buildingDays", 2);
+            var club = Open(copy);
+            long funds = club.Balance;
+            var works = Rooms(club);
+            var due = day.AddDays(2);
+            object Pending(object target) => ReadRegionalCup(target, "Active");
+            void VerifyActive(object target)
+            {
+                Require(Level(target, "Home") == 2 && Level(target, "BedRoom") == 2 &&
+                    Level(target, "TrainingRoom") == 1 && Level(target, "DiningRoom") == 1 &&
+                    (DateTime)ReadRegionalCup(Pending(target), "CompletionDay") == due &&
+                    (int)InvokeRegionalCup(target, "ExpectedTrainingRoomLevel", due) == 2 &&
+                    !(bool)InvokeRegionalCup(target, "TryOrder", "BedRoom", day),
+                    "An imported upgrade must preserve the old levels, due date and exclusive construction site.");
+            }
+            VerifyActive(works);
+            var next = Reload(club, day).League;
+            works = Rooms(next);
+            InvokeRegionalCup(works, "AdvanceThrough", due.AddDays(-1));
+            VerifyActive(works);
+            InvokeRegionalCup(works, "AdvanceThrough", due);
+            InvokeRegionalCup(works, "AdvanceThrough", due);
+            var completed = ReadRegionalCup(works, "LastCompleted");
+            Require(funds == original.Balance && next.Balance == funds && Level(works, "TrainingRoom") == 2 &&
+                Pending(works) == null && (int)InvokeRegionalCup(works, "LevelOn", "TrainingRoom", due.AddDays(-1)) == 1 &&
+                (int)InvokeRegionalCup(works, "LevelOn", "TrainingRoom", due) == 2 &&
+                RegionalCupItems(InvokeRegionalCup(works, "Capture")).Length == 1,
+                "Completing prepaid work twice must not create another order or debit.");
+            if ((bool)ReadRegionalCup(completed, "ReportPending"))
+                Require((bool)InvokeRegionalCup(completed, "ConfirmReport") && !(bool)InvokeRegionalCup(completed, "ConfirmReport"),
+                    "Only one reply is possible for a completed imported upgrade.");
+            var after = Reload(next, due).League;
+            works = Rooms(after);
+            Require(after.Balance == funds && Level(works, "TrainingRoom") == 2 && Pending(works) == null &&
+                !(bool)ReadRegionalCup(works, "HasPendingReport"), "Reload must not repeat the completion letter or debit.");
+            Require((bool)InvokeRegionalCup(works, "TryOrder", "BedRoom", due) && after.Balance < funds,
+                "A new project can only start once the original one is complete.");
+            var paid = Reload(after, due).League;
+            Require(paid.Balance == after.Balance && Pending(Rooms(paid)) != null &&
+                Level(Rooms(paid), "TrainingRoom") == 2, "Only the newly placed order can be charged on reconstruction.");
+
+            void Reject(object data)
+            {
+                try { Open(data); }
+                catch (TargetInvocationException ex) when (ex.InnerException is InvalidDataException) { return; }
+                throw new InvalidOperationException("Unexpectedly accepted a broken original construction state.");
+            }
+            Set("buildingDays", 8);
+            Reject(copy);
+            Set("buildingDays", 0);
+            Reject(copy);
+            Set("buildingRoom", 0);
+            ((int[])ReadRegionalCup(copy, "rooms"))[3] = 999;
+            Reject(copy);
+            Set("hasFacilities", false);
+            Require(Level(Rooms(Open(copy)), "Home") == 1, "Older converted slots must retain their existing starting levels.");
+            Debug.Log($"Prepaid manager upgrade passed: {original.GameType}, two days, one completion, later paid order and reload.");
         }
 
         private static void VerifyOriginalHistoryGuards(object source)

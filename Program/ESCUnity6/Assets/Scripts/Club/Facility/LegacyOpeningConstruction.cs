@@ -75,6 +75,9 @@ namespace ESportsClub.Club
         private readonly List<Order> orders = new();
         private readonly List<Project> completedProjects = new();
         private readonly LegacyOpeningLeague league;
+        private Dictionary<string, int> initialRooms;
+        private int importDay;
+        private bool prepaidProject;
 
         internal event Action LevelsChanged;
         internal Project Active { get; private set; }
@@ -90,6 +93,41 @@ namespace ESportsClub.Club
             this.league = league;
             foreach (var (id, _) in LegacyOpeningFacilityCatalog.Rooms)
                 levels.Add(id, catalog.InitialLevel(id));
+        }
+
+        internal void BindOriginal(LegacyOriginalManager source)
+        {
+            // EMRoomType 1..9 follows the original catalog order. The old balance already
+            // includes every completed room and the one project accepted by EMGame.BuildRoom.
+            var rooms = LegacyOpeningFacilityCatalog.Rooms;
+            if (initialRooms != null || orders.Count != 0 || source.rooms?.Length != rooms.Length + 1 ||
+                source.rooms[0] != 0 || source.buildingRoom < 0 || source.buildingRoom > rooms.Length ||
+                source.buildingDays < 0 || (source.buildingRoom == 0) != (source.buildingDays == 0))
+                throw new InvalidDataException("Invalid original facility snapshot.");
+            for (int i = 0; i < rooms.Length; i++)
+            {
+                string id = rooms[i].Id;
+                int level = source.rooms[i + 1];
+                if (level < catalog.InitialLevel(id) || level > catalog.MaxLevel(id) ||
+                    level > 0 && catalog.UnlockLevel(id) > source.rooms[1])
+                    throw new InvalidDataException("Invalid original room level.");
+                levels[id] = level;
+            }
+            var day = new DateTime(source.day);
+            importDay = (day - league.OpeningDate).Days;
+            initialRooms = new Dictionary<string, int>(levels, StringComparer.Ordinal);
+            if (source.buildingRoom == 0)
+                return;
+
+            string room = rooms[source.buildingRoom - 1].Id;
+            var quote = GetQuote(room);
+            if (!quote.CanReview || source.buildingDays > quote.Terms.Days)
+                throw new InvalidDataException("Invalid original room under construction.");
+            // This marker retains the completion letter in the ordinary journal. It is
+            // never replayed as a purchase, even if the club cannot afford another one.
+            prepaidProject = true;
+            orders.Add(new Order { roomId = room, day = importDay });
+            Active = new Project(quote, day.AddDays(source.buildingDays));
         }
 
         internal int GetLevel(string roomId) => levels.TryGetValue(roomId, out int level) ? level : 0;
@@ -114,7 +152,8 @@ namespace ESportsClub.Club
 
         internal int LevelOn(string roomId, DateTime date) =>
             completedProjects.LastOrDefault(project => project.Quote.RoomId == roomId && project.CompletionDay <= date.Date)
-                ?.Quote.Level ?? catalog.InitialLevel(roomId);
+                ?.Quote.Level ?? (initialRooms != null && date.Date >= league.OpeningDate.AddDays(importDay)
+                    ? initialRooms[roomId] : catalog.InitialLevel(roomId));
 
         internal long MonthlyFee(string roomId) => MonthlyFee(roomId, GetLevel(roomId));
 
@@ -188,7 +227,7 @@ namespace ESportsClub.Club
         internal bool TryOrder(string roomId, DateTime date)
         {
             int day = (date.Date - league.OpeningDate.Date).Days;
-            if (day < 0 || (orders.Count > 0 && day <= orders[^1].day) ||
+            if (day < importDay || (orders.Count > 0 && day <= orders[^1].day) ||
                 roomId == null || !levels.ContainsKey(roomId))
                 return false;
             var quote = GetQuote(roomId);
@@ -226,12 +265,16 @@ namespace ESportsClub.Club
 
         internal void Restore(Order[] saved, DateTime date, long lastRead = 0)
         {
+            if (prepaidProject && (saved == null || saved.Length == 0 ||
+                saved[0].roomId != orders[0].roomId || saved[0].day != importDay))
+                throw new InvalidDataException("Missing or changed original construction order.");
             if (saved == null)
                 return;
             int checkpointDay = (date.Date - league.OpeningDate.Date).Days;
-            foreach (var order in saved)
+            for (int i = prepaidProject ? 1 : 0; i < saved.Length; i++)
             {
-                if (order.day < 0 || order.day > checkpointDay || (orders.Count > 0 && orders[^1].day >= order.day))
+                var order = saved[i];
+                if (order.day < importDay || order.day > checkpointDay || (orders.Count > 0 && orders[^1].day >= order.day))
                     throw new InvalidDataException("Construction orders have invalid dates.");
                 var orderDate = league.OpeningDate.AddDays(order.day);
                 AdvanceThrough(orderDate);

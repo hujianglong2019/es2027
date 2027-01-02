@@ -29,6 +29,9 @@ namespace ESportsClub.Club
 
         public int registeredCompetition, registeredSeason, draftMode;
         public int[] instructions, lineup, bans, rooms;
+        // Converted slots written before facility import must keep their Unity 6 order history.
+        public bool hasFacilities;
+        public int buildingRoom, buildingDays;
         public Line[] preferences;
         public Game[] history;
 
@@ -84,6 +87,12 @@ namespace ESportsClub.Club
             preferences = moba ? new[] { "top", "jug", "mid", "adc", "sup" }
                 .Select(role => new Line { values = Numbers(team, role + "PickList", 9) }).ToArray() : Array.Empty<Line>();
             rooms = new int[10];
+            hasFacilities = game.Has("_facilityLevel");
+            if (hasFacilities)
+            {
+                buildingRoom = game.Integer("_roomBuilding");
+                buildingDays = game.Integer("_roomBuildingDays");
+            }
             foreach (var pair in game.Pairs("_roomLevel", 32))
             {
                 int number = pair.Integer("key");
@@ -91,6 +100,8 @@ namespace ESportsClub.Club
                     throw Invalid("room number");
                 rooms[number] = pair.Integer("value");
             }
+            if (hasFacilities && rooms[1] != game.Integer("_facilityLevel"))
+                throw Invalid("facility base level");
         }
     }
 }

@@ -585,7 +585,7 @@ namespace ESportsClub.Club
                 league.RestoreLeagueSponsors(leagueSponsors, day);
                 if (cupRewards is { Length: > 0 })
                     league.CupRewards.Restore(cupRewards, day);
-                if (construction != null && construction.Length > 0)
+                if (construction is { Length: > 0 } || originalManager is { hasFacilities: true, buildingRoom: > 0 })
                 {
                     league.Construction.Restore(construction, day, readConstructionReportTicks);
                 }
@@ -773,7 +773,7 @@ namespace ESportsClub.Club
                 league.Injuries.Restore(injuries, day);
                 league.TeamRelations.Restore(teamRelations, day);
                 league.RestoreLeagueSponsors(leagueSponsors, day);
-                if (construction is { Length: > 0 })
+                if (construction is { Length: > 0 } || originalManager is { hasFacilities: true, buildingRoom: > 0 })
                 {
                     league.Construction.Restore(construction, day, readConstructionReportTicks);
                 }

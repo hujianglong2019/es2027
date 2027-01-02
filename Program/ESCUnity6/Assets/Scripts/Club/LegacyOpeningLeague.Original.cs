@@ -91,6 +91,8 @@ namespace ESportsClub.Club
                 if (Enum.IsDefined(typeof(LegacyOpeningSettings.EmailType), setting.mail))
                     Settings.SetEmailAutoConfirmed((LegacyOpeningSettings.EmailType)setting.mail, setting.value);
             ManagerTutorial.SetEnabled(original.tutorial);
+            if (original.hasFacilities)
+                Construction.BindOriginal(original);
         }
 
         private Roster.Starter OriginalStarter(Original.Player player)
