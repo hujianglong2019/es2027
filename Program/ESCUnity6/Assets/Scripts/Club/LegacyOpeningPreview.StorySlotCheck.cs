@@ -71,6 +71,7 @@ namespace ESportsClub.Club
             press(enter);
             yield return null;
             press(row + "0");
+            foreach (var step in Capture("CopyInvalid")) yield return step;
             require(button(delete) == null, "Original story files cannot be deleted.");
             press("Confirm Player Career Title Load");
             foreach (var step in Capture("CopyError")) yield return step;
