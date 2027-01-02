@@ -80,43 +80,64 @@ namespace ESportsClub.Club
         internal void BindProfileLeague(LegacyOpeningLeague league, LegacyOpeningLeague.LeagueMember member,
             DateTime viewDate, CanvasGroup inputs, Transform host, Font font)
         {
-            // A read-only award winner is still a registered player. Edit permissions do not
-            // determine the competition, and the player's original club can have changed.
-            if (member == null || member.TeamId <= 0)
+            var competition = PlayerCompetition(league, member, viewDate);
+            if (competition == null)
             {
                 BindTeamLeague(null, null);
                 return;
             }
-            int memberId = member.Id;
-            int division = league.GetEnrolledLeagueId(viewDate);
-            bool own = league.AllPlayerMembers.Any(item => item.Id == memberId);
-            if (!own && !league.RegisteredRivals(division, viewDate).Any(team =>
-                    team.Id == member.TeamId && team.Members.Any(item => item.Id == memberId)))
+            BindTeamLeague(competition.DisplayName, () =>
             {
-                BindTeamLeague(null, null);
-                return;
-            }
-            var fixtures = league.GetActiveRegularFixtures(viewDate);
-            if (fixtures.Count == 0 || fixtures[0].SeasonId % 1000 != division)
-            {
-                BindTeamLeague(null, null);
-                return;
-            }
-            int season = fixtures[0].SeasonId;
-            int teamId = own ? league.PlayerTeam.Id : member.TeamId;
-            BindTeamLeague(league.GetDomesticLeagueName(division), () =>
-            {
-                if (!inputs.interactable || displayedMemberId != memberId || !gameObject.activeInHierarchy) return;
-                var table = league.GetStandings(viewDate);
-                if (table.SeasonId != season || !table.Rows.Any(row => row.TeamId == teamId)) return;
-                ShowProfileLeague(league, table, viewDate, inputs, host, font);
+                if (displayedMemberId == member.Id && gameObject.activeInHierarchy)
+                    ShowProfileLeague(league, competition, member.TeamId, viewDate, inputs, host, font);
             });
         }
 
-        private void ShowProfileLeague(LegacyOpeningLeague league, LegacyOpeningStandings table,
-            DateTime viewDate, CanvasGroup inputs, Transform host, Font font)
+        private static LegacyOpeningConfig.LeagueOption PlayerCompetition(LegacyOpeningLeague league,
+            LegacyOpeningLeague.LeagueMember member, DateTime day)
         {
-            int season = table.SeasonId;
+            if (member == null || member.TeamId <= 0) return null;
+            if (league.AllPlayerMembers.Any(item => item.Id == member.Id))
+                return league.LeagueOptions.Single(option => option.Id == league.GetEnrolledLeagueId(day));
+            // Use the club's current registration, not the original slot or the reader's division.
+            var entry = league.DirectTransferSellers(day).FirstOrDefault(pair => pair.Team.Id == member.TeamId &&
+                pair.Team.Members.Any(item => item.Id == member.Id));
+            return entry.Division?.Competition;
+        }
+
+        // Transfer and scouting panels reuse UITeamMember with a Unity Text caption.
+        internal static void BindRivalLeague(Text label, LegacyOpeningLeague league,
+            LegacyOpeningLeague.LeagueMember member, DateTime day, RectTransform host, Font font)
+        {
+            var competition = PlayerCompetition(league, member, day);
+            if (competition == null) return;
+            label.text = competition.DisplayName;
+            label.raycastTarget = true;
+            var link = label.gameObject.AddComponent<Button>();
+            link.targetGraphic = label;
+            var colors = link.colors;
+            colors.highlightedColor = new Color32(136, 224, 255, 255);
+            link.colors = colors;
+            link.onClick.AddListener(() =>
+            {
+                if (!link.isActiveAndEnabled || !link.IsInteractable()) return;
+                label.GetComponentInParent<ScrollRect>().StopMovement();
+                LegacyTitleSettingsView.PlayClick();
+                var controls = LegacyOpeningFreeMarketView.ProfileControls(host);
+                var canvas = host.GetComponentInParent<Canvas>().rootCanvas.transform;
+                ShowProfileLeague(league, competition, member.TeamId, day, controls, canvas, font);
+            });
+        }
+
+        private static void ShowProfileLeague(LegacyOpeningLeague league, LegacyOpeningConfig.LeagueOption competition,
+            int teamId, DateTime viewDate, CanvasGroup inputs, Transform host, Font font)
+        {
+            if (!inputs.interactable) return;
+            var other = competition.Id == league.GetEnrolledLeagueId(viewDate)
+                ? null : league.GetTransferDivision(competition.Id, viewDate);
+            var table = other?.Table ?? league.GetStandings(viewDate);
+            if (table.SeasonId % 1000 != competition.Id || !table.Rows.Any(row => row.TeamId == teamId)) return;
+            bool wasBlocking = inputs.blocksRaycasts;
             var shade = LegacyOpeningScheduleView.Rect("Player League Details", host, Vector2.zero, Vector2.one);
             shade.gameObject.AddComponent<Image>().color = new Color(0, 0, 0, .68f);
             shade.gameObject.AddComponent<CanvasGroup>().ignoreParentGroups = true;
@@ -125,19 +146,20 @@ namespace ESportsClub.Club
             frame.sizeDelta = new Vector2(1095, 875);
             var size = shade.rect.size;
             LegacyOpeningSocialPanel.PlacePanel(frame, Vector2.zero, size, Mathf.Min(1, size.x / 1120, size.y / 900));
-            LegacyOpeningSocialPanel.Shell(frame, font, league.GetDomesticLeagueName(season % 1000),
+            LegacyOpeningSocialPanel.Shell(frame, font, competition.DisplayName,
                 "Player League Title", "Close Team Member League", () =>
                 {
                     shade.gameObject.SetActive(false);
                     Destroy(shade.gameObject);
-                    inputs.interactable = inputs.blocksRaycasts = true;
+                    inputs.interactable = true;
+                    inputs.blocksRaycasts = wasBlocking;
                 });
             var title = LegacyOpeningSocialPanel.Copy(frame, "UICenter/Title/Player League Title");
             var details = new LegacyOpeningStandingsView(frame, font, table.Rows.Count, title, null, null);
-            var regular = league.GetActiveRegularFixtures(viewDate);
-            var result = league.GetRegularSeasonResult(table);
-            bool complete = !result.HasValue && viewDate.Date > regular[^1].Date.Date && table.SettledMatches == regular.Count;
-            details.Show(league, table, null, "", result, null, complete);
+            var regular = other?.Fixtures ?? league.GetActiveRegularFixtures(viewDate);
+            var result = other == null ? league.GetRegularSeasonResult(table) : null;
+            bool complete = other == null && !result.HasValue && viewDate.Date > regular[^1].Date.Date && table.SettledMatches == regular.Count;
+            details.Show(league, table, null, "", result, null, complete, other);
             inputs.interactable = inputs.blocksRaycasts = false;
         }
 

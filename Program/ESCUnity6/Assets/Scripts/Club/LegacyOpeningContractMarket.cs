@@ -1187,6 +1187,16 @@ namespace ESportsClub.Club
             internal readonly IReadOnlyList<LegacyRegularSchedule.Fixture> Fixtures;
             internal readonly IReadOnlyDictionary<int, LegacyOpeningAiMatchResult> ForeignResults;
 
+            // Foreign schedules use club slots from their own region, not the player's slot map.
+            internal LeagueTeam ForeignSide(int slot) => Teams.First(team => team.OriginalSlotClubId == slot);
+
+            internal string ForeignScore(LegacyRegularSchedule.Fixture match)
+            {
+                if (!ForeignResults.TryGetValue(match.MatchId, out var game)) return null;
+                int wins = match.MatchType / 2 + 1;
+                return game.WinnerSide == 0 ? $"{wins}-{game.LosingWins}" : $"{game.LosingWins}-{wins}";
+            }
+
             internal TransferDivision(LegacyOpeningConfig definition, LeagueTeam[] teams, LegacyOpeningStandings table,
                 IReadOnlyList<LegacyRegularSchedule.Fixture> fixtures, IReadOnlyDictionary<int, LegacyOpeningAiMatchResult> results)
             {

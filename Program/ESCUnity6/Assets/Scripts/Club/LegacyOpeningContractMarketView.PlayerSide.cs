@@ -288,6 +288,8 @@ namespace ESportsClub.Club
                 : Localize("合同未知", "Unknown contract"));
             MarketProfile.BindScoutingSide(parent, font, league, date, body, scroll, draft, player.Id, report, player,
                 null, investigate);
+            LegacyOpeningPlayerDetail.BindRivalLeague(person.Find("competition/Name").GetComponent<Text>(),
+                league, player, date, parent, font);
             return side;
         }
         private void ShowMarketSide(Listing quote, RectTransform parent, bool reviewing)

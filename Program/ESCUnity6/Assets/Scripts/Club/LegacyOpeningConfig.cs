@@ -152,6 +152,7 @@ namespace ESportsClub.Club
         internal string LeagueDisplayName => LegacyMobaEnglish.Resolve(LeagueNameKey, LeagueNameChinese);
         internal readonly IReadOnlyList<int> DirectRelegationRanks, RelegationPlayoffRanks, RelegationRoundGaps;
         internal IReadOnlyList<LeagueOption> LeagueOptions { get; private set; }
+        internal LeagueOption Competition { get; private set; }
         internal IReadOnlyList<int> MarketLeagueIds { get; private set; }
 
         // The original Lua runtime iterated numeric keys differently. Keep its observed menu order
@@ -371,6 +372,9 @@ namespace ESportsClub.Club
                 if (supportedOpening && !options.Select(option => option.Level).OrderBy(value => value).SequenceEqual(new[] { 2, 3, 4 }))
                     throw new InvalidDataException("Expected one league selection entry for each opening level 2 through 4.");
                 config.LeagueOptions = Array.AsReadOnly(options.OrderBy(option => option.Level).ToArray());
+                // AI-only divisions have no selectable starting leagues. Their own competition still has a detail page.
+                config.Competition = options.FirstOrDefault(option => option.Id == leagueId) ??
+                    new LeagueOption(leagueId, level, league);
                 using (var breakup = Table(common, "breakup", "CfgCommon"))
                     config.FinanceBreakUpLimits = Integers(breakup, "value", "CfgCommon.breakup");
                 if (config.FinanceBreakUpLimits.Length != 4 || config.FinanceBreakUpLimits.Any(limit => limit >= 0))

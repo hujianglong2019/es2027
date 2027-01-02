@@ -94,7 +94,7 @@ namespace ESportsClub.Club
         private void ShowLeaders()
         {
             metric = 0;
-            ranked = league.GetSeasonLeaders(standings, out int missing);
+            ranked = league.GetSeasonLeaders(standings, out int missing, viewedDivision);
             // Live standings include the current roster before it has played. A past split only
             // lists the players whose original matches supplied a performance for that split.
             if (archive)

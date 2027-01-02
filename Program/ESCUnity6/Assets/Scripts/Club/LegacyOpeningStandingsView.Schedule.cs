@@ -137,9 +137,7 @@ namespace ESportsClub.Club
                 {
                     var game = games[i];
                     date = game.Date;
-                    var sides = game.GetClubModeSides(league.PlayerTeam.OriginalSlotClubId);
-                    first = league.ResolveFixtureClub(sides.Club1Id);
-                    second = league.ResolveFixtureClub(sides.Club2Id);
+                    (first, second) = FixtureSides(game);
                     // Reuse the as-of score, including a partial series. Never resolve a future fixture here.
                     score = roundScores[i];
                 }

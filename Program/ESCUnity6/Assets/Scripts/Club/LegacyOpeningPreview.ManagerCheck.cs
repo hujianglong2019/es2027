@@ -1182,6 +1182,57 @@ namespace ESportsClub.Club
                 yield break;
             }
 
+            IEnumerable InspectRivalLeague(LegacyOpeningLeague.TransferDivision current,
+                LegacyOpeningLeague.LeagueMember rival, string stage)
+            {
+                var profile = button("Close Listed Profile");
+                var side = home.GetComponentsInChildren<Text>().Single(t => t.name == "Listed Name");
+                var sheet = side.transform.parent.parent.Find("Free Agent Information/Scroll View").GetComponent<ScrollRect>();
+                var name = sheet.content.Find("person/competition/Name").GetComponent<Text>();
+                var link = name.GetComponent<Button>();
+                var definition = current.Definition;
+                require(side.text == rival.Draft.PlayerIdentity.Nickname && link != null && link.IsInteractable() &&
+                    name.text == definition.LeagueDisplayName && name.raycastTarget, "Link the registered division of this rival.");
+                ScrollTo(name.rectTransform);
+                foreach (var step in Capture(stage + "Player")) yield return step;
+                float position = sheet.verticalNormalizedPosition;
+                ClickStandalone(link);
+                foreach (var step in Capture(stage + "League")) yield return step;
+                var root = name.GetComponentInParent<Canvas>().rootCanvas.transform;
+                var frame = root.Find("Player League Details/Player Competition");
+                var page = frame.Find("League Standings");
+                var table = page.Find("Home/TeamRank/Rank").GetComponent<ScrollRect>().content;
+                var names = current.Table.Rows.Select((row, i) => table.Find("Standing " + (i + 1) + "/clubicon/Team")
+                    .GetComponent<Text>().text == row.TeamName);
+                require(!link.IsInteractable() && !profile.IsInteractable() && names.All(matches => matches) &&
+                    frame.Find("UICenter/Title/Player League Title").GetComponent<Text>().text == definition.LeagueAbbreviation &&
+                    !current.Table.Rows.Any(row => row.IsPlayer) && current.Table.Rows.Any(row => row.TeamId == rival.TeamId),
+                    "Show this league's full table and block the market while it is displayed.");
+                foreach (string tab in new[] { "Schedule", "Stat", "About", "Home" })
+                {
+                    press("Competition " + tab);
+                    yield return null;
+                    require(page.Find(tab).gameObject.activeInHierarchy, "Rival league page " + tab);
+                    if (tab == "Schedule")
+                    {
+                        var rows = page.Find("Schedule/Scroll View").GetComponent<ScrollRect>().content;
+                        var clubs = rows.Cast<Transform>().Where(row => row.gameObject.activeInHierarchy)
+                            .SelectMany(row => new[] { row.Find("Team/teamname"), row.Find("Team2/teamname") })
+                            .Select(label => label.GetComponent<Text>().text).OrderBy(team => team);
+                        require(clubs.SequenceEqual(current.Table.Rows.Select(row => row.TeamName).OrderBy(team => team)),
+                            "Every team on the scheduled round must belong to this division.");
+                    }
+                    if (tab != "Home") foreach (var step in Capture(stage + tab)) yield return step;
+                }
+                press("Close Team Member League");
+                yield return null;
+                require(button("Close Listed Profile") == profile && link.IsInteractable() && profile.IsInteractable() &&
+                    Mathf.Abs(sheet.verticalNormalizedPosition - position) < .01f && market.IsFollowed(rival.Id) &&
+                    market.FindOffer(rival.TeamId, rival.Id, day) == null && home.CurrentDate == day &&
+                    league.Balance == cash && league.CupPoints == points,
+                    "Return to the filtered profile without settling or creating a bid.");
+            }
+
             IEnumerable InspectSeller(int teamId, bool reviewing)
             {
                 var seller = league.DirectTransferSellers(day).Single(entry => entry.Team.Id == teamId);
@@ -1606,6 +1657,26 @@ namespace ESportsClub.Club
                 foreach (var step in CheckGreyOffer("Closed Transfer", LegacyTitleGameSettings.Localize(
                     "转会窗口已关闭。本年转会期", "Window closed. This year's transfer periods") + "\n" + windows, "Closed"))
                     yield return step;
+                // Limit the real list to a single named player without inventing an offer.
+                var domestic = league.DirectTransferSellers(day).First(entry =>
+                    entry.Division.Division == config.Division && entry.Division.LeagueId != league.GetEnrolledLeagueId(day));
+                foreach (var entry in new[] { domestic, abroad })
+                {
+                    var inspected = entry.Team.Members[0];
+                    market.ToggleFollow(inspected.Id);
+                    press("Toggle Followed Listings");
+                    yield return null;
+                    press("Registered Rival");
+                    yield return null;
+                    var current = league.GetTransferDivision(entry.Division.LeagueId, day);
+                    var stage = current.ForeignResults == null ? "Domestic" : "World";
+                    foreach (var step in InspectRivalLeague(current, inspected, stage)) yield return step;
+                    press("Close Listed Profile");
+                    yield return null;
+                    market.ToggleFollow(inspected.Id);
+                    press("Toggle Followed Listings");
+                    yield return null;
+                }
                 var target = rivals[0];
                 ClickStandalone(Row("Follow Registered Rival"));
                 yield return null;

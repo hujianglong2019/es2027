@@ -22,7 +22,8 @@ namespace ESportsClub.Club
 
         // Only count settled, dated regular-season games. The opening roster can change
         // between rounds, so a missing participant must not be replaced by the new starter.
-        internal Dictionary<int, SeasonPlayer> RegularPlayerTotals(IReadOnlyList<Match> fixtures, DateTime day, out int missing)
+        internal Dictionary<int, SeasonPlayer> RegularPlayerTotals(IReadOnlyList<Match> fixtures, DateTime day, out int missing,
+            TransferDivision division = null)
         {
             missing = 0;
             var totals = new Dictionary<int, SeasonPlayer>();
@@ -42,8 +43,24 @@ namespace ESportsClub.Club
 
             foreach (var fixture in fixtures)
             {
-                if (fixture.Date.Date > day.Date || !IsAiFixture(fixture))
+                if (fixture.Date.Date > day.Date) continue;
+                if (division?.ForeignResults != null)
+                {
+                    if (!division.ForeignResults.TryGetValue(fixture.MatchId, out var game)) continue;
+                    if (game.Team1Players.Count == 0 || game.Team2Players.Count == 0)
+                    {
+                        missing++;
+                        continue;
+                    }
+                    int home = division.ForeignSide(fixture.ScheduledClub1Id).Id;
+                    int away = division.ForeignSide(fixture.ScheduledClub2Id).Id;
+                    foreach (var line in game.Team1Players)
+                        Add(line.MemberId, home, fixture.Date, line.Kills, line.Deaths, line.Assists);
+                    foreach (var line in game.Team2Players)
+                        Add(line.MemberId, away, fixture.Date, line.Kills, line.Deaths, line.Assists);
                     continue;
+                }
+                if (!IsAiFixture(fixture)) continue;
                 int first = ResolveFixtureClub(fixture.ScheduledClub1Id).Id;
                 int second = ResolveFixtureClub(fixture.ScheduledClub2Id).Id;
                 if (GameType == LegacyOpeningConfig.Game.FPS)
@@ -67,6 +84,7 @@ namespace ESportsClub.Club
                         Add(line.MemberId, second, fixture.Date, line.Kills, line.Deaths, line.Assists);
                 }
             }
+            if (division?.ForeignResults != null) return totals;
             foreach (var game in GetMatchArchive(day))
             {
                 var match = game.Match;
@@ -152,9 +170,11 @@ namespace ESportsClub.Club
                 if (lastRound < NextSeasonStartDate && !StartsInHigherLeague)
                 {
                     // The opening bottom division stores its companion's ranking and playoff separately.
+                    if (lower.LeagueId != config.LeagueId) return;
                     player ??= promotionPlayoffFixture;
                     tie.Upper = promotionLeague.Ranking?[tie.UpperRank - 1];
-                    tie.Lower = GetMatchTeam(table.Rows[tie.LowerRank - 1].TeamId);
+                    var lowerTable = leagueId == lower.LeagueId ? table : GetStandings(day);
+                    tie.Lower = GetMatchTeam(lowerTable.Rows[tie.LowerRank - 1].TeamId);
                     tie.Result = promotionAiPlayoffResult;
                 }
                 else
@@ -186,9 +206,10 @@ namespace ESportsClub.Club
             }
         }
 
-        internal SeasonPlayer[][] GetSeasonLeaders(LegacyOpeningStandings table, out int missing)
+        internal SeasonPlayer[][] GetSeasonLeaders(LegacyOpeningStandings table, out int missing, TransferDivision division = null)
         {
-            var totals = RegularPlayerTotals(GetActiveRegularFixtures(table.ThroughDate), table.ThroughDate, out missing);
+            var totals = RegularPlayerTotals(division?.Fixtures ?? GetActiveRegularFixtures(table.ThroughDate),
+                table.ThroughDate, out missing, division);
             foreach (var team in table.Rows.Select(entry => GetMatchTeam(entry.TeamId)))
             {
                 foreach (var member in team.Members)

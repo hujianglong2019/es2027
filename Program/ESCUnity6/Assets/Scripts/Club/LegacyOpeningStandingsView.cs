@@ -32,6 +32,7 @@ namespace ESportsClub.Club
         private Match[][] rounds;
         private int roundIndex;
         private LegacyOpeningLeague league;
+        private LegacyOpeningLeague.TransferDivision viewedDivision;
         private DateTime throughDate;
         private Fixture due, current;
 
@@ -222,7 +223,7 @@ namespace ESportsClub.Club
             league = state;
             throughDate = table.ThroughDate;
             due = pending;
-            rounds = league.GetActiveRegularFixtures(throughDate).GroupBy(match => match.RoundIndex)
+            rounds = (viewedDivision?.Fixtures ?? league.GetActiveRegularFixtures(throughDate)).GroupBy(match => match.RoundIndex)
                 .OrderBy(group => group.Key).Select(group => group.OrderBy(match => match.Date).ToArray()).ToArray();
             if (pending != null && pending.BestOf > 1)
             {
@@ -246,6 +247,15 @@ namespace ESportsClub.Club
             if (own == 0 && other == 0)
                 return fixture.Date.ToString("HH:mm", CultureInfo.InvariantCulture);
             return opponentFirst ? FormattableString.Invariant($"{other}-{own}") : FormattableString.Invariant($"{own}-{other}");
+        }
+
+        private (LegacyOpeningLeague.LeagueTeam, LegacyOpeningLeague.LeagueTeam) FixtureSides(Match match)
+        {
+            if (viewedDivision?.ForeignResults != null)
+                return (viewedDivision.ForeignSide(match.ScheduledClub1Id), viewedDivision.ForeignSide(match.ScheduledClub2Id));
+            // Player results always put the player first, even in the second schedule slot.
+            var sides = match.GetClubModeSides(league.PlayerTeam.OriginalSlotClubId);
+            return (league.ResolveFixtureClub(sides.Club1Id), league.ResolveFixtureClub(sides.Club2Id));
         }
 
         private void MoveRound(int step)
@@ -272,10 +282,7 @@ namespace ESportsClub.Club
                 if (i >= games.Length)
                     continue;
                 var match = games[i];
-                // Player results always put the player first, even in the second schedule slot.
-                var sides = match.GetClubModeSides(league.PlayerTeam.OriginalSlotClubId);
-                var first = league.ResolveFixtureClub(sides.Club1Id);
-                var second = league.ResolveFixtureClub(sides.Club2Id);
+                var (first, second) = FixtureSides(match);
                 bool own = first.Id == league.PlayerTeam.Id;
                 fields[0].transform.parent.GetComponent<Image>().color = own
                     ? new Color32(21, 66, 112, 235) : new Color32(67, 86, 110, 75);
@@ -303,7 +310,9 @@ namespace ESportsClub.Club
                     }
                     else
                     {
-                        score = LegacyOpeningAiResultsView.Score(league, match) ?? score;
+                        score = (viewedDivision?.ForeignResults != null
+                            ? viewedDivision.ForeignScore(match)
+                            : LegacyOpeningAiResultsView.Score(league, match)) ?? score;
                     }
                 }
                 roundScores[i] = score;
@@ -327,14 +336,18 @@ namespace ESportsClub.Club
         }
 
         internal void Show(LegacyOpeningLeague state, LegacyOpeningStandings standings, Fixture pending, string action,
-            LegacyOpeningLeague.RegularSeasonResult? result, string nextSeason, bool summerComplete)
+            LegacyOpeningLeague.RegularSeasonResult? result, string nextSeason, bool summerComplete,
+            LegacyOpeningLeague.TransferDivision division = null)
         {
             closeClub?.Invoke();
             this.standings = standings;
             // Keep the season context on the ranking panel. UICompetitionDetail uses the
             // same league abbreviation above all four tabs, including the overview.
             rankingTitle.text = scheduleTitle.text;
-            competition = state.LeagueOptions.Single(x => x.Id == state.GetEnrolledLeagueId(standings.ThroughDate));
+            viewedDivision = division;
+            competition = division == null
+                ? state.LeagueOptions.Single(x => x.Id == state.GetEnrolledLeagueId(standings.ThroughDate))
+                : division.Definition.Competition;
             root.gameObject.SetActive(true);
             ShowRounds(state, standings, pending, action);
             tabText[0].text = Localize("概述", "Overview");
