@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using static ESportsClub.Club.LegacyTitleGameSettings;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 using Object = UnityEngine.Object;
 using Listing = ESportsClub.Club.LegacyOpeningContractMarket.Listing;
@@ -92,6 +93,19 @@ namespace ESportsClub.Club
             caption.resizeTextForBestFit = true;
             caption.horizontalOverflow = HorizontalWrapMode.Wrap;
             caption.verticalOverflow = VerticalWrapMode.Truncate;
+        }
+
+        // UITransferMarket closes each scroll list when the pointer leaves the list itself.
+        private sealed class MarketMenuExit : MonoBehaviour, IPointerExitHandler
+        {
+            internal Action Leave;
+
+            public void OnPointerExit(PointerEventData data)
+            {
+                if (!RectTransformUtility.RectangleContainsScreenPoint((RectTransform)transform,
+                        data.position, data.enterEventCamera))
+                    Leave?.Invoke();
+            }
         }
 
         // Leave just the two menu buttons clickable so switching lists takes one click.
@@ -220,6 +234,10 @@ namespace ESportsClub.Club
                 var target = strip.Find(key);
                 var scroll = target.Find("Scroll View").GetComponent<ScrollRect>();
                 var menu = (RectTransform)scroll.transform;
+                menu.gameObject.AddComponent<MarketMenuExit>().Leave = () =>
+                {
+                    if (openMarketMenu == menu) HideMarketMenu();
+                };
                 var template = scroll.content.Find("Item");
                 var arrow = target.Find("Arrow").GetComponent<Image>();
                 arrow.raycastTarget = false;

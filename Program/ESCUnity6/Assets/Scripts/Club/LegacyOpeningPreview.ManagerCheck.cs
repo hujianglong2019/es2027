@@ -1041,6 +1041,28 @@ namespace ESportsClub.Club
                 {
                     var selected = list.value;
                     var first = home.GetComponentsInChildren<Button>().First(b => b.name == "Contract Candidate");
+                    foreach (var (trigger, choice) in new[] {
+                        ("Market Conditions", "Choose Market Age"), ("Market Abilities", "Choose Ability 0") })
+                    {
+                        press(trigger);
+                        yield return null;
+                        var choiceButton = home.GetComponentsInChildren<Button>().Single(b => b.name == choice);
+                        var menu = choiceButton.GetComponentInParent<ScrollRect>();
+                        var rect = (RectTransform)menu.transform;
+                        var camera = rect.GetComponentInParent<Canvas>().worldCamera;
+                        var pointer = new PointerEventData(EventSystem.current)
+                        {
+                            position = RectTransformUtility.WorldToScreenPoint(camera, rect.TransformPoint(rect.rect.center))
+                        };
+                        ExecuteEvents.Execute(menu.gameObject, pointer, ExecuteEvents.pointerExitHandler);
+                        require(choiceButton.isActiveAndEnabled, "Moving between choices keeps the market menu open.");
+                        pointer.position = new Vector2(-10, -10);
+                        ExecuteEvents.Execute(menu.gameObject, pointer, ExecuteEvents.pointerExitHandler);
+                        yield return null;
+                        require(!menu.isActiveAndEnabled && list == RuleList() && list.value == selected &&
+                            !home.GetComponentsInChildren<Button>().Any(b => b.name == "Dismiss Market Menu"),
+                            "Leaving the scroll list dismisses it and keeps the drafted rule.");
+                    }
                     foreach (var control in new[] { first.transform, list.transform })
                     {
                         press("Market Conditions");
