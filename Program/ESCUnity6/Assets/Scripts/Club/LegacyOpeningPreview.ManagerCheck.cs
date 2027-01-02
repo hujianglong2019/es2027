@@ -2246,6 +2246,89 @@ namespace ESportsClub.Club
                     SeekList().content.anchoredPosition.y > 0 && SeekList().content.anchoredPosition.y < seekY &&
                     recoverySave.Load().Restore().League.ObserversOn(day).Count() == 1,
                     "Stopping the last search preserves the other column and never writes test appointments.");
+
+                press("Return to Market Offer");
+                yield return null;
+                var deskTarget = source.Recruitment.Market(day).Single(c => c.Sequence == target.Sequence);
+                targetName = deskTarget.Player.PlayerIdentity.Nickname;
+                int Load(int analyst) => deskModel.ActiveCountFor(day, analyst);
+                void Fill(int analyst)
+                {
+                    for (int count = Load(analyst); count < LegacyOpeningScouting.Capacity; count++)
+                    {
+                        var opponent = deskModel.OpponentsOn(day).SelectMany(team => team.Members)
+                            .First(m => deskModel.CanAssignTo(m.Id, day, analyst));
+                        require(deskModel.TryAssignTo(opponent.Id, day, analyst), "Fill the analyst's next investigation slot.");
+                    }
+                }
+                bool Picked(int i) => button("Select Search Analyst " + i).transform.parent.Find("SelectBtn").gameObject.activeSelf;
+                IEnumerable CheckLimit(bool allBusy)
+                {
+                    var loads = deskIds.Select(Load).ToArray();
+                    int before = writes;
+                    press("Confirm Scout Search");
+                    foreach (var step in Capture(allBusy ? "AllInvestigatorsFull" : "InvestigatorFull")) yield return step;
+                    var ok = button("Dismiss Investigation Capacity Notice");
+                    require(ok != null && ok.IsInteractable() && !button("Confirm Scout Search").IsInteractable(),
+                        "A full analyst must open a notice and block the task picker.");
+                    var box = ok.transform.parent.parent;
+                    var message = box.Find("content").GetComponent<Text>();
+                    string expected = allBusy ? LegacyTitleGameSettings.Localize("等待考察完成", "Wait for one") :
+                        LegacyTitleGameSettings.Localize("改选其他分析师", "Choose another analyst");
+                    require(box.GetComponentsInChildren<Button>().Length == 1 && message.text.Contains(expected) &&
+                        message.cachedTextGenerator.characterCountVisible >= message.text.Length,
+                        "Offer a switch only when another analyst has room.");
+                    press("Dismiss Investigation Capacity Notice");
+                    yield return null;
+                    require(Picked(0) && button("Confirm Scout Search").IsInteractable() && writes == before &&
+                        deskModel.Investigator(deskTarget, day) == null && loads.SequenceEqual(deskIds.Select(Load)) &&
+                        !deskModel.Investigate(deskTarget, day, deskIds[0]) &&
+                        GameObject.Find("UIObserverTaskPanel").transform.Find("Investigate/TargetPlayer/Name").GetComponent<Text>().text == targetName,
+                        "Keep the selected analyst, original target and every existing assignment. Never start a fourth.");
+                }
+                foreach (var analyst in deskIds.Take(3)) Fill(analyst);
+                ScrollTo((RectTransform)TargetRow().transform);
+                yield return null;
+                ClickStandalone(ScoutButton());
+                yield return null;
+                require(Picked(3), "Skip three full analysts when preselecting an investigator.");
+                press("Select Search Analyst 0");
+                yield return null;
+                press("Close Staff Contract Profile");
+                yield return null;
+                foreach (var step in CheckLimit(false)) yield return step;
+                press("Select Search Analyst 3");
+                yield return null;
+                press("Close Staff Contract Profile");
+                yield return null;
+                press("Confirm Scout Search");
+                yield return null;
+                require(writes == 3 && deskModel.Investigator(deskTarget, day) == deskIds[3],
+                    "Switch to an available analyst and dispatch the same target exactly once.");
+                foreach (var analyst in deskIds.Skip(3)) Fill(analyst);
+                ScrollTo((RectTransform)TargetRow().transform);
+                yield return null;
+                ClickStandalone(TargetRow());
+                yield return null;
+                press("Contract Scout Player");
+                yield return null;
+                require(Picked(3), "Keep the assigned analyst selected even when everyone is full.");
+                press("Confirm Scout Search");
+                yield return null;
+                press("Stop Scout Search");
+                yield return null;
+                require(writes == 4 && Load(deskIds[3]) == 2 && deskModel.Investigator(deskTarget, day) == null,
+                    "An existing investigation can still be cancelled at full capacity.");
+                Fill(deskIds[3]);
+                ScrollTo((RectTransform)TargetRow().transform);
+                yield return null;
+                ClickStandalone(ScoutButton());
+                yield return null;
+                foreach (var step in CheckLimit(true)) yield return step;
+                press("Back From Scout Search");
+                yield return null;
+                require(ScoutButton().IsInteractable() && recoverySave.Load().Restore().League.ObserversOn(day).Count() == 1,
+                    "Return to the same target without writing the isolated desk to the career save.");
                 yield break;
             }
             if (phase is "PlayerTerms" or "FpsTerms")

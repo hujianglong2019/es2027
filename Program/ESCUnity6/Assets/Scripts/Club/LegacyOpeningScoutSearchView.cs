@@ -372,7 +372,8 @@ namespace ESportsClub.Club
                 var due = date.AddDays(report.Remaining > 0 ? report.Remaining : scouting.Duration);
                 bool full = scouting.ActiveCountFor(date, staff.Id) >= LegacyOpeningScouting.Capacity;
                 action.text = investigating.HasValue ? Localize("取消考察", "Cancel investigation") : Localize("安排考察", "Investigate");
-                confirm.interactable = investigating.HasValue ? investigating == staff.Id : !full && !report.FullKnowledge;
+                // UITransferObserverInvestigatePlayer checks the selected analyst's capacity on click.
+                confirm.interactable = investigating.HasValue ? investigating == staff.Id : !report.FullKnowledge;
                 details.text = TargetName + " · " + staff.Name +
                     Localize(" · 无考察费", " · No investigation fee") + "\n" +
                     Localize($"了解加成上限 · 能力 {staff.Abilities[0] / 100f:P0} · 潜力 {staff.Abilities[1] / 100f:P0}",
@@ -381,7 +382,7 @@ namespace ESportsClub.Club
                     (prospect == null ? "" : Localize(" · 签约截止 ", " · Sign by ") + FormatDate(prospect.Expires.AddDays(-1)));
                 feedback.text = investigating.HasValue && investigating != staff.Id ? Localize("请选中正在考察的分析师。", "Select the assigned analyst.") :
                     report.FullKnowledge ? Localize("已完全了解。", "Fully scouted.") :
-                    !investigating.HasValue && full ? Localize("考察名额已满，请切换分析师。", "No slots left. Choose another analyst.") :
+                    !investigating.HasValue && full ? FullInvestigationMessage() :
                     prospect != null && due >= prospect.Expires ? Localize("考察完成时选手已离市，无法获得报告。", "The player will leave the market before the report is available.") :
                     !league.StaffRecruitment.StaysEmployed(staff.Id, date, due, beforeDismissal: true, beforeRetirement: true)
                         ? Localize("分析师预计提前离职，考察将中止。", "The analyst is due to leave before reporting.") :
@@ -425,12 +426,43 @@ namespace ESportsClub.Club
             return Localize("转入本队后考察结束。", "The investigation ends when the player joins your team.");
         }
 
+        private string FullInvestigationMessage()
+        {
+            const int limit = LegacyOpeningScouting.Capacity;
+            bool otherAvailable = league.ObserversOn(date).Any(a => league.Scouting.ActiveCountFor(date, a.Staff.Id) < limit);
+            return otherAvailable
+                ? Localize($"该分析师已有 {limit} 项考察，请改选其他分析师。",
+                    $"This analyst has {limit} active investigations. Choose another analyst.")
+                : Localize($"每位分析师的 {limit} 个考察名额都已满。请等待考察完成或取消一项。",
+                    $"All analysts have {limit} active investigations. Wait for one to finish or cancel a task.");
+        }
+
+        private void ShowFullInvestigation()
+        {
+            var dialog = TaskDialog(overlay, pickerControls, panel.localScale, font, "Investigation Capacity Notice");
+            var box = dialog.transform.Find("Animation");
+            box.Find("title").gameObject.SetActive(false);
+            box.Find("Image (1)").gameObject.SetActive(false);
+            box.Find("content").GetComponent<Text>().text = FullInvestigationMessage();
+            box.Find("btn/btnCancel").gameObject.SetActive(false);
+            var ok = LegacyOpeningCareerMenu.Bind(box, "btn/btnConfirm", "Dismiss Investigation Capacity Notice", () =>
+                DismissDialog(dialog, pickerControls));
+            ((RectTransform)ok.transform).anchoredPosition = Vector2.zero;
+            ok.GetComponentInChildren<Text>().text = Localize("确定", "OK");
+        }
+
         private void Submit()
         {
             if (!confirm.IsInteractable() || !overlay.gameObject.activeInHierarchy)
                 return;
             var staff = analysts[selected].Staff;
             var task = running;
+            if (!Searching && !investigating.HasValue && league.ObserverOn(staff.Id, date) != null &&
+                league.Scouting.ActiveCountFor(date, staff.Id) >= LegacyOpeningScouting.Capacity)
+            {
+                ShowFullInvestigation();
+                return;
+            }
             void Apply()
             {
                 if (overlay == null || !overlay.gameObject.activeInHierarchy)
@@ -536,10 +568,9 @@ namespace ESportsClub.Club
             bar.offsetMin = bar.offsetMax = Vector2.zero;
             bar.GetComponent<Image>().raycastTarget = false;
         }
-        internal static GameObject ConfirmStop(RectTransform parent, CanvasGroup controls, Vector3 scale, Font font,
-            bool searching, string target, Action apply, string analyst = null)
+        private static GameObject TaskDialog(RectTransform parent, CanvasGroup controls, Vector3 scale, Font font, string name)
         {
-            var dialog = LegacyOpeningCareerMenu.Instantiate("Title/dialog", parent, "Stop Search Confirmation", font);
+            var dialog = LegacyOpeningCareerMenu.Instantiate("Title/dialog", parent, name, font);
             controls.interactable = false;
             var shade = dialog.GetComponent<Image>();
             shade.enabled = shade.raycastTarget = true;
@@ -548,6 +579,23 @@ namespace ESportsClub.Club
             box.localScale = scale;
             foreach (var label in box.GetComponentsInChildren<Text>(true))
                 Fit(label);
+            return dialog;
+        }
+
+        private static void DismissDialog(GameObject dialog, CanvasGroup controls)
+        {
+            if (dialog == null || !dialog.activeInHierarchy)
+                return;
+            controls.interactable = true;
+            dialog.SetActive(false);
+            Object.Destroy(dialog);
+        }
+
+        internal static GameObject ConfirmStop(RectTransform parent, CanvasGroup controls, Vector3 scale, Font font,
+            bool searching, string target, Action apply, string analyst = null)
+        {
+            var dialog = TaskDialog(parent, controls, scale, font, "Stop Search Confirmation");
+            var box = dialog.transform.Find("Animation");
             string stop = searching ? Localize("停止搜寻", "Stop search") : Localize("取消考察", "Cancel investigation");
             box.Find("title").GetComponent<Text>().text = string.IsNullOrEmpty(analyst) ? stop : stop + " · " + analyst;
             box.Find("content").GetComponent<Text>().text = !searching
@@ -555,21 +603,13 @@ namespace ESportsClub.Club
                     $"Cancel the investigation of {target}? Progress on this assignment will be lost.")
                 : Localize($"停止 {target} 的搜寻？本次进度将丢失。",
                 $"Stop the search by {target}? All progress on this search will be lost.");
-            void Dismiss()
-            {
-                if (dialog == null || !dialog.activeInHierarchy)
-                    return;
-                controls.interactable = true;
-                dialog.SetActive(false);
-                Object.Destroy(dialog);
-            }
-            LegacyOpeningCareerMenu.Bind(box, "btn/btnCancel", "Keep Scout Search", Dismiss)
+            LegacyOpeningCareerMenu.Bind(box, "btn/btnCancel", "Keep Scout Search", () => DismissDialog(dialog, controls))
                 .GetComponentInChildren<Text>().text = searching ? Localize("继续搜寻", "Keep searching") : Localize("继续考察", "Keep investigating");
             LegacyOpeningCareerMenu.Bind(box, "btn/btnConfirm", "Stop Scout Search", () =>
             {
                 if (dialog == null || !dialog.activeInHierarchy)
                     return;
-                Dismiss();
+                DismissDialog(dialog, controls);
                 apply();
             })
                 .GetComponentInChildren<Text>().text = stop;
