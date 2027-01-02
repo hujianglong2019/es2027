@@ -1768,7 +1768,9 @@ namespace ESportsClub.Club
             ClickStandalone(renew);
             yield return null;
             var sheet = preparation.GetComponentsInChildren<Transform>().Single(t => t.name == "Player Terms");
-            require(sheet.Find("Player/head/name").GetComponent<Text>().text == reserve.Draft.PlayerIdentity.Nickname,
+            // BindProfile renames the portrait button after populating the selected player's name.
+            var portrait = sheet.Find("Player/Show Contract Profile");
+            require(portrait != null && portrait.Find("name")?.GetComponent<Text>()?.text == reserve.Draft.PlayerIdentity.Nickname,
                 "Open renewal for the selected reserve, not the first starter.");
             press("Toggle Player Claims");
             yield return null;
