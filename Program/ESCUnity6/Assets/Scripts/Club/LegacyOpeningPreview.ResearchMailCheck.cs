@@ -141,6 +141,13 @@ namespace ESportsClub.Club
             require(model.TryClaim(4), "Collect the second map only.");
             require(model.ClaimBlocker(model.Find(1)).Length == 0 && model.CanMakeRoom(model.Find(2)) &&
                 model.CanMakeRoom(model.Find(3)), "One direct map, one full inventory and one full skill list.");
+            var stale = model.MapMaterials(people[1]).ToArray();
+            stale[0].count--;
+            var pair = stale[0];
+            pair.count = 2;
+            require(!model.TryReplaceAndClaim(2, Array.Empty<Fps.LearnedSkill>(), Array.Empty<int>(), new[] { pair }, stale) &&
+                model.KnowledgeCount(people[1]) == Fps.Capacity && model.CanMakeRoom(model.Find(2)),
+                "Reject a batch from an outdated inventory without removing maps or claiming the result.");
             return day;
         }
 
@@ -508,10 +515,19 @@ namespace ESportsClub.Club
                 {
                     string form = fps ? "FPS Skill Removal" : "Original Skill Removal";
                     string mark = fps ? "FPS Forget Entry " + (id == 2 ? "0" : "2") + " 0" : "Mark Skill 0";
+                    bool maps = fps && id == 2;
+                    bool MapsUnchanged() => league.FpsResearch.Count(league.FpsResearch.Find(id).memberId, 4, 1) == Fps.Capacity;
+                    bool ShowsBatch(int count)
+                    {
+                        var note = button(form + " Accept").transform.parent.parent.Find(form + " Note").GetComponent<Text>();
+                        string amount = LegacyTitleGameSettings.Localize($"遗忘 {count} 份", $"forget {count} and");
+                        return note.text.Contains(amount) && note.text.Contains($"{Fps.Capacity - count + 1}/{Fps.Capacity}") &&
+                            note.cachedTextGenerator.characterCountVisible >= note.text.Length;
+                    }
                     press("Make Room From Research Mail");
                     foreach (var step in Capture("Capacity" + id)) yield return step;
                     var warning = button("Confirm Mail Research Action").transform.parent.parent.Find("content").GetComponent<Text>();
-                    string unit = fps && id == 2 ? LegacyTitleGameSettings.Localize("地图理解", "Map knowledge") :
+                    string unit = maps ? LegacyTitleGameSettings.Localize("地图理解", "Map knowledge") :
                         LegacyTitleGameSettings.Localize("技巧容量", "skill point");
                     require(Pending(id) && button(form + " Accept") == null && warning.text.Contains(unit) &&
                         warning.cachedTextGenerator.characterCountVisible >= warning.text.Length,
@@ -528,19 +544,50 @@ namespace ESportsClub.Club
                     if (!fps)
                         foreach (var step in InspectLearnedSkill(button(mark), Capture, require, "ForgetHint"))
                             yield return step;
-                    press(mark);
+                    if (maps)
+                    {
+                        var first = button(mark).transform;
+                        var all = first.GetComponentInParent<ScrollRect>().content.Find("Map/Toggle").GetComponent<Toggle>();
+                        require(all.isActiveAndEnabled && all.IsInteractable() && !all.isOn, "Offer the original map selection toggle.");
+                        ClickStandalone(all);
+                        yield return null;
+                        require(all.isOn && first.parent.Cast<Transform>().Count(t => t.gameObject.activeSelf &&
+                            t.Find("Select").gameObject.activeSelf) == Fps.Capacity, "Select every visible map entry.");
+                        press(mark);
+                        require(!all.isOn && !first.Find("Select").gameObject.activeSelf &&
+                            first.parent.GetChild(1).Find("Select").gameObject.activeSelf && button(form + " Accept").IsInteractable(),
+                            "Deselect one map without clearing the rest.");
+                        press(mark);
+                        require(all.isOn, "Selecting the last map restores the check mark.");
+                    }
+                    else
+                        press(mark);
                     press(form + " Accept");
                     foreach (var step in Capture("Confirm" + id)) yield return step;
+                    if (maps)
+                        require(ShowsBatch(Fps.Capacity) && MapsUnchanged() && Pending(id),
+                            "Review the full removal count and remaining inventory before any changes.");
                     press(form + " Cancel");
                     foreach (var step in Capture("Cancel" + id)) yield return step;
-                    require(Pending(id) && button("Make Room From Research Mail") != null && paper.gameObject.activeInHierarchy,
-                        "Cancel without consuming skills or mail.");
+                    require(Pending(id) && (!maps || MapsUnchanged()) && button("Make Room From Research Mail") != null &&
+                        paper.gameObject.activeInHierarchy, "Cancel without consuming maps, skills or mail.");
                     press("Make Room From Research Mail");
                     yield return null;
                     press("Confirm Mail Research Action");
                     yield return null;
+                    if (maps)
+                        require(!button(form + " Accept").IsInteractable(), "Reopen with no maps selected.");
                     press(mark);
+                    if (maps)
+                        press("FPS Forget Entry 0 1");
                     press(form + " Accept");
+                    if (maps)
+                    {
+                        foreach (var step in Capture("ConfirmMapPair")) yield return step;
+                        require(button(mark).transform.Find("Select").gameObject.activeSelf &&
+                            button("FPS Forget Entry 0 1").transform.Find("Select").gameObject.activeSelf &&
+                            ShowsBatch(2) && MapsUnchanged() && Pending(id), "Review both selected maps before claiming.");
+                    }
                     press(form + " Accept");
                 }
                 foreach (var step in Capture("Collected" + id)) yield return step;
@@ -560,7 +607,8 @@ namespace ESportsClub.Club
                 var model = reload.FpsResearch;
                 int map = model.Find(2).memberId, owner = model.Find(3).memberId;
                 require(!model.HasPending && !model.TryClaim(2) && !model.TryClaim(3) &&
-                    model.Count(map, 4, 2) == 1 && model.KnowledgeCount(map) == Fps.Capacity &&
+                    model.Count(map, 4, 1) == Fps.Capacity - 2 && model.Count(map, 4, 2) == 1 &&
+                    model.KnowledgeCount(map) == Fps.Capacity - 1 &&
                     model.Learned(owner).Count(entry => entry.mapId == 4) == 1 && model.Find(3).mapImproved &&
                     model.Find(3).previousMapLevel == 0 &&
                     model.UsedSkillCapacity(owner) <= model.SkillCapacity(owner), "Persist both FPS replacements without duplicates.");

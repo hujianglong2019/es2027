@@ -177,7 +177,8 @@ namespace ESportsClub.Club
         }
 
         // The picker is a draft. Recheck ownership, order and capacity before removing anything.
-        internal bool TryReplaceAndClaim(int id, LearnedSkill[] snapshot, int[] indexes, Knowledge[] materials)
+        internal bool TryReplaceAndClaim(int id, LearnedSkill[] snapshot, int[] indexes, Knowledge[] materials,
+            Knowledge[] mapSnapshot = null)
         {
             var project = Find(id);
             if (project?.state != State.Ready || !HasMember(project.memberId))
@@ -196,7 +197,10 @@ namespace ESportsClub.Club
             else
             {
                 long excess = KnowledgeCount(member) + 1 - Capacity;
-                if (indexes.Length != 0 || excess <= 0 || materials.Sum(m => (long)m.count) != excess ||
+                long selected = materials.Sum(m => (long)m.count);
+                // Only the mail form reviews the full inventory and confirms extra removals.
+                if (indexes.Length != 0 || excess <= 0 || selected < excess ||
+                    (mapSnapshot == null ? selected != excess : !MapMaterials(member).SequenceEqual(mapSnapshot)) ||
                     materials.Select(m => (m.mapId, m.level)).Distinct().Count() != materials.Length ||
                     materials.Any(m => m.memberId != member || m.count <= 0 || m.count > Count(member, m.mapId, m.level)))
                     return false;

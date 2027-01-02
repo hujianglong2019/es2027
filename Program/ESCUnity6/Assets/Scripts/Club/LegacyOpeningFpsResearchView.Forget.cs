@@ -20,6 +20,7 @@ namespace ESportsClub.Club
         private Form removal;
         private readonly Toggle[] markAll = new Toggle[3];
         private readonly HashSet<int>[] marked = { new(), new(), new() };
+        private Research.Knowledge[] mapSnapshot;
         private Research.TechniqueKnowledge[] techniqueSnapshot;
         private Research.LearnedSkill[] learnedSnapshot;
         private bool confirmingRemoval;
@@ -82,6 +83,7 @@ namespace ESportsClub.Club
             SelectPlayer(index);
             int player = CurrentMember().Id;
             options = MaterialCards(player);
+            mapSnapshot = mailReward is { IsSkill: false } ? Model.MapMaterials(player).ToArray() : null;
             techniqueSnapshot = Model.TechniqueMaterials(player).ToArray();
             learnedSnapshot = Model.Learned(player).ToArray();
             foreach (var selection in marked)
@@ -104,16 +106,14 @@ namespace ESportsClub.Club
                 int group = i;
                 var check = markAll[i];
                 int count = GroupLength(i);
-                check.gameObject.SetActive(count > 0 && (mailReward == null || mailReward.IsSkill));
+                check.gameObject.SetActive(count > 0);
                 check.SetIsOnWithoutNotify(count != 0 && marked[i].Count == count);
-                CopyText(check.transform, "Label", Localize("全选", "All"));
+                CopyText(check.transform, "Label", group == 0 && mapSnapshot != null && mapSnapshot.Sum(m => (long)m.count) > count
+                    ? Localize("全选当前列表", "All shown") : Localize("全选", "All"));
                 Grid(removal[i + 1], count, (card, index) =>
                 {
                     Wire(card, $"FPS Forget Entry {group} {index}", () =>
                     {
-                        if (group == 0 && mailReward != null && !marked[group].Contains(index) &&
-                            marked[group].Count >= Model.KnowledgeCount(mailReward.memberId) + 1 - Research.Capacity)
-                            marked[group].Clear();
                         if (!marked[group].Add(index))
                             marked[group].Remove(index);
                         RefreshRemoval();
@@ -147,10 +147,10 @@ namespace ESportsClub.Club
                     : Model.KnowledgeCount(player) + 1 - Research.Capacity;
                 int freed = skill ? marked[2].Sum(i => Research.SkillCost(Research.SkillLevel(learnedSnapshot[i].skillId)))
                     : marked[0].Count;
-                removal.Confirm.interactable = Model.CanMakeRoom(mailReward) && (skill ? freed >= needed : freed == needed);
+                removal.Confirm.interactable = Model.CanMakeRoom(mailReward) && freed >= needed;
                 SetValue(removal.Note, skill
                     ? Localize($"需释放 {needed} 点容量，已选 {freed} 点", $"Capacity needed: {needed} · Selected: {freed}")
-                    : Localize($"请遗忘 {needed} 份地图理解，已选 {freed} 份", $"Map knowledge to forget: {freed} / {needed}"));
+                    : Localize($"至少遗忘 {needed} 份地图理解，已选 {freed} 份", $"Forget at least {needed} · Selected {freed}"));
                 SetCaption(removal.Confirm, "遗忘并领取", "Replace");
                 return;
             }
@@ -173,6 +173,14 @@ namespace ESportsClub.Club
             {
                 confirmingRemoval = true;
                 SetCaption(removal.Confirm, "确认遗忘", "Confirm");
+                if (mapSnapshot != null)
+                {
+                    int count = marked[0].Count;
+                    long after = mapSnapshot.Sum(m => (long)m.count) - count + 1;
+                    SetValue(removal.Note, Localize($"永久遗忘 {count} 份，领取 1 份后持有 {after}/{Research.Capacity}。",
+                        $"Permanently forget {count} and claim 1? {after}/{Research.Capacity} left."));
+                    return;
+                }
                 SetValue(removal.Note, mailReward == null
                     ? Localize("遗忘无法撤销。", "Cannot be undone. ") + removal.Note.text
                     : Localize("遗忘所选内容并领取新成果，无法撤销。", "Forget the selection and claim the result? This cannot be undone."));
@@ -185,7 +193,7 @@ namespace ESportsClub.Club
             var techniques = marked[1].Select(i => techniqueSnapshot[i]).ToArray();
             bool applied = mailReward == null
                 ? Model.TryForgetSelection(player, materials, techniques, learnedSnapshot, marked[2].ToArray())
-                : Model.TryReplaceAndClaim(mailReward.id, learnedSnapshot, marked[2].ToArray(), materials);
+                : Model.TryReplaceAndClaim(mailReward.id, learnedSnapshot, marked[2].ToArray(), materials, mapSnapshot);
             if (applied)
             {
                 changed();
