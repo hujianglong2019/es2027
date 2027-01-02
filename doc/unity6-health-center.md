@@ -1,5 +1,13 @@
 # 选手状态与康复中心
 
+## 1 月 2 日　取消伤病对比赛能力的额外减半
+
+`106a85c3` 取代此前 50% 的推定。原版 EMTeamMember.Fitness 在伤病时会返回最低档，但发行版 3483620 没有把 attributeFactor 用在上场数值。MobaCorePlayer.Init 和 InitChessMode 把 GetAblilityMoba 的结果乘位置修正。GetAblilityMoba 与 GetAblilityFps 都读取基础值及士气加成。训练的 TrainingData.Continue 单独读伤病的 trainingFactor。
+
+在隔离发行副本对 MOBA 和 FPS 各 5 名首发逐人比对，精神和身体伤病分开施加，各取治疗中和未治疗，再与同一人的健康基线比五项能力。两项目各 100 个值相同。该对照核的是选手属性读取，不是 200 场对局。移植版新建对局移除多余乘数，存过的比赛仍按当时已写入的能力数组回放。训练损失、治疗费用、休息天数和士气照旧。球员资料、伤病通知及备战提示见 [L254](unity6-localization-review.md)。
+
+[发行副本和 Editor 校验](unity6-jan02-injury-abilities.sha256)含两组独立发行进程、InjuryLineup 与 Treatment。BO1 发生身体伤病 8，仍可上场，训练变化按原系数计算。受控 BO3 次局换上已治疗的替补，士气不良仍会禁用技巧，换回与再换均不影响首局记录或重复收费。
+
 ## 1 月 2 日　系列赛终局的身体和心理消耗
 
 `106483d9`。原 EMCompetitionMatch.cs 中 SimMatch 未决胜时直接返回，胜负确定后双方各调用一次 EMTeam.EndMatch。EMTeam.cs 1300–1312 只遍历最后的五名首发，EMTeamMember.EndMatch 再按比赛类型和体能条件计算消耗。发行版相同，EMTeam.EndMatch 读取 members 后循环到 5。修复 FPS 没有计入消耗、MOBA 给上过场又被换下的人重复计入的差异。出场奖金、士气及统计仍各自按原逻辑结算。

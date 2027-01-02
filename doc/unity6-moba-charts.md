@@ -1,5 +1,11 @@
 # 经理观战与终场统计
 
+## 1 月 2 日　图表关闭后恢复原播放状态
+
+`d50f2402`。发行版 3483620 的 UITeamDetailsDynamicManager 在 ShowEconomic 和 ShowStatistic 暂停，Close 重新播放。移植版按打开前的状态决定是否继续，保留玩家的手动暂停。播放时在[两种图表间切换](../Program/ESCUnity6/Builds/Session-20261226/Review-02-1606/Standalone/Screens/MobaChartsNextChartSwitch-zh-1280x720.png)，关闭恢复。查看选手、拖到末帧、终局和读取暂停中的存档时仍停在当前位置。
+
+[新版本的实战及录像复验](unity6-jan02-moba-lineup-charts.sha256)含 Editor MobaSpectate 和 MobaDetails。使用 15:48 独立测试进程留下的四份输入，包含[经济](../Program/ESCUnity6/Builds/Session-20261226/Review-02-1606/Standalone/Screens/MobaGoldResumeRestored-zh-1280x720.png)、[统计](../Program/ESCUnity6/Builds/Session-20261226/Review-02-1606/Standalone/Screens/MobaStatsResumeRestored-en-1920x1080.png)、[指令](../Program/ESCUnity6/Builds/Session-20261226/Review-02-1606/Standalone/Screens/MobaOrdersResumeRestored-zh-1280x720.png)和下一局。与局间换人一起，两种语言共 10 次启动，312 次操作、206 张实屏，未用新生成的空白比赛代替旧进度。
+
 ## 1 月 2 日　普通版暂停时恢复两列伤害
 
 09:35 同一个进程应用指令后，03:57 [再次暂停](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0935R/screens/r07.jpg)。从[只看承伤](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0935R/screens/r08.jpg)切回[两列均显示](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0935R/screens/r09.jpg)，直接关窗。[重启](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0935R/screens/s04.jpg)回到相同时间、面板、十人数据和两列开关。两次退出时的手动档、恢复档和设置三个文件逐一相同，恢复档 liveTick 79，open 1，hideDealt、hideTaken 均为 false。[四次桌面记录](unity6-jan02-desktop-0935.sha256)。

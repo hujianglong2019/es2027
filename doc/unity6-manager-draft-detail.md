@@ -1,5 +1,17 @@
 # 经理禁选的双方资料与英雄技巧
 
+## 1 月 2 日　点当前首发和撤回局间换人
+
+`6ed54b4e`、`a38b1e0f`。原 UITeamTacticMOBA 的 OnPlayerSelceted 在选择当前槽位时会重新展开名单和资料。现在[点当前首发](../Program/ESCUnity6/Builds/Session-20261226/Review-02-1606/Standalone/Screens/MobaBenchNextCurrentStarter-zh-1280x720.png)不会换人或产生存档事件。移入资料时收起名单，合同层打开时不关闭下层，返回键先收名单再收资料。不同位置仍按实际换人流程收起。
+
+[首局后恢复原上单](../Program/ESCUnity6/Builds/Session-20261226/Review-02-1606/Standalone/Screens/MobaBenchNextUndoSubstitute-en-1920x1080.png) → [再换回治疗中的替补](../Program/ESCUnity6/Builds/Session-20261226/Review-02-1606/Standalone/Screens/MobaBenchNextRestoreTreated-zh-1280x720.png)，核对已付治疗、余额、士气 −4、首局首发和比分、第二局 BP 进度。撤回通过再次选择原选手完成，无额外撤销按钮。测试采用已付款未康复的受控副本，实际付款见医疗中心 Editor 用例。两次不同人选各记录一次变化。同一测试包简英通过，[证据](unity6-jan02-moba-lineup-charts.sha256)含指针操作以及调用游戏 Esc 处理入口，不等同于物理键测试。
+
+## 1 月 2 日　备战、下一局与 BP 设置看合同
+
+`ebfc9ae0`、`40503ead`。按 UIPerGame、UIPerGameOverviewMoba、UITeamTacticMOBA 和 UITeamBPSettingMoba 的选手入口接回原版 contractSelf/btnRenewal，计时禁选不开放。选择替补[谈判](../Program/ESCUnity6/Builds/Session-20261226/Review-02-1548/Standalone/Screens/MobaCupPregameRenewal-zh-1280x720.png) → 报价 → 确认签字费 → [复看新合同](../Program/ESCUnity6/Builds/Session-20261226/Review-02-1548/Standalone/Screens/MobaCupPregameSigned-en-1920x1080.png)，返回同一张资料卡。核对资金、存档事件、首发、替补与原准备页。新合同不会立即改动本场阵容。
+
+[局间概览首发](../Program/ESCUnity6/Builds/Session-20261226/Review-02-1548/Standalone/Screens/MobaSponsorNextStarterContract-zh-1280x720.png)与[换人后的 BP 设置](../Program/ESCUnity6/Builds/Session-20261226/Review-02-1548/Standalone/Screens/MobaBenchNextBpContract-en-1920x1080.png)也能查看。首版 QA 在标题读档列表初始化后才安装赛季副本，现已提前安装。[整组 Win64 验收](unity6-jan02-moba-pregame-renew.sha256)简中 1280×720、英文 1920×1080 各四段，共 697 次操作、483 张图。此组已含[伤病修正](unity6-health-center.md)，下文早期的能力减半结论已撤回。
+
 ## 1 月 2 日　经理 BP 分层返回
 
 `3dda9213`。原 UIHeroBanPick.OpenBPDetail、OpenRestraint 用 top 层打开，俱乐部按 Esc 先关顶层。现在[手动首禁](../Program/ESCUnity6/Builds/Session-20261226/Review-02-1459/Standalone/Screens/MobaCupDraftPending-zh-1280x720.png) → [详情对比](../Program/ESCUnity6/Builds/Session-20261226/Review-02-1459/Standalone/Screens/MobaCupDraftCompare-en-1920x1080.png)，名单或筛选展开时先收一级，再退回原入口。退出技巧克制页也保留本轮选择，不把预览当作提交。[英雄技巧](../Program/ESCUnity6/Builds/Session-20261226/Review-02-1459/Standalone/Screens/MobaCupBrowseSkills-zh-1280x720.png) · [返回](../Program/ESCUnity6/Builds/Session-20261226/Review-02-1459/Standalone/Screens/MobaCupPickGuideReturn-en-1920x1080.png)。[MobaCup、MobaCupNext 中英四段](unity6-jan02-draft-escape.sha256)，383 次指针操作、287 图，覆盖 Esc 对应方法和 uGUI Cancel 事件，实体键待验。

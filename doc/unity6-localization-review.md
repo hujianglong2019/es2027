@@ -2858,6 +2858,14 @@ Player Register 改为 Player Registration，增加与同屏其他未开放服�
 
 中文原混有 1st、Kills/场、Assists/场，改用“第 1 名”“场均击杀”“场均助攻”。英语使用 Kills per match、Assists per match，按出场数选择 match 或 matches。MVP 分值按赛季总击杀加 0.3 倍总助攻、除以至少为一的总死亡数计算，改称“赛季评分”，不再写作逐场平均。只修显示和文字适配，原赛果与计算保留。[双语实屏与名次](unity6-league-competition.md)。
 
+## L255　当面拜访教练的问候（2027 年 1 月 2 日）
+
+4 月 10 日晚从宿舍去训练室。[中文](../Program/ESCUnity6/Builds/Session-20261226/Review-02-1605/Standalone/Screens/Night5Greeting-zh-1280x720.png)的“哦?有什么事吗？”改为“哦？有什么事吗？”，英文保留 [What's on your mind?](../Program/ESCUnity6/Builds/Session-20261226/Review-02-1605/Standalone/Screens/Night5Greeting-en-1920x1080.png)。点击先补完文字，再进入选项。[两种语言与按键路径](unity6-jan02-pregame-listing.sha256)及[日程、原档与动态切换](unity6-jan02-coach-calendar.sha256)通过。日历回归对手机传入空背景，点击等待控件在下一帧可以命中。
+
+## L254　伤病状态、训练效率与能力提示（2027 年 1 月 2 日）
+
+简中和英文的伤病通知移除“比赛能力受到影响”及 match performance will suffer，提示训练效率降低。康复中心不再显示比赛能力减半，赛前资料的 50% 改为读取相应伤病的训练效率，含义改为 Training。来源和[身体、精神两种伤病对照](unity6-health-center.md)已核，治疗费和康复时间保持原规则。
+
 ## L253　赵峰短信收信人和午间邀约（2027 年 1 月 2 日）
 
 “喝酒吗，{npc:16:name}？”会让赵峰叫自己，简英改为玩家昵称。“{player:nickname}要吃饭了，一起吗？”改为“{player:nickname}，一起去吃饭吗？”。午间也触发同一条邀请，英文把 dinner 改为 grab a bite，提示里用 a meal。手动与自动邀约统一。[手机收信、两时段到场和拒绝](unity6-career-invitations.md)通过。生涯用例校验 203 段对话 4,004 行的动态字段，含更正后收信人，未逐句人工审校。

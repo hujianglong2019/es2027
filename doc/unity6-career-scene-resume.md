@@ -1,5 +1,11 @@
 # 旧剧情的自由活动地点
 
+## 1 月 2 日　4 月 10 日入夜后的续玩与当面问候
+
+`b58c1915`、`3c48ece3`。发行副本在隔离进程中定位到第 3 天，调用原版晨训结算，等四步对话结束、七个数值事件及研发引导回调，再进宿舍保存。此为受控进度，非从序章无干预通关。[原版训练](../Program/ESCUnity6/Builds/Session-20261226/NativeUI/Test/ChineseEarlyNight02C/Training.png)和[回宿舍](../Program/ESCUnity6/Builds/Session-20261226/NativeUI/Test/ChineseEarlyNight02C/Room.png)。导入样本后从床进入 11 日，不重播 10 日晨训，四个早晨到 15 日 FFG 前累计新增 42.4 经验。[四份新输入与导入、实战两项 Editor 记录](unity6-jan02-third-evening.sha256)。
+
+Win64 从 10 日[宿舍](../Program/ESCUnity6/Builds/Session-20261226/Review-02-1558/Standalone/Screens/Night5Entry-zh-1280x720.png)到训练室，点赵峰先显示[教练立绘和问候](../Program/ESCUnity6/Builds/Session-20261226/Review-02-1558/Standalone/Screens/Night5Greeting-zh-1280x720.png)，首击补齐文字，确认后才显示五项选择。键盘方向跳过隐藏项，进入[英文交谈](../Program/ESCUnity6/Builds/Session-20261226/Review-02-1558/Standalone/Screens/Night5Chat0-en-1920x1080.png)后逐句推进，结束回选择，退出不改动宿舍进度。普通夜间地图另验同一入口。[两条路线及一次开档准备](unity6-jan02-training-coach.sha256)，共 5 次进程、91 次操作、56 张图。此组保留了修正问号前的画面。
+
 ## 1 月 2 日　4 月 10 日晚宿舍电脑存档
 
 已核对发行版 3483620 的 `career_data`（SHA256 `98acdb6d3e82a84b87c7ff1de584e4e505a1f18f607a070ee535a7dc86d53f89`）。`DT_PlayerComputer` 节点 4 在首日走 9 → 13，后续走 17 判断夜间 → 95 存档。4 月 8 日仍走原有宿舍休息，9 日自动过场且无晚间活动。10 日午间没有电脑存档选项。当天 `ScheduleDay_StoryStart_002` 晚间依次入训练室、讲解目标、开放四档天梯目标与三支练习队、完成研发引导。原工程 `EMCareerActionManager` 的回调交给 `EMCareerGame` 将事件序号推进到 10，玩家此时可回宿舍。
