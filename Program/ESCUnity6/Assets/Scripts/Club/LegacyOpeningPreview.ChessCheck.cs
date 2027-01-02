@@ -1462,13 +1462,25 @@ namespace ESportsClub.Club
                     var border = marker.Find("IconBg/Kuang").GetComponent<Image>().color;
                     require(index == 0 ? border.r > border.g : border.g > border.r, "Wrong transfer polarity.");
                 }
-                foreach (var item in WaitForScreen(snapshot("ChessTransfer" + suffix))) yield return item;
+                // A full-size PNG can take longer than the remaining charge on the recipient.
+                // Capture this exact frame and restore hit testing before the right click.
+                field.enabled = false;
+                try
+                {
+                    foreach (var item in WaitForScreen(snapshot("ChessTransfer" + suffix))) yield return item;
+                }
+                finally
+                {
+                    field.enabled = true;
+                }
+                require(IsTransfer(0, -amount) && IsTransfer(1, amount),
+                    "The selected transfer must still be active when opening its details.");
                 Tap(partner, true);
                 yield return null;
                 var note = GameObject.Find("Career Combatant Sheet").GetComponentsInChildren<Text>()
-                    .Single(label => label.text.Contains("+" + amount) &&
+                    .SingleOrDefault(label => label.text.Contains("+" + amount) &&
                         (label.text.Contains("仅标记") || label.text.Contains("display only")));
-                require(note.cachedTextGenerator.characterCountVisible >= note.text.Length,
+                require(note != null && note.cachedTextGenerator.characterCountVisible >= note.text.Length,
                     "Transfer effect detail clipped.");
                 foreach (var item in WaitForScreen(snapshot("ChessTransferDetail" + suffix))) yield return item;
                 press("Back from Career Hero Catalog");
