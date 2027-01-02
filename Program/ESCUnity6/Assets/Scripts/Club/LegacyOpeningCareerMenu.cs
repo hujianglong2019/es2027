@@ -283,6 +283,14 @@ namespace ESportsClub.Club
             return instance;
         }
 
+        internal static void ReleaseInstance(GameObject instance)
+        {
+            if (instance == null) return;
+            instance.SetActive(false);
+            if (Application.isPlaying) Object.Destroy(instance);
+            else Object.DestroyImmediate(instance);
+        }
+
         internal static void PrepareTab(Button button)
         {
             Transform tabs = button.transform.parent;

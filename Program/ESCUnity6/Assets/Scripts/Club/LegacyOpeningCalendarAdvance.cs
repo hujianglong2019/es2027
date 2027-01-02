@@ -215,8 +215,7 @@ namespace ESportsClub.Club
         internal void Close()
         {
             closeTeam?.Invoke();
-            root.SetActive(false);
-            Object.Destroy(root);
+            LegacyOpeningCareerMenu.ReleaseInstance(root);
         }
     }
 }

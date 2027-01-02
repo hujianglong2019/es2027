@@ -142,8 +142,7 @@ namespace ESportsClub.Club
             sendTerms.interactable = confirmTerms.interactable = false;
             sendTerms.onClick.RemoveAllListeners();
             confirmTerms.onClick.RemoveAllListeners();
-            Root.gameObject.SetActive(false);
-            Object.Destroy(Root.gameObject);
+            LegacyOpeningCareerMenu.ReleaseInstance(Root.gameObject);
         }
 
         private void AddPlayerRequirements(ScrollRect layout)

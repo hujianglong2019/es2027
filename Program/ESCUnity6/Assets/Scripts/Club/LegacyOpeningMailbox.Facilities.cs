@@ -14,8 +14,7 @@ namespace ESportsClub.Club
         private void HideConstructionLetter()
         {
             if (constructionPaper == null) return;
-            constructionPaper.gameObject.SetActive(false);
-            Destroy(constructionPaper.gameObject);
+            LegacyOpeningCareerMenu.ReleaseInstance(constructionPaper.gameObject);
             constructionPaper = null;
         }
 

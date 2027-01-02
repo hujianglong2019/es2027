@@ -1914,8 +1914,7 @@ namespace ESportsClub.Club
             returnToRetirementMail = false;
             if (roster != null && roster.ProfileOnly)
             {
-                roster.gameObject.SetActive(false);
-                Destroy(roster.gameObject);
+                LegacyOpeningCareerMenu.ReleaseInstance(roster.gameObject);
                 roster = null;
             }
             returnToTeamHome = false;

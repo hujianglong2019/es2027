@@ -76,9 +76,8 @@ namespace ESportsClub.Club
             receiptLinks.Clear();
             foreach (var row in receiptRows)
             {
-                row.gameObject.SetActive(false);
                 row.name = "Retired Receipt Row";
-                Destroy(row.gameObject);
+                LegacyOpeningCareerMenu.ReleaseInstance(row.gameObject);
             }
             receiptRows.Clear();
             var parts = new List<(RectTransform Panel, RectTransform Body, float Height)>();
