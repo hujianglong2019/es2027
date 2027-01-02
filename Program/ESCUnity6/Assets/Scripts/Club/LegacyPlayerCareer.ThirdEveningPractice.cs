@@ -220,7 +220,7 @@ namespace ESportsClub.Club
                 return false;
 
             var rewardState = UnlockThirdEvening(default);
-            if (ImportDay(save) > 0)
+            if (HasImportedBaseline(save))
                 rewardState.defeatedTeams = save.imported.defeatedTeams;
             rewardState.mayUnlocked = save.thirdEvening.mayUnlocked;
             rewardState.juneUnlocked = save.thirdEvening.juneUnlocked;

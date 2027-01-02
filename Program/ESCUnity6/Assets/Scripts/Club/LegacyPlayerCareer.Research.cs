@@ -450,7 +450,7 @@ namespace ESportsClub.Club
                 .Where(entry => entry.hero == hero && entry.character == character).Sum(entry => ResearchSkillCost(entry.level));
 
         private static int GrossCommonResearchUnderstanding(Checkpoint save, int character) =>
-            (ImportDay(save) > 0 && save.imported.commonKnowledge is { Length: 7 } knowledge && (uint)character < knowledge.Length
+            (HasImportedBaseline(save) && save.imported.commonKnowledge is { Length: 7 } knowledge && (uint)character < knowledge.Length
                 ? knowledge[character] : 0) +
             RewardsFromFlags(save.thirdEvening.claimedGoals & ~ImportedGoals(save)).Where(reward => reward.kind == ThirdEveningRewardKind.HeroUnderstanding &&
                 reward.common && reward.character == character).Sum(reward => reward.amount);

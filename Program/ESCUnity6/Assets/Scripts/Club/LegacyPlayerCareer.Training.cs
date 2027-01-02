@@ -168,7 +168,7 @@ namespace ESportsClub.Club
         {
             if (heroId <= 0)
                 return 0;
-            int understanding = (ImportDay(save) > 0 && heroId < save.imported.understanding.Length
+            int understanding = (HasImportedBaseline(save) && heroId < save.imported.understanding.Length
                 ? save.imported.understanding[heroId] : 0) +
                 (save.training.settled && save.training.hero == heroId ? Training.plan.understand : 0) +
                 (save.morningTraining.settled && save.morningTraining.hero == heroId ? Training.plan.understand : 0);
@@ -266,7 +266,7 @@ namespace ESportsClub.Club
             if (save.openingSchedule == 0 && (IsFirstScrimReview(save.node) ||
                 save.node.StartsWith("morning3:coach:", StringComparison.Ordinal)))
                 return false;
-            if (ImportDay(save) > 0)
+            if (HasImportedBaseline(save))
                 return save.morningTraining.Equals(default(TrainingProgress)) &&
                     save.training.Equals(default(TrainingProgress)) && save.researchStep == 0;
             if (!ValidMorningTraining(save.node, save.morningTraining))

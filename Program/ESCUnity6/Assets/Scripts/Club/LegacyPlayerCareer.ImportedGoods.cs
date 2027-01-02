@@ -91,10 +91,10 @@ namespace ESportsClub.Club
         }
 
         private static ImportedFood[] ImportedFoods(Checkpoint save) =>
-            ImportDay(save) > 0 ? save.imported.foods ?? Array.Empty<ImportedFood>() : Array.Empty<ImportedFood>();
+            HasImportedBaseline(save) ? save.imported.foods ?? Array.Empty<ImportedFood>() : Array.Empty<ImportedFood>();
 
         private static int[] ImportedTrainingGoods(Checkpoint save) =>
-            ImportDay(save) > 0 ? save.imported.trainingGoods ?? Array.Empty<int>() : Array.Empty<int>();
+            HasImportedBaseline(save) ? save.imported.trainingGoods ?? Array.Empty<int>() : Array.Empty<int>();
 
         private static bool ValidImportedGoods(Checkpoint save)
         {

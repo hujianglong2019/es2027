@@ -396,7 +396,7 @@ namespace ESportsClub.Club
                 return (ability, limits.Spirit, limits.Stress);
             }
             var growth = QualifierSquad.members.Single(role => role.id == member.id);
-            if (ImportDay(current) > 0)
+            if (HasImportedBaseline(current))
             {
                 var initial = ImportedPlayer(current, member.id);
                 int levels = level - initial.level;

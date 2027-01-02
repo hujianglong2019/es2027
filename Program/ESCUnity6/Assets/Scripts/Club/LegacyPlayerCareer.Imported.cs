@@ -23,10 +23,14 @@ namespace ESportsClub.Club
             // Older imported slots left the player list empty to use the original role.
             // A custom list can legitimately be empty after the last skill was forgotten.
             public bool customPlayerSkills, startAtNoon;
+            // April 10 is calendar offset zero. Older Unity saves can also contain
+            // an empty inline ImportedStory, so its mere presence is not a baseline.
+            public bool fromThirdEvening;
+            internal bool HasBaseline => day > 0 || fromThirdEvening;
 
             internal LegacyPlayerCareerDraftRules.DraftSkill[] SkillsFor(int member)
             {
-                if (day == 0 || member < 0 || member == 0 && !customPlayerSkills)
+                if (!HasBaseline || member < 0 || member == 0 && !customPlayerSkills)
                     return null;
                 var skills = members.First(item => item.id == member).skills;
                 return (skills ?? Array.Empty<ResearchEntry>()).Select(Describe).ToArray();
@@ -43,13 +47,15 @@ namespace ESportsClub.Club
         }
 
         private static int ImportDay(Checkpoint save) => save.imported?.day ?? 0;
+        private static bool HasImportedBaseline(Checkpoint save) => save.imported?.HasBaseline == true;
+        private static int FirstPlayableEvening(Checkpoint save) => save.imported?.fromThirdEvening == true ? 0 : 1;
 
         private static ImportedMember ImportedPlayer(Checkpoint save, int id) =>
             save.imported.members.First(member => member.id == id);
 
         private static float ExperienceAtImport(Checkpoint save, int id)
         {
-            if (ImportDay(save) == 0)
+            if (!HasImportedBaseline(save))
                 return 0;
             var initial = ImportedPlayer(save, id);
             float experience = initial.experience;
@@ -84,9 +90,15 @@ namespace ESportsClub.Club
         {
             int day = (source.Day - Original.Starts).Days - 2;
             bool noon = source.ScheduleIndex == 1;
-            if (source.ScheduleIndex is not (1 or 2) || source.EventIndex != 1 || source.SceneId > int.MaxValue ||
+            // ScheduleDay_StoryStart_002 runs all ten evening actions before releasing
+            // the map. DT_PlayerComputer's node 95 is available only at night.
+            bool thirdEvening = day == 0;
+            bool supportedPeriod = thirdEvening
+                ? source.StoryDayIndex == 3 && source.ScheduleIndex == 2 && source.EventIndex == 10 && source.SceneId == 5
+                : source.ScheduleIndex is 1 or 2 && source.EventIndex == 1 && source.StoryDayIndex >= 2 &&
+                    CanImportFreeTime(day, noon);
+            if (!supportedPeriod || source.SceneId > int.MaxValue ||
                 FreeTimeSite((int)source.SceneId, source.ScheduleIndex) == null ||
-                source.StoryDayIndex < 2 || !CanImportFreeTime(day, noon) ||
                 source.StaminaLimit != Original.startingStamina || source.LadderScore < 0 || player.Integer("_ladderBattleIndex") != 0 ||
                 source.Salary != Original.salary || source.CharacterPoints != 0 || player.Real("_characterExp") != 0 ||
                 player.Integer("_cocahID") != Original.startingCoach ||
@@ -118,6 +130,9 @@ namespace ESportsClub.Club
             next.thirdEvening.juneUnlocked = day >= JuneLadderDay;
             var opponents = ThirdEveningPracticeTeams(next.thirdEvening);
             int[] practice = game.List("_practiceTeams", 256).Select(Number).ToArray();
+            if (thirdEvening && !practice.OrderBy(id => id).SequenceEqual(
+                    opponents.Select(team => team.id).Append(Practice.id).OrderBy(id => id)))
+                return false;
             if (!practice.Contains(Practice.id) || practice.Any(id => id != Practice.id && !opponents.Any(team => team.id == id)))
                 return false;
             foreach (int opponent in game.List("_rewardedTeams", 256).Select(Number))
@@ -221,6 +236,9 @@ namespace ESportsClub.Club
             var claimed = player.List("_ladderRewardedGoalScores", 128).Select(Number).OrderBy(score => score).ToArray();
             if (!goals.Take(claimed.Length).Select(goal => goal.score).SequenceEqual(claimed))
                 return false;
+            if (thirdEvening && !player.List("_ladderAvaliableGoalScores", 128).Select(Number).OrderBy(score => score)
+                    .SequenceEqual(goals.Skip(claimed.Length).Select(goal => goal.score)))
+                return false;
             next.thirdEvening.claimedGoals = (1 << claimed.Length) - 1;
 
             int[] common = new int[7];
@@ -240,7 +258,8 @@ namespace ESportsClub.Club
             }
             next.imported = new ImportedStory
             {
-                startAtNoon = noon, day = day, money = player.Integer("_money"), stamina = source.Stamina,
+                fromThirdEvening = thirdEvening, startAtNoon = noon, day = day,
+                money = player.Integer("_money"), stamina = source.Stamina,
                 coachInviteThrough = coachInviteThrough, eveningMeal = eveningMeal,
                 fans = player.Integer("EMCareerRole+<Fans>k__BackingField"), points = source.GamerPoints,
                 defeatedTeams = next.thirdEvening.defeatedTeams, lineup = lineup, understanding = knowledge,
@@ -359,12 +378,14 @@ namespace ESportsClub.Club
             if (initial == null)
                 return true;
             if (initial.eveningMeal != MealKind.None &&
-                (initial.day <= 0 || initial.startAtNoon || initial.eveningMeal is not (MealKind.FastFood or MealKind.Noodles) ||
+                (!initial.HasBaseline || initial.startAtNoon || initial.eveningMeal is not (MealKind.FastFood or MealKind.Noodles) ||
                  (save.calendar.noonRests ?? Array.Empty<NoonRest>()).Any(rest => rest.day == initial.day)))
                 return false;
-            if (initial.day == 0)
+            if (initial.day == 0 && !initial.fromThirdEvening)
                 return !initial.startAtNoon && !initial.customPlayerSkills && !initial.hasLadderScore && initial.coachInviteThrough == 0;
-            if (!CanImportFreeTime(initial.day, initial.startAtNoon) ||
+            if ((initial.fromThirdEvening
+                    ? initial.day != 0 || initial.startAtNoon || !initial.hasLadderScore
+                    : !CanImportFreeTime(initial.day, initial.startAtNoon)) ||
                 initial.day > save.calendar.dayOffset || save.originalCopyId?.Length != 64 ||
                 !save.originalCopyId.All(Uri.IsHexDigit) || initial.money < 0 || initial.stamina < 0 ||
                 initial.stamina > Original.startingStamina || initial.points < 0 || initial.fans < 0 ||

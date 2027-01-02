@@ -35,7 +35,7 @@ namespace ESportsClub.Club
             VotePrize * Ballots(save).Count(ballot => ballot.Won) - BarPrice * BarVisits(save).Length;
         private static int BarTrait(Checkpoint save, int trait, int lastDay) =>
             BarVisits(save).Where(item => item.day <= lastDay && item.attribute == trait).Sum(item => item.gain);
-        private static bool ImportedBallot(Checkpoint save, int month) => ImportDay(save) > 0 &&
+        private static bool ImportedBallot(Checkpoint save, int month) => HasImportedBaseline(save) &&
             month is >= 4 and <= 6 && (save.imported.ballotMask & (1 << (month - 4))) != 0;
         internal CityBallot CurrentBallot => Ballots(current).FirstOrDefault(entry => entry.month == Date.Month);
         internal bool RegisteredForVote => CurrentBallot.registered > 0 || ImportedBallot(current, Date.Month);
@@ -91,7 +91,8 @@ namespace ESportsClub.Club
         internal bool TryOrderBarSpecial()
         {
             // The shipped question tests 100, but the quoted and deducted price is 250.
-            if (!CanVisitEveningOutings || InNpcDialogue || Money < BarPrice || LastBarVisit.day >= CareerDayOffset)
+            if (!CanVisitEveningOutings || InNpcDialogue || Money < BarPrice ||
+                BarVisits(current).Length != 0 && LastBarVisit.day >= CareerDayOffset)
                 return false;
             var before = Random.state;
             try
@@ -125,7 +126,7 @@ namespace ESportsClub.Club
         {
             int imported = ImportDay(save);
             int mask = save.imported?.ballotMask ?? 0;
-            if (mask != 0 && (imported == 0 || mask < 0 || mask >= 1 << (Original.Starts.AddDays(imported + 2).Month - 3)))
+            if (mask != 0 && (!HasImportedBaseline(save) || mask < 0 || mask >= 1 << (Original.Starts.AddDays(imported + 2).Month - 3)))
                 return false;
             int firstNoon = FirstPlayableNoon(save);
             var months = new HashSet<int>();
@@ -158,7 +159,7 @@ namespace ESportsClub.Club
             int last = imported - 1;
             foreach (var drink in BarVisits(save))
             {
-                if (drink.day <= last || drink.day <= 0 || drink.day >= save.calendar.dayOffset ||
+                if (drink.day <= last || drink.day < FirstPlayableEvening(save) || drink.day >= save.calendar.dayOffset ||
                     drink.attribute is < 0 or >= 5 || drink.gain is < 0 or > 3 ||
                     drink.ladderBefore < 0 || drink.ladderBefore > (save.ladder.history?.Length ?? 0))
                     return false;

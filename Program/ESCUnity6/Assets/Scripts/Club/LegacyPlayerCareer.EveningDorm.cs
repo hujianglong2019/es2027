@@ -21,17 +21,18 @@ namespace ESportsClub.Club
         private static bool ValidEveningDorm(Checkpoint save)
         {
             var calendar = save.calendar;
+            int first = FirstPlayableEvening(save);
             string step = calendar.eveningRoom;
             if (!string.IsNullOrEmpty(step) &&
                 (step is not ("asleep" or "computer-game" or "computer-news" or "computer-movies" or
                     "computer-relaxed" or "stress" or "time") ||
                  save.node is not ("evening3:free" or FriendlyCloseNode) || save.freeTimeScene != 5 ||
-                 calendar.dayOffset < 1 || calendar.dayOffset >= FinalDay || IsOfficialDay(calendar.dayOffset) ||
+                 calendar.dayOffset < first || calendar.dayOffset >= FinalDay || IsOfficialDay(calendar.dayOffset) ||
                  !string.IsNullOrEmpty(calendar.npcDialogue.line) || save.ladder.attempt.hero != 0 ||
                  save.abilityAllocation.pending != AllocationSource.None || save.research.pendingReceipt > 0))
                 return false;
 
-            int day = 0, games = 0;
+            int day = first - 1, games = 0;
             foreach (var rest in calendar.eveningRests ?? Array.Empty<NoonRest>())
             {
                 if (rest.day <= day || rest.day > calendar.dayOffset || rest.day >= FinalDay ||
@@ -47,7 +48,7 @@ namespace ESportsClub.Club
                 day = rest.day;
                 games = rest.priorLadderGames;
             }
-            return (day > 0 && day == calendar.dayOffset) == (step is "stress" or "time");
+            return (day >= first && day == calendar.dayOffset) == (step is "stress" or "time");
         }
 
         private bool AdvanceEveningDorm()

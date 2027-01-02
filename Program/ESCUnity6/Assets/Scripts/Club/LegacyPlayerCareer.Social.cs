@@ -75,7 +75,7 @@ namespace ESportsClub.Club
         {
             int day = next.calendar.dayOffset;
             // Shop checkout spends fans through AddResource in the original, with no rank notice.
-            if (day < 1 || ShopPurchases(previous).Length != ShopPurchases(next).Length)
+            if (day < FirstPlayableEvening(next) || ShopPurchases(previous).Length != ShopPurchases(next).Length)
                 return;
 
             int fans = TotalCareerFans(previous), finalFans = TotalCareerFans(next);
@@ -129,7 +129,7 @@ namespace ESportsClub.Club
             int day = 0, second = 0;
             foreach (var notice in notices)
             {
-                if (notice.day < 1 || notice.day < day || notice.day > save.calendar.dayOffset ||
+                if (notice.day < FirstPlayableEvening(save) || notice.day < day || notice.day > save.calendar.dayOffset ||
                     notice.second < 8 * 3600 || notice.second >= 24 * 3600 ||
                     notice.day == day && notice.second <= second || notice.level < 0 || notice.level > CareerSocialTitles.Length)
                     return false;

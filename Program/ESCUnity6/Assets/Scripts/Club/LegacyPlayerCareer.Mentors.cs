@@ -37,7 +37,7 @@ namespace ESportsClub.Club
 
         private static MentorAward[] MentorAwards(Checkpoint save) => save.calendar.mentorAwards ?? Array.Empty<MentorAward>();
         private static int[] ImportedMentorPlans(Checkpoint save) =>
-            ImportDay(save) > 0 ? save.imported.mentorPlans ?? Array.Empty<int>() : Array.Empty<int>();
+            HasImportedBaseline(save) ? save.imported.mentorPlans ?? Array.Empty<int>() : Array.Empty<int>();
 
         private static TrainingPlan MentorPlan(int id) =>
             MentorsByPlan.Value.TryGetValue(id, out var lesson) ? lesson.plans.First(plan => plan.id == id) : null;

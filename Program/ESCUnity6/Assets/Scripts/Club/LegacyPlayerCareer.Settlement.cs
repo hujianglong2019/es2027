@@ -47,7 +47,7 @@ namespace ESportsClub.Club
             if (!IsThirdDay(save.node))
                 return Original.startingMoney;
             var opening = IsFollowUpMatchNode(save.node) ? save.eveningPractice.openingResult : save.practiceResult;
-            return (ImportDay(save) > 0 ? save.imported.money : Original.startingMoney) +
+            return (HasImportedBaseline(save) ? save.imported.money : Original.startingMoney) +
                 (opening.Won && opening.tick > 0 ? 100 : 0) +
                 (save.eveningPractice.receipts?.Count(receipt => receipt.result.Won) ?? 0) * 100 +
                 (save.qualifier.seed != 0 && save.qualifier.result.Won ? QualifierMoney : 0) +
@@ -264,7 +264,7 @@ namespace ESportsClub.Club
                         return Mathf.Max(0f, pressure.stress +
                             TeamStressChanges(save).Where(receipt => receipt.day >= day).Sum(receipt => receipt.amount) +
                             FoodGiftsAfter(save, member, day).Sum(receipt => FoodFor(receipt.id).stress));
-            if (ImportDay(save) > 0)
+            if (HasImportedBaseline(save))
                 return Mathf.Max(0f, ImportedPlayer(save, member).stress +
                     TeamStressChanges(save).Where(receipt => receipt.day >= ImportDay(save)).Sum(receipt => receipt.amount) +
                     FoodGiftsAfter(save, member, ImportDay(save)).Sum(receipt => FoodFor(receipt.id).stress));
@@ -279,7 +279,7 @@ namespace ESportsClub.Club
                 foreach (var spirit in result.teamSpirit ?? Array.Empty<PracticeMemberSpirit>())
                     if (spirit.member == member)
                         return Mathf.Clamp(spirit.spirit + FoodGiftsAfter(save, member, day).Sum(receipt => receipt.spiritDelta), 0f, limit);
-            float initial = ImportDay(save) > 0 ? ImportedPlayer(save, member).spirit : limit;
+            float initial = HasImportedBaseline(save) ? ImportedPlayer(save, member).spirit : limit;
             return Mathf.Clamp(initial + FoodGiftsAfter(save, member, -1).Sum(receipt => receipt.spiritDelta), 0f, limit);
         }
 

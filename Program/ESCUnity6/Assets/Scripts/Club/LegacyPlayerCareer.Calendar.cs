@@ -54,7 +54,7 @@ namespace ESportsClub.Club
         private static bool CalendarEveningState(string node) => node is FriendlyOpponentNode or FriendlyCloseNode;
         internal static bool IsCalendarEvening(string node) => CalendarEveningState(node) || node == "calendar:evening:transition";
 
-        internal bool HasCalendarDay => current.calendar.dayOffset > 0;
+        internal bool HasCalendarDay => current.calendar.dayOffset >= FirstPlayableEvening(current);
         internal int CareerDayOffset => current.calendar.dayOffset;
         internal int CalendarLadderBaseline => current.calendar.ladderBaseline;
         internal TrainingProgress CalendarTraining => current.calendar.training;
@@ -296,7 +296,9 @@ namespace ESportsClub.Club
                 calendar.friendlyReserved && save.node != FriendlyOpponentNode && !IsEveningPracticeNode(save.node))
                 return false;
             if (calendar.dayOffset == 0)
-                return !IsQualifierStory(save.node) && (!IsCareerCalendarNode(save.node) || CalendarEveningState(save.node)) &&
+                return (HasImportedBaseline(save)
+                    ? save.node == "evening3:free" || IsEveningPracticeNode(save.node) || CalendarEveningState(save.node)
+                    : !IsQualifierStory(save.node) && (!IsCareerCalendarNode(save.node) || CalendarEveningState(save.node))) &&
                     calendar.ladderBaseline == 0 && calendar.trainingReward == 0 && history.Length == 0 &&
                     (calendar.priorTrainingPlans?.Length ?? 0) == 0 &&
                     calendar.training.Equals(default(TrainingProgress));

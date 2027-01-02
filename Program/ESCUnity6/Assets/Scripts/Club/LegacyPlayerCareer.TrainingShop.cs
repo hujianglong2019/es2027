@@ -169,9 +169,10 @@ namespace ESportsClub.Club
             var bought = new HashSet<int>(ImportedTrainingGoods(save));
             foreach (var purchase in ShopPurchases(save))
             {
-                if (purchase.day < 1 || purchase.day < lastDay || purchase.day > save.calendar.dayOffset ||
+                if (purchase.day < FirstPlayableEvening(save) || purchase.day < lastDay || purchase.day > save.calendar.dayOffset ||
                     purchase.day > FinalDay || IsOfficialDay(purchase.day) || !bought.Add(purchase.good) ||
                     !TrainingOffers.Value.TryGetValue(purchase.good, out var entry) ||
+                    purchase.day == 0 && entry.Shop.scene != 1 ||
                     Original.Starts.AddDays(purchase.day + 2).Month != entry.Shop.month)
                     return false;
                 lastDay = purchase.day;

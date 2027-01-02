@@ -254,7 +254,7 @@ namespace ESportsClub.Club
 
         private static float OutingTotal(Checkpoint save, OutingEffect kind, int attribute = 0, int lastDay = int.MaxValue) =>
             (kind == OutingEffect.Trait ? BarTrait(save, attribute, lastDay) + ComputerTrait(save, attribute, lastDay) : 0) +
-            (kind == OutingEffect.Trait && ImportDay(save) > 0 &&
+            (kind == OutingEffect.Trait && HasImportedBaseline(save) &&
                 save.imported.traits is { Length: 5 } initial && (uint)attribute < 5 ? initial[attribute] : 0) +
             Receipts(save).Where(receipt => receipt.day <= lastDay && OutingNodesById.Value[receipt.node].operation == kind &&
                 OutingNodesById.Value[receipt.node].attribute == attribute).Sum(receipt => receipt.amount);
@@ -717,13 +717,15 @@ namespace ESportsClub.Club
         private static bool ValidateOutingProgress(ref Checkpoint save)
         {
             int day = save.calendar.dayOffset;
-            if ((IsOuting(save.node) || Receipts(save).Length != 0) && (day < 1 || day > FinalDay))
+            int first = FirstPlayableEvening(save);
+            if ((IsOuting(save.node) || Receipts(save).Length != 0) && (day < first || day > FinalDay))
                 return false;
-            int lastDay = 0, lastDinner = 0;
+            int lastDay = first, lastDinner = first - 1;
             foreach (var receipt in Receipts(save))
             {
-                if (receipt.day < lastDay || receipt.day < 1 || receipt.day > save.calendar.dayOffset || IsOfficialDay(receipt.day) ||
+                if (receipt.day < lastDay || receipt.day > save.calendar.dayOffset || IsOfficialDay(receipt.day) ||
                     string.IsNullOrEmpty(receipt.node) || !OutingNodesById.Value.TryGetValue(receipt.node, out var effect) ||
+                    receipt.day == 0 && !effect.Evening ||
                     !AvailableOn(OutingSites.Value[effect.Site], effect.IsRandom, effect.Evening, Original.Starts.AddDays(2 + receipt.day)) ||
                     !ValidOutingReceipt(save, receipt, effect))
                     return false;
@@ -737,7 +739,7 @@ namespace ESportsClub.Club
             }
             if (!IsOuting(save.node))
                 return !save.calendar.outingBlackout && !save.calendar.outingPhone && !save.calendar.outingFromFriendly;
-            if (save.calendar.dayOffset < 1 || !OutingNodesById.Value.TryGetValue(save.node, out var node) ||
+            if (!OutingNodesById.Value.TryGetValue(save.node, out var node) || day == 0 && !node.Evening ||
                 !AvailableOn(OutingSites.Value[node.Site], node.IsRandom, node.Evening, CareerDateFor(save)) ||
                 node.operation != OutingEffect.None && !node.showReceipt ||
                 !node.Evening && save.calendar.outingFromFriendly ||

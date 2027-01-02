@@ -226,7 +226,7 @@ namespace ESportsClub.Club
             if (plan.saved && !ValidPriorities(plan.mode, plan.bans, plan.picks))
                 return false;
             var state = save.practice;
-            if (ImportDay(save) > 0 && !IsFollowUpMatchNode(save.node))
+            if (HasImportedBaseline(save) && !IsFollowUpMatchNode(save.node))
                 return state.lineup != null && state.lineup.SequenceEqual(save.imported.lineup) &&
                     state.opponent == 0 && state.draftSeed == 0 && state.simulationSeed == 0 && state.battleRules == 0 && state.draftTurn == 0 &&
                     (state.bans?.Length ?? 0) == 0 && (state.picks?.Length ?? 0) == 0 &&

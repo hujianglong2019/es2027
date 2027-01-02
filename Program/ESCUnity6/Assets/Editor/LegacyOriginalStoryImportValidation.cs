@@ -203,6 +203,43 @@ namespace ESportsClub.Editor
             return payday;
         }
 
+        private static DateTime ExerciseThirdEvening(object career, Func<object> reload, object preview, string path)
+        {
+            var evening = new DateTime(2017, 4, 10);
+            float Experience(object state) => (float)InvokeRegionalCup(state, "AccumulatedExperience", 0);
+            int Money(object state) => (int)ReadRegionalCup(state, "Money");
+            float start = Experience(career);
+            // The 02C copy completed plan 10001 with hero 1 before opening the dorm computer.
+            Require(Mathf.Approximately(start, 4) && (int)InvokeRegionalCup(career, "HeroUnderstanding", 1) == 5,
+                "The third morning's training results must survive the original save.");
+            Require((DateTime)ReadRegionalCup(career, "Date") == evening &&
+                (int)ReadRegionalCup(career, "CareerDayOffset") == 0 &&
+                (int)ReadRegionalCup(ReadRegionalCup(career, "SavedFreeTimeLocation"), "id") == 5 &&
+                (bool)ReadRegionalCup(career, "CanVisitEveningCoach") &&
+                (int)ReadRegionalCup(career, "Stamina") == (int)ReadRegionalCup(preview, "Stamina") &&
+                Money(career) == (long)ReadRegionalCup(preview, "Funds") &&
+                (int)ReadRegionalCup(career, "LadderScore") == (int)ReadRegionalCup(preview, "LadderScore"),
+                "The third evening must reopen in the dorm with the original balances.");
+            string samples = Environment.GetEnvironmentVariable("ES2027_STORY_THIRD_EVENING_SAMPLES");
+            if (!string.IsNullOrEmpty(samples))
+                File.Copy(path, Path.Combine(Directory.CreateDirectory(samples).FullName, "April10Room.json"));
+            Require((bool)InvokeRegionalCup(career, "TryBeginDormActivity", false), "The bed must be usable.");
+            for (int step = 0; step < 8 && (bool)ReadRegionalCup(reload(), "InEveningDorm"); step++)
+                Require((bool)InvokeRegionalCup(reload(), "Advance", 0), "Resume each line of the third evening rest.");
+            var morning = reload();
+            Require((DateTime)ReadRegionalCup(morning, "Date") == evening.AddDays(1) &&
+                Mathf.Approximately(start, Experience(morning)), "Sleeping must not replay the April 10 training.");
+            var qualifier = new DateTime(2017, 4, 15);
+            LegacyPlayerCareerAprilValidation.Reach(morning, qualifier, "PracticeLineup", path);
+            var lineup = reload();
+            Require((string)ReadRegionalCup(ReadRegionalCup(lineup, "Node"), "id") == "qualifier:lineup" &&
+                !(bool)ReadRegionalCup(lineup, "QualifiedForPreliminaries") && Money(lineup) == Money(career) &&
+                Mathf.Approximately(Experience(lineup) - start, 42.4f),
+                "Four mornings and the April 11 award must settle exactly once before FFG.");
+            Debug.Log("April 10 dorm reloaded with 4 XP and 5 hero knowledge. Four mornings to the FFG lineup added 42.4 XP.");
+            return qualifier;
+        }
+
         // Four isolated Unity 5 SaveData fixtures carry 500 fans and 2,000 G. The original GetSalary adds 4,700.
         private static DateTime ExerciseBeforeQualifier(object career, Func<object> reload, string input, string path)
         {
@@ -527,6 +564,10 @@ namespace ESportsClub.Editor
                     new[] { "Social", "FuturePost", "InvalidAmount", "Unknown" }
                         .Select(label => Path.Combine(feed, label + ".savCareer")).ToArray();
                 string early = Environment.GetEnvironmentVariable("ES2027_STORY_BEFORE_QUALIFIER");
+                string third = Environment.GetEnvironmentVariable("ES2027_STORY_THIRD_EVENING");
+                var thirdSlots = string.IsNullOrEmpty(third) ? Array.Empty<string>() :
+                    new[] { "April10Room", "NoonTutorial", "BeforeDialogue", "BeforeResearch" }
+                        .Select(label => Path.Combine(third, label + ".savCareer")).ToArray();
                 var earlySlots = string.IsNullOrEmpty(early) ? Array.Empty<string>() :
                     Enumerable.Range(11, 5).SelectMany(day => new[] { "Noon", "Evening" }
                         .Select(period => Path.Combine(early, $"April{day}{period}.savCareer"))).ToArray();
@@ -539,7 +580,7 @@ namespace ESportsClub.Editor
                 string noodles = Meal("Noodles"), diner = Meal("Diner"), invalidMeal = Meal("Invalid");
                 var extra = new[] { trade, orders, invite, phone, queue, mentor, high, low, noodles, diner, invalidMeal }
                     .Where(file => !string.IsNullOrEmpty(file)).Concat(places).Concat(noonPlaces)
-                    .Concat(weekendSlots).Concat(feedSlots).Concat(earlySlots).ToArray();
+                    .Concat(weekendSlots).Concat(feedSlots).Concat(earlySlots).Concat(thirdSlots).ToArray();
                 var originals = Directory.EnumerateFiles(fixtures, "*.savCareer").OrderBy(path => path).Concat(extra);
                 foreach (string original in originals)
                 {
@@ -558,6 +599,13 @@ namespace ESportsClub.Editor
                     object slot = Preview();
                     Require(ReadRegionalCup(slot, "Delete") == null && ReadRegionalCup(slot, "Overwrite") == null &&
                         Slots().Length == count, "Preview may not create, overwrite or delete a game.");
+                    if (thirdSlots.Contains(original) && original != thirdSlots[0])
+                    {
+                        Require(ReadRegionalCup(slot, "Open") == null && before.SequenceEqual(File.ReadAllBytes(path)),
+                            "Noon and unfinished third evening events must remain read-only.");
+                        unsupported++;
+                        continue;
+                    }
                     if (feedSlots.Contains(original) && original != feedSlots[0])
                     {
                         Require(ReadRegionalCup(slot, "Open") == null && before.SequenceEqual(File.ReadAllBytes(path)),
@@ -593,7 +641,12 @@ namespace ESportsClub.Editor
                     Require(date == (DateTime)ReadRegionalCup(slot, "Day") && Slots().Length == count + 1 &&
                         ((IEnumerable)InvokeRegionalCup(resumed, "TeamMembers")).Cast<int>().Count() == 6,
                         "Imported story must reopen in a new slot at the original date with a full roster.");
-                    if (feedSlots.Contains(original))
+                    if (thirdSlots.Contains(original))
+                    {
+                        string file = Path.Combine(profile, (string)ReadRegionalCup(ReadRegionalCup(entry, "Store"), "FileName"));
+                        date = ExerciseThirdEvening(resumed, () => Resume(entry), readPreview.Invoke(null, new object[] { original }), file);
+                    }
+                    else if (feedSlots.Contains(original))
                     {
                         string file = Path.Combine(profile, (string)ReadRegionalCup(ReadRegionalCup(entry, "Store"), "FileName"));
                         date = ExerciseImportedFeed(resumed, () => Resume(entry), file);

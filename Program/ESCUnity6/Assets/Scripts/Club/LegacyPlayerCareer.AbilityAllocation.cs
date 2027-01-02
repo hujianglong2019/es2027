@@ -51,7 +51,7 @@ namespace ESportsClub.Club
         {
             int start = OriginalMemberLevel(save, 0);
             int level = LevelAfterExperience(start, AccumulatedExperience(save, 0));
-            return ImportDay(save) > 0
+            return HasImportedBaseline(save)
                 ? save.imported.points + (level - ImportedPlayer(save, 0).level) * AbilityPointsPerLevel
                 : (level - start) * AbilityPointsPerLevel;
         }
@@ -60,7 +60,7 @@ namespace ESportsClub.Club
 
         internal float CareerBattleAbility(int index) => CareerBattleAbilityFor(current, index);
 
-        private static float StartingBattleAbility(Checkpoint save, int index) => ImportDay(save) > 0
+        private static float StartingBattleAbility(Checkpoint save, int index) => HasImportedBaseline(save)
             ? ImportedPlayer(save, 0).abilities[index] : Original.roles[save.position].baseAbility[index];
 
         private static float CareerBattleAbilityFor(Checkpoint save, int index) => StartingBattleAbility(save, index) +

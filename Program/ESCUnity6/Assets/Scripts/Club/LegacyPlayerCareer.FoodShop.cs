@@ -215,11 +215,11 @@ namespace ESportsClub.Club
                 bag[item.id] = item.owned;
                 stock[(item.id, StockPeriod(FoodFor(item.id), lastDay))] = item.sold;
             }
-            FoodMoment lastMoment = lastDay > 0 && !save.imported.startAtNoon
+            FoodMoment lastMoment = HasImportedBaseline(save) && !save.imported.startAtNoon
                 ? FoodMoment.EveningBeforeMatch : FoodMoment.Noon;
             foreach (var receipt in receipts)
             {
-                if (receipt.day < 1 || receipt.day > save.calendar.dayOffset || receipt.day > FinalDay ||
+                if (receipt.day < FirstPlayableEvening(save) || receipt.day > save.calendar.dayOffset || receipt.day > FinalDay ||
                     receipt.day < lastDay || receipt.day == lastDay && receipt.moment < lastMoment ||
                     (uint)receipt.moment > (uint)FoodMoment.EveningAfterMatch || IsOfficialDay(receipt.day) ||
                     receipt.ladderBefore < lastLadder || receipt.ladderBefore > (save.ladder.history?.Length ?? 0) ||

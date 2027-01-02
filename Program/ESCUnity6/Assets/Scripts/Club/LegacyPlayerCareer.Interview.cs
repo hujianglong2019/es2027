@@ -151,7 +151,7 @@ namespace ESportsClub.Club
             : AprilSalary(current);
         private static string FormatSalary(int value) => $"<color=#FFCF39>{value}G</color>";
 
-        private static int StoryFans(Checkpoint save) => (ImportDay(save) > 0 ? save.imported.fans : 0) +
+        private static int StoryFans(Checkpoint save) => (HasImportedBaseline(save) ? save.imported.fans : 0) +
             InterviewReward(save, InterviewDayOffset).Fans +
             StreamFans(save) + MayStreamFans(save) + InterviewReward(save, MayInterviewDay).Fans + InterviewReward(save, MaySecondInterviewDay).Fans + InterviewReward(save, JuneInterviewDay).Fans +
             InterviewReward(save, FinalInterviewDay).Fans + StreamFansFor(save.may.june.stream);
@@ -166,7 +166,7 @@ namespace ESportsClub.Club
         private static int AprilSalary(Checkpoint save)
         {
             // Weekend saves can already include the interview and fans earned before the first paycheck.
-            int fans = ImportDay(save) is > 0 and < SalaryDayOffset ? save.imported.fans : 0;
+            int fans = HasImportedBaseline(save) && ImportDay(save) < SalaryDayOffset ? save.imported.fans : 0;
             return SalaryForFans(fans + InterviewReward(save, InterviewDayOffset).Fans +
                 NetFreeTimeFans(save, SalaryDayOffset - 1));
         }
