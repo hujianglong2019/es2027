@@ -154,6 +154,7 @@ namespace ESportsClub.Club
                 yield return null;
                 require(optionsForLane.All(b => b.gameObject.activeInHierarchy) &&
                     replacement.GetComponentInChildren<Text>().text.StartsWith(marker), "Show all without changing the selected skill.");
+                var beforeComparison = JsonUtility.ToJson(board.CaptureCompletedDraft());
                 foreach (var side in new[] { left, right })
                 {
                     ClickStandalone(side.Find("Member List").GetComponent<Button>());
@@ -161,10 +162,19 @@ namespace ESportsClub.Club
                     var list = overlay.Find("Member List Layer/AllPanel");
                     require(!confirm.IsInteractable() && list.GetComponentsInChildren<Button>().Count(b =>
                         b.isActiveAndEnabled && b.IsInteractable()) == 5, "Only the five visible starters may receive input.");
-                    ClickStandalone(list.Find("Starter 5").GetComponent<Button>());
+                    ClickStandalone(list.Find(side == left ? "Starter 4" : "Starter 5").GetComponent<Button>());
                     yield return null;
                     require(confirm.IsInteractable(), "Selecting a lane should restore draft controls.");
                 }
+                int ProfileHero(Transform side) => DisplayedChampion(side.Find("Hero Profile/Viewport/Content/BaseInfo"), board).Id;
+                require(ProfileHero(left) == lineup.playerHeroes[3] && ProfileHero(right) == lineup.opponentHeroes[4],
+                    "The two pools must allow inspecting different starters before comparing by lane.");
+                foreach (var step in capture("DraftSplit")) yield return step;
+                ClickStandalone(frame.Find("Compare Target").GetComponent<Button>());
+                yield return null;
+                require(ProfileHero(left) == lineup.playerHeroes[4] && ProfileHero(right) == lineup.opponentHeroes[4] &&
+                    JsonUtility.ToJson(board.CaptureCompletedDraft()) == beforeComparison,
+                    "Compare both supports without changing picks or the equipped skill.");
                 foreach (var step in capture("DraftTarget")) yield return step;
                 foreach (var side in new[] { left, right })
                     require(side.Find("Hero Profile").gameObject.activeInHierarchy &&

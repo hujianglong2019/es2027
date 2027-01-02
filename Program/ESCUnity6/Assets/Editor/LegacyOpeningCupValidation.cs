@@ -1684,21 +1684,40 @@ namespace ESportsClub.Editor
                 "Finished BP must expose the original starter, badges and matchup action.");
             ValidateCounterSkills(home, board, league, draft, blue, english, resume);
             int slot = Enumerable.Range(0, 5).OrderByDescending(i => draft.GetPlayerSkillSuggestions(i).Count).First();
-            ChangeDraftLane(blue, (slot + 1) % 5);
-            ChangeDraftLane(red, slot);
+            int otherLane = (slot + 1) % 5;
+            int rivalLane = (slot + 2) % 5;
+            ChangeDraftLane(blue, slot);
+            ChangeDraftLane(red, rivalLane);
+            var blueRole = blue.Find("Role Filter").GetComponent<Dropdown>();
+            var redRole = red.Find("Role Filter").GetComponent<Dropdown>();
+            const string profile = "Hero Profile/Viewport/Content/BaseInfo/HeroIcon/productname";
+            redRole.value = 6;
+            red.Find("Inspect Ban 1").GetComponent<Button>().onClick.Invoke();
+            string rivalProfile = red.Find(profile).GetComponent<Text>().text;
+            SelectDraftStarter(board, true, otherLane, english);
+            Require(DraftLane(blue, board, otherLane) && DraftLane(red, board, rivalLane) &&
+                redRole.value == 6 && red.Find(profile).GetComponent<Text>().text == rivalProfile,
+                "Changing our starter must keep the rival's lane, role filter and inspected ban.");
+            blueRole.value = 2;
+            blue.Find("Inspect Ban 1").GetComponent<Button>().onClick.Invoke();
+            string ownProfile = blue.Find(profile).GetComponent<Text>().text;
+            SelectDraftStarter(board, false, slot, english);
+            Require(DraftLane(blue, board, otherLane) && DraftLane(red, board, slot) &&
+                blueRole.value == 2 && blue.Find(profile).GetComponent<Text>().text == ownProfile && redRole.value == 0,
+                "Changing the rival must reset only the rival's pool and keep our inspected ban.");
             Require(title.text.Contains(own.Members[slot].Draft.PlayerIdentity.Nickname) &&
                 summary.text.Contains(own.Members[slot].Draft.PlayerIdentity.Nickname) &&
                 summary.text.Contains(rival.Members[slot].Draft.PlayerIdentity.Nickname) && compare.IsInteractable(),
                 "Selecting a rival must preview the actual opposing pair.");
             compare.onClick.Invoke();
-            SelectDraftStarter(board, true, (slot + 1) % 5, english);
-            SelectDraftStarter(board, false, slot, english);
+            Require(DraftLane(blue, board, slot) && DraftLane(red, board, slot) &&
+                blueRole.value == 0 && redRole.value == 0,
+                "Explicit comparison must focus both pools on the last selected starter's lane.");
             foreach (var side in new[] { blue, red })
             {
                 int hero = (side == blue ? before : opponents)[slot].Value.HeroId;
                 var card = side.Find("Hero Pool Viewport/Viewport/Hero Pool/Hero " + hero);
-                Require(side.Find("Hero Profile/Viewport/Content/BaseInfo/HeroIcon/productname").GetComponent<Text>().text ==
-                    DraftCardCaption(card),
+                Require(side.Find(profile).GetComponent<Text>().text == DraftCardCaption(card),
                     "Each side must inspect its own locked hero.");
             }
             Require(draft.PlayerPicks.SequenceEqual(before) && draft.OpponentPicks.SequenceEqual(opponents) &&

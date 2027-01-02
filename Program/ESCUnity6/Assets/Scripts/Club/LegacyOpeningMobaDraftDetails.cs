@@ -207,13 +207,9 @@ namespace ESportsClub.Club
                 var button = CreateButton(item, () =>
                 {
                     CloseLineup();
-                    if (draft.IsComplete)
-                    {
-                        targetLane = position;
-                        CompareTarget();
-                    }
-                    else
-                        side.SelectMember(position);
+                    // UIHeroBanPickDetail.OnMemberClick updates only the chosen team's pool.
+                    // The central matchup follows the last starter, even when browsing a rival.
+                    side.SelectMember(position);
                 });
                 if (i == side.Lane) button.image.color = Selected;
                 CopyMember(item, rows[i]);
@@ -516,8 +512,7 @@ namespace ESportsClub.Club
 
             internal void Compare(int position, int heroId)
             {
-                ShowMember(position);
-                Inspect(heroId);
+                ShowMember(position, heroId);
                 int row = cards.FindIndex(card => card.id == heroId) / 5;
                 float range = pool.rect.height - scroll.viewport.rect.height;
                 if (range > 0)
@@ -526,23 +521,24 @@ namespace ESportsClub.Club
 
             internal void SelectMember(int position)
             {
-                ShowMember(position);
                 if (view.draft.IsComplete)
-                    view.ShowMatchup(position);
-                else
                 {
-                    if (view.draft.CurrentTurn?.StarterPosition == null && view.selectedHero != 0)
-                        view.targetLane = position;
-                    view.UpdateSelection();
+                    Compare(position, Picks[position].Value.HeroId);
+                    view.ShowMatchup(position);
+                    return;
                 }
+                ShowMember(position);
+                if (view.draft.CurrentTurn?.StarterPosition == null && view.selectedHero != 0)
+                    view.targetLane = position;
+                view.UpdateSelection();
             }
 
-            private void ShowMember(int position)
+            private void ShowMember(int position, int? focusHero = null)
             {
                 lane = position;
                 CopyMember(activeRow, rows[lane]);
                 ResetFilters();
-                Inspect(Picks[position]?.HeroId ?? 0);
+                Inspect(focusHero ?? Picks[position]?.HeroId ?? 0);
             }
 
             private void RefreshPool()
