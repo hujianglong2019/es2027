@@ -34,8 +34,8 @@ namespace ESportsClub.Editor
             CheckSpeedBuff();
             CheckAllies();
             CheckGlobalCastRange();
-            CheckCrazyPinkCollision(25201, 1, 2, 18);
-            CheckCrazyPinkCollision(25202, 3, 4, -18);
+            CheckCrazyPinkCollision(25201, 1, 2);
+            CheckCrazyPinkCollision(25202, 3, 4);
             CheckAcGameDefense();
             CheckAcGameShift(15301, 3, 6);
             CheckAcGameShift(15302, 2, 8);
@@ -911,7 +911,7 @@ namespace ESportsClub.Editor
                 "Automatic all-enemy targeting must not move closer before casting.");
         }
 
-        private static void CheckCrazyPinkCollision(uint talent, int firstAbility, int secondAbility, float secondChange)
+        private static void CheckCrazyPinkCollision(uint talent, int firstAbility, int secondAbility)
         {
             var test = new Fixture(Player(4, talent), Player(14, 0));
             test.ArrangeAdjacent(new Vector2Int(2, 0));
@@ -920,14 +920,22 @@ namespace ESportsClub.Editor
                 "CrazyPink's collision must reject enemies two tiles away.");
             test.ArrangeAdjacent(Vector2Int.one);
             test.Action(1, 60);
+            var effects = ((IEnumerable)typeof(LegacyCareerChessBoard).GetMethod("PreviewTalentEffects", Instance)
+                .Invoke(test.Board, new object[] { 0, talent })).Cast<object>();
+            var debuffs = effects.Where(effect => Field(effect, "Kind").ToString() == "Modifier").ToArray();
+            Require(debuffs.Select(effect => (int)Field(effect, "Ability")).SequenceEqual(new[] { firstAbility, secondAbility }) &&
+                debuffs.All(effect => (float)Field(effect, "Value") == -18 && (int)Field(effect, "Turns") == 2 &&
+                    !(bool)Field(effect, "Self")) && test.Random.Floats == 0,
+                "Both enemy modifiers in the collision preview must match the Windows bundle without rolling.");
+            object Field(object effect, string name) => effect.GetType().GetField(name, Instance).GetValue(effect);
             Require(test.Board.TryUseTalent(test.Piece(1).Location) && test.Board.LastTalent.TalentId == talent &&
                 test.Board.LastTalent.SpiritCost == 50 && test.Piece(0).Spirit == 0 &&
                 test.Piece(1).ActionValue == 12 && test.Random.Floats == 4,
                 "The diagonal collision must spend 50 spirit and roll once for damage, action loss and both modifiers.");
             CheckDamage(test, talent, 6 * 1.2f, baseDamage: 100);
-            CheckModifiers(-18, secondChange);
+            CheckModifiers(-18, -18);
             test.Activate(1);
-            CheckModifiers(-18, secondChange);
+            CheckModifiers(-18, -18);
             Require(test.Board.EndTurn(), "The target must be able to finish its first turn with the collision modifiers.");
             test.Activate(1);
             CheckModifiers(0, 0);

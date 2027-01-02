@@ -276,8 +276,12 @@ namespace ESportsClub.Simulation
             {
                 case 25401: ActionChange(-score * 5); Attribute(1, -score * 5); Attribute(4, -score * 5); break;
                 case 55401: result.Add(new TalentPreview(PreviewKind.Push)); break;
-                case 25201: ActionChange(-score * 8); Attribute(1, -score * 3); Attribute(2, score * 3); break;
-                case 25202: ActionChange(-score * 8); Attribute(3, -score * 3); Attribute(4, -score * 3); break;
+                case 25201:
+                case 25202:
+                    ActionChange(-score * 8);
+                    Attribute(id == 25201 ? 1 : 3, -score * 3);
+                    Attribute(id == 25201 ? 2 : 4, -score * 3);
+                    break;
                 case 10001: case 15001: case 19001: case 15301: case 15302:
                     result.Add(new TalentPreview(PreviewKind.Shift, self: true));
                     if (id is 15301 or 15302) Reset(80, true);
@@ -421,11 +425,12 @@ namespace ESportsClub.Simulation
                 {
                     if (success)
                         ChangeTargetAction(recipient, -score * 8);
-                    // The original uses the temporary ability fields for both effects.
+                    // The Windows career_data bundle gives both modifiers a negative
+                    // coefficient, including 25201 magic attack. Roll each one separately.
                     if (TalentSucceeded())
                         AddTalentBuff(recipient, new TalentBuff(talent.Id == 25201 ? 1 : 3, -score * 3));
                     if (TalentSucceeded())
-                        AddTalentBuff(recipient, new TalentBuff(talent.Id == 25201 ? 2 : 4, talent.Id == 25201 ? score * 3 : -score * 3));
+                        AddTalentBuff(recipient, new TalentBuff(talent.Id == 25201 ? 2 : 4, -score * 3));
                     continue;
                 }
 
