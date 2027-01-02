@@ -26,6 +26,9 @@ namespace ESportsClub.Club
 
         internal void Bind(Action<int> chooseHero, Action<int> chooseSkill, Action openDetails)
         {
+            speech.resizeTextForBestFit = true;
+            speech.resizeTextMaxSize = speech.fontSize;
+            speech.resizeTextMinSize = Mathf.Min(12, speech.fontSize);
             // UIBanPickNew/Dialog/Select/PanelHero/Button calls OpenBPDetail.
             browse = heroPanel.Find("Button").GetComponent<Button>();
             // Keep the shortcut below all six recommendations in either panel.

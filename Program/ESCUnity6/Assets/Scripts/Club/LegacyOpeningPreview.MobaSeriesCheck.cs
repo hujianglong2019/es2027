@@ -688,6 +688,17 @@ namespace ESportsClub.Club
                 "Keep the swap instructions between the bans and the first row of heroes: " + swapTip.text);
             if (phase == "MobaCup")
                 foreach (var step in InspectManagerDraft(board, true, Capture, require)) yield return step;
+            if (rotate)
+            {
+                var picks = league.PreparedMobaDraft.PlayerPicks;
+                require(picks[0]?.MemberId == newStarter, "The substitute must draft in the outgoing starter's lane.");
+                foreach (var step in InspectMoraleAdvice(board, 0, Capture, require)) yield return step;
+                if (picks[0]?.SkillEffectId == 0)
+                {
+                    int skilled = Enumerable.Range(1, picks.Count - 1).First(i => picks[i]?.SkillEffectId > 0);
+                    foreach (var step in InspectMoraleAdvice(board, skilled, Capture, require)) yield return step;
+                }
+            }
             if (phase == "MobaSkills")
                 foreach (var step in InspectParkedResearch(press, button, Capture, require)) yield return step;
             press("BtnPass");

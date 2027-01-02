@@ -157,7 +157,7 @@ namespace ESportsClub.Editor
             var config = LegacyOpeningConfig.Load("CHN", LegacyOpeningConfig.Game.MOBA, 2, LegacyOpeningConfig.Finance.Normal);
             var club = new LegacyOpeningLeague.ClubIdentity("Series Health", "Manager", "1_1_1_1_1_1", "CHN", "Zhejiang");
             var league = CreateLeague(config, club);
-            var reserve = LegacyOpeningRegularSeasonValidation.SignAgingReserve(league);
+            var signing = LegacyOpeningRegularSeasonValidation.SignAgingReserve(league);
             var fixture = InstallSeriesFixture(league, 3);
             var injuries = typeof(LegacyOpeningLeague).GetProperty("Injuries", PrivateInstance).GetValue(league);
             var getHealth = injuries.GetType().GetMethod("GetHealth", PrivateInstance);
@@ -176,20 +176,67 @@ namespace ESportsClub.Editor
                     "Record the native scorecard for each game of the test series.");
             }
 
-            var first = CompleteDraft(league.CreateDueMobaDraft(fixture.Date, _ => false));
-            int outgoing = first.Player.Starters[0].MemberId;
-            var retained = league.Teams.Single(team => team.Id == fixture.Team1Id).Members[1];
-            Play(first);
-            Require(Physical(outgoing) == 100f && Physical(retained.Id) == 100f,
-                "An unfinished series must leave both starters' health untouched.");
+            // Template 2999999 has no initial skills. Bench a skilled player for game one
+            // so a disabled, then reactivated, skill cannot pass as an empty loadout.
+            var baseline = CompleteDraft(league.CreateDueMobaDraft(fixture.Date, _ => false));
+            int lane = (int)baseline.Player.Starters.First(p => p.SelectedSkillEffectId > 0 && p.HeroSkillLevel > 0).Lane;
+            var starters = league.Teams.Single(team => team.Id == fixture.Team1Id).Members;
+            var reserve = starters[lane];
+            var retained = starters[(lane + 1) % starters.Count];
             var substitute = typeof(LegacyOpeningLeague).GetMethod("TryStartReserve", PrivateInstance);
-            Require((bool)substitute.Invoke(league, new object[] { reserve, 0 }), "A reserve must be able to start the next game.");
+            void Start(LegacyOpeningLeague.LeagueMember player) =>
+                Require((bool)substitute.Invoke(league, new object[] { player, lane }), "The lineup must allow a substitution.");
+            Start(signing);
+            var first = CompleteDraft(league.CreateDueMobaDraft(fixture.Date, _ => false));
+            int outgoing = first.Player.Starters[lane].MemberId;
+            Play(first);
+            Require(outgoing == signing.Id && Physical(outgoing) == 100f && Physical(retained.Id) == 100f,
+                "An unfinished series must leave both starters' health untouched.");
+            Start(reserve);
+            var relations = typeof(LegacyOpeningLeague).GetProperty("TeamRelations", PrivateInstance).GetValue(league);
+            var morale = relations.GetType().GetMethod("GetMorale", PrivateInstance);
+            void SetMorale(float value)
+            {
+                float current = (float)morale.Invoke(relations, new object[] { reserve.Id });
+                relations.GetType().GetMethod("GrantCupMorale", PrivateInstance).Invoke(relations,
+                    new object[] { reserve.Id, value - current });
+            }
+            SetMorale(-4f);
+            var preview = league.CreateDueMobaDraft(fixture.Date, _ => false);
+            var healthy = CompleteDraft(preview).Player.Starters[lane];
+            // Controlled mental injury in this test club only. The 50% factor is a migration
+            // extension based on CfgMental[1].attributeFactor, separate from native morale rules.
+            var conditions = Field<IDictionary>(injuries, "players");
+            var rowType = injuries.GetType().GetNestedType("PlayerState", BindingFlags.NonPublic);
+            var row = Activator.CreateInstance(rowType, PrivateInstance, null, new object[] { reserve.Id }, null);
+            var channel = rowType.GetField("channel");
+            channel.SetValue(row, Enum.Parse(channel.FieldType, "Mental"));
+            rowType.GetField("injuryId").SetValue(row, 1);
+            rowType.GetField("mental").SetValue(row, 0f);
+            conditions[reserve.Id] = row;
+            var injured = preview.CreateMatchInput(1729).Player.Starters[lane];
+            Require(injured.MemberId == reserve.Id && injured.SelectedSkillEffectId > 0 &&
+                injured.HeroSkillLevel > 0 && injured.ActiveSkillEffectId == 0 &&
+                injured.Abilities.SequenceEqual(healthy.Abilities.Select(value => value * .5f)),
+                "Bad morale disables the skill. Injury halves the adjusted abilities exactly once.");
+            Start(signing);
+            var withdrawn = CompleteDraft(league.CreateDueMobaDraft(fixture.Date, _ => false)).Player.Starters[lane];
+            Require(withdrawn.MemberId == outgoing && withdrawn.Abilities.SequenceEqual(first.Player.Starters[lane].Abilities) &&
+                league.GetMobaGames(fixture).Count == 1, "Restoring the starter cannot inherit the reserve's penalties or play game two.");
+            Start(reserve);
+            SetMorale(-5f);
             var second = CompleteDraft(league.CreateDueMobaDraft(fixture.Date, _ => false));
+            var returned = second.Player.Starters[lane];
+            Require(returned.MemberId == reserve.Id && returned.HeroId == injured.HeroId &&
+                returned.HeroSkillLevel == Math.Max(0, injured.HeroSkillLevel - 1) &&
+                returned.ActiveSkillEffectId == injured.SelectedSkillEffectId &&
+                returned.Abilities.SequenceEqual(preview.CreateMatchInput(1729).Player.Starters[lane].Abilities),
+                "Starting the injured reserve again at Poor morale must lower mastery and restore the selected effect.");
             Play(second);
             int age = fixture.Date.Year - retained.Draft.PlayerIdentity.BirthDate.Year;
             float endurance = retained.Draft.BodyEndurance * Math.Max(0f, 1f - 0.2f * Math.Max(0, age - 23));
             float once = 100f - (4f + 6f * (100f - endurance) / 100f);
-            Require(second.Player.Starters[0].MemberId == reserve.Id && league.GetMobaResult(fixture) != null &&
+            Require(second.Player.Starters[lane].MemberId == reserve.Id && league.GetMobaResult(fixture) != null &&
                 Physical(outgoing) < 100f && Physical(reserve.Id) < 100f && Math.Abs(Physical(retained.Id) - once) < 0.0001f,
                 "Settling the series must charge both rotated players and charge the retained starter only once.");
         }

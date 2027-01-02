@@ -300,6 +300,47 @@ namespace ESportsClub.Club
                 "Return to the same manual choice, bans, heroes, skills and seed.");
         }
 
+        private IEnumerable InspectMoraleAdvice(LegacyOpeningMobaDraftBoard board, int lane,
+            Func<string, IEnumerable> capture, Action<bool, string> require)
+        {
+            var draft = league.PreparedMobaDraft;
+            int memberId = draft.PlayerPicks[lane].Value.MemberId;
+            int mastery = draft.GetPlayerSkillSuggestions(lane).Select(option => option.Skill.Stars).DefaultIfEmpty().Max();
+            var relations = league.TeamRelations;
+            var before = JsonUtility.ToJson(board.CaptureCompletedDraft());
+            float original = relations.GetBaseMorale(memberId);
+            var row = board.transform.Find("UIBanPickNew/Blue").GetComponentsInChildren<LegacyOpeningMobaDraftRow>()[lane];
+            ClickStandalone(row.transform.Find("HintBtn").GetComponent<Button>());
+            yield return new WaitForSecondsRealtime(.5f);
+            var speech = board.transform.Find("UIBanPickNew/Dialog/Dialog/Content").GetComponent<Text>();
+            // Exercise both thresholds on the actual lineup, then put the fixture back before kickoff.
+            try
+            {
+                foreach (bool poor in new[] { false, true })
+                {
+                    relations.GrantCupMorale(memberId, (poor ? -5f : -4f) - relations.GetMorale(memberId));
+                    board.RefreshAfterClub();
+                    foreach (var step in capture((lane == 0 ? "Reserve" : "Skilled") + (poor ? "Poor" : "Bad"))) yield return step;
+                    string warning = board.Localize("STRINGS.UI.MOBA_BP.MORALEEFFECT_" + (poor ? "POOR" : "BAD"));
+                    require(speech.gameObject.activeInHierarchy && speech.text.StartsWith(warning + "\n", StringComparison.Ordinal) &&
+                        speech.text.Length > warning.Length + 1 && speech.cachedTextGenerator.lineCount >= 2 &&
+                        speech.cachedTextGenerator.characterCountVisible >= speech.text.Replace("\n", "").Length,
+                        "Show the morale warning and the complete lane assessment in the original speech box.");
+                    var starter = draft.CreateMatchInput(1729).Player.Starters[lane];
+                    require(starter.MemberId == memberId && starter.ActiveSkillEffectId == (poor ? starter.SelectedSkillEffectId : 0) &&
+                        starter.HeroSkillLevel == (poor ? Math.Max(0, mastery - 1) : mastery),
+                        "Only Bad suppresses the skill. Only Poor reduces the new starter's mastery.");
+                }
+            }
+            finally
+            {
+                relations.GrantCupMorale(memberId, original - relations.GetBaseMorale(memberId));
+                board.RefreshAfterClub();
+            }
+            require(Mathf.Approximately(relations.GetBaseMorale(memberId), original) &&
+                JsonUtility.ToJson(board.CaptureCompletedDraft()) == before, "Restore the actual draft and morale before kickoff.");
+        }
+
         private static IEnumerable InspectBanAdvice(LegacyOpeningMobaDraftBoard board, Func<string, IEnumerable> capture,
             Action<bool, string> require)
         {

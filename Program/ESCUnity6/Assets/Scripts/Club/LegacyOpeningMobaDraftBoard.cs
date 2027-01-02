@@ -7,6 +7,7 @@ using UnityEngine.EventSystems;
 using UnityEngine.UI;
 using LocalizedCopy = ESportsClub.Club.LegacyOpeningMobaHeroDetail.LocalizedCopy;
 using Mode = ESportsClub.Club.LegacyOpeningMobaTactics.BanPickMode;
+using Morale = ESportsClub.Club.LegacyOpeningTeamRelations.MoraleState;
 using Pick = ESportsClub.Club.LegacyOpeningMobaDraft.Pick;
 using Starter = ESportsClub.Club.LegacyStarterRoster.Starter;
 using Team = ESportsClub.Club.LegacyOpeningLeague.LeagueTeam;
@@ -626,11 +627,15 @@ namespace ESportsClub.Club
         private (int Expression, string Dialogue) Feedback(int position)
         {
             var current = draft.PlayerPicks[position].Value;
-            float morale = player.Rows[position].Morale;
+            var morale = LegacyOpeningTeamRelations.ClassifyMorale(player.Rows[position].Morale);
             var own = draft.PreviewSkill(true, position, current.HeroId, current.SkillEffectId);
-            if (current.SkillIndex > 0 && own.Type == "NONE")
-                return (-1, Copy("MORALEEFFECT_BAD"));
-            string note = morale <= -5 ? Copy("MORALEEFFECT_POOR") + "\n" : string.Empty;
+            // UIHeroBanPickMemberDialog.Show prepends the warning to the lane assessment.
+            string note = morale switch
+            {
+                Morale.Bad => Copy("MORALEEFFECT_BAD") + "\n",
+                Morale.Poor => Copy("MORALEEFFECT_POOR") + "\n",
+                _ => string.Empty
+            };
             if (draft.OpposingSkill(position) is not { } enemy)
                 return (0, note + LegacyTitleGameSettings.Localize("对面的技巧还没公开，我暂时看不出谁克制谁。",
                     "They haven't revealed their skill yet. I can't tell who has the edge."));
@@ -642,8 +647,12 @@ namespace ESportsClub.Club
                 key = "BPDIALOG5";
             else
             {
-                comparison = league.DevelopmentRules.Counters(own.Type, enemy.Type) ? 1 :
-                    league.DevelopmentRules.Counters(enemy.Type, own.Type) ? -1 : 0;
+                // The original advice compares a disabled skill as Common. Its match effect stays off.
+                if (morale == Morale.Bad)
+                    comparison = enemy.Type is "Common" or "NONE" ? 0 : -1;
+                else
+                    comparison = league.DevelopmentRules.Counters(own.Type, enemy.Type) ? 1 :
+                        league.DevelopmentRules.Counters(enemy.Type, own.Type) ? -1 : 0;
                 key = comparison > 0 ? "BPDIALOG6" : comparison < 0 ? "BPDIALOG7" : "BPDIALOG8";
             }
             return (comparison, note + Copy(key));
