@@ -1,5 +1,13 @@
 # 生涯社交手机与读书会发帖
 
+## 1 月 2 日　原档社交动态
+
+`1a53ff1c` 读取原 `EMCareerActionManager.cs` 326–335、`EMCareerGame.cs` 1108–1148 写下的 0 型外出帖、1 型升级和 2 型降级。对照外出表 23 条文案和对应英文，校验常量或浮动范围及日期，只恢复记录，不再次增减粉丝。用原版 `AddSNSNotice`、`Fanchange`、`SaveData` 在隔离环境生成六条动态样本（含 −200、+200、0、两次升级和一次降级）以及三条反例。
+
+[09:02 导入检查](unity6-original-career-feed.sha256)共 39 份，35 份可恢复，拒绝 9,999 异常涨粉、未知文案、未来日期和原先的模组档。构造副本为定向覆盖，不能据此推算全部旧档兼容率。原版隔离环境有统计 SDK 缺失提示，未验联网统计。可用 `ES2027_STORY_FIRST_WEEKEND` 和 `ES2027_STORY_SOCIAL_COPIES` 分别指定这两组样本。
+
+普通包[英文动态](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0902/screens/f14.jpg) → [掉粉和降级](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0902/screens/f17.jpg) → [17 日傍晚 500 粉丝](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0902/screens/f18.jpg) → [18 日 4,500 + 200](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0902/screens/f21.jpg)。退出后仍从原档入口[回到发薪确认](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0902/screens/j08.jpg)。确认后[进入训练](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0902/screens/j10.jpg)，再次退出、重读同一副本[保持训练](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0902/screens/k08.jpg)，已支付标记为真，后两次的进度和设置逐字节一致。另发现从日程打开手机时右侧近黑，需对照原界面底图。
+
 原版 UICareerSNSPhone.Open 在一秒内按 OutQuad 将 SNS 从横坐标 −285 移到 307，纵坐标保持 −14，返回键从 300 移到 0。迁移版复用原预制体并采用不受暂停影响的计时。地图、场景操作和重复打开入口在手机上方不再响应。关闭后恢复原地标。剧情触发时不显示手动关闭，手机滑入期间拦截抢点对话。
 
 ## 复核路径

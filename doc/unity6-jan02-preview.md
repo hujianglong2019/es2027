@@ -1,5 +1,18 @@
 # 1 月 2 日 Win64 阶段试玩
 
+## 09:02 版
+
+[普通程序](../Program/ESCUnity6/Builds/Preview-20270102-0902/Win64/ESportsClub.exe) · [完整 ZIP](../Program/ESCUnity6/Builds/Preview-20270102-0902/ESportsClub-Preview-20270102-0902-Win64.zip) · [桌面 109 项](unity6-jan02-desktop-0902.sha256) · [同输入和解压 313 项](unity6-jan02-preview-0902.sha256)
+
+`1a53ff1c`，冻结输入 `132fbfbd69984cd1` 共 4,561 项，对 08:23 的 12 项差异逐一核对。ZIP 153,022,985 字节，SHA-256 `2d8c44c0f524f0bc3aac7672c80105648daa466e0ee0eced8ba60a1f3307c82d`，解压 150 项一致。双语定向 Win64 10 段通过，707 次指针操作和 291 张图。
+
+- [4 月 16 日午间旧档](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0902/screens/z07.jpg) → [日程及工资加成](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0902/screens/z08.jpg)。另有[英文原档动态、发薪前后重启](unity6-career-social.md)和[原版周末覆盖边界](unity6-story-free-time.md)。导入用原版生成的独立样本，非自然收集的周末存档。
+- 晨训[选择计划](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0902/screens/t04.jpg) → [黑场](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0902/screens/t09.jpg) → [结算](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0902/screens/t12.jpg) → [扣 40 行动值](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0902/screens/t15.jpg) → [赵峰午间对话](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0902/screens/t17.jpg)。从测试起点 `morning3:plan` 到 `noon3:4`。
+- 转会[条件内移动](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0902/screens/s09.jpg) → [移出](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0902/screens/s10.jpg)，选位置后[进入能力列表](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0902/screens/s14.jpg) → [移出保留上单条件](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0902/screens/s15.jpg)。
+- [原反馈同日湖秀科技签约款](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0902/screens/m08.jpg) → [回流水](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0902/screens/m09.jpg)，另从[商务](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0902/screens/m11.jpg)进[合同及收款](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0902/screens/m12.jpg)。50,000 已到账，18,000 为赛季成绩奖金。
+- 清洁解压的普通程序、隔离档、7 次 D3D11 退出码 0、100 张实屏。原始副本、经理手动槽、测试偏好逐一比对未改。测试游戏三路与测试进程会话音量均为 0。未验听感、整包回归，不含在途俱乐部美术，无试玩标签。
+- 遗留对照。[日程社交黑底](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0902/screens/z12.jpg)与[训练室入口](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0902/screens/z15.jpg)不一致，[原档确认框](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0902/screens/f06.jpg)和后方文字相叠。下一批处理。
+
 ## 08:23 版
 
 [普通程序](../Program/ESCUnity6/Builds/Preview-20270102-0823/Win64/ESportsClub.exe) · [完整 ZIP](../Program/ESCUnity6/Builds/Preview-20270102-0823/ESportsClub-Preview-20270102-0823-Win64.zip) · [桌面 101 项](unity6-jan02-desktop-0823.sha256) · [同输入与解压 503 项](unity6-jan02-preview-0823.sha256)

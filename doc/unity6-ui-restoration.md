@@ -190,6 +190,8 @@
 | UI163 | 经营 | 联赛邮件 → 点滑块前后轨道 → 读完并回顶 | UIEmail,Content_ThisSeasonResult | LegacyOpeningMailbox.LeagueResults、LegacyOpeningPreview.LeagueTableCheck | track.raycastPadding + DigestPageDown + DigestPageUp | 已验 | [原版轨道扩展与 Win64 简中、英文 720p、1080p](unity6-league-competition.md)。 |
 | UI164 | 人员 | 转会条件、选手能力互切 → 点联赛框收起 → 再点展开、保留草稿 | UITransfers | LegacyOpeningContractMarketView.PlayerMarket、LegacyOpeningPreview.ManagerCheck | Dismiss Market Menu + InspectMarketMenus + MenuDismissed | 已验 | [原版操作和 Win64 简中、英文 720p、1080p 对照](unity6-market-player-profile.md)。 |
 | UI165 | 人员 | 跨级和海外积分榜 → 队名 → 当天队员 → 原联赛和选手 | UICompetitionDetail,UITeam | LegacyOpeningStandingsView、LegacyOpeningPlayerDetail、LegacyOpeningPreview.ManagerCheck | InspectRivalLeague + BindRivalLeague + @UI/Club/league_competition#Home/TeamRank/Rank/RankItem/clubicon/name | 已验 | [原版队名入口与 Win64 简中、英文 720p、1080p](unity6-market-player-profile.md)。 |
+| UI166 | 人员 | 转会条件和能力列表 → 选项间移动 → 移出列表 → 保留筛选条件 | UITransfers | LegacyOpeningContractMarketView.PlayerMarket、LegacyOpeningPreview.ManagerCheck | MarketMenuExit + InspectMarketMenus + Dismiss Market Menu | 已验 | [原版移出事件与 Win64 简中、英文 720p、1080p](unity6-market-player-profile.md)。 |
+| UI167 | 生涯 | 4 月 10 日晨训 → 黑场 → 结算行动值 → 午间教练 | UICareerDialogue,UICareerTrainResult | LegacyPlayerCareerQualifierView、LegacyPlayerCareerView、LegacyOpeningPreview.ExplorationCheck | TrainingBlackout + AdvanceTrainingCost + InspectMorningTraining | 已验 | [原版晨训与 Win64 简中、英文 720p、1080p](unity6-career-schedule.md)。 |
 
 ### 23 时专项反馈
 

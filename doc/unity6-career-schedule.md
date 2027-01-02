@@ -1,5 +1,11 @@
 # 生涯自由活动与日程
 
+## 1 月 2 日　UI167 第一次晨训
+
+4 月 10 日 `morning3` 曾直接进入下段。`0f8477d7` 按原 `EMCareerActionManager.cs` 364–382、`UICareerTrainResult.cs` 104–114 和计划 10001 接回[选英雄](../Program/ESCUnity6/Builds/Session-20261226/Review-02-0845/Standalone/Screens/AprilCoachHero-zh-1280x720.png)、[黑场](../Program/ESCUnity6/Builds/Session-20261226/Review-02-0845/Standalone/Screens/AprilCoachInProgress-zh-1280x720.png)、[行动值](../Program/ESCUnity6/Builds/Session-20261226/Review-02-0845/Standalone/Screens/AprilCoachStamina-zh-1280x720.png)、[扣除后](../Program/ESCUnity6/Builds/Session-20261226/Review-02-0845/Standalone/Screens/AprilCoachSpent-zh-1280x720.png)、[午间教练](../Program/ESCUnity6/Builds/Session-20261226/Review-02-0845/Standalone/Screens/AprilCoachNoon-zh-1280x720.png)。复用常规训练结算，行动值 90 → 50，经验 +4、理解 +5，重开无重复奖励。
+
+[08:45 专项](unity6-first-morning-training.sha256)对应 `e1c756ca6cdb4d11`。修正编译命名冲突、等待午间按钮出现后，Editor 的 PracticeSettlement 和 Win64 7 段通过，321 次指针操作、44 张图。`AprilCoach -checkAprilMorning` 从 `AprilMorning.json` 走简中、英文两分辨率，另保留中午起点教练、早期和常规训练。
+
 ## 1 月 2 日　晚间训练赛预约
 
 `5ed7d81b`。按原版 EMCareerActionManager.PracticeMatch 及 UICareerDialogueCustomItem，约好训练赛后先记当晚次数，再显示无署名无立绘的 PRACTICE.DIALOG.START01。点过才进入选对手界面。读回预约或从阵容返回时直接开列表，不重复占用次数。量词见 L240。

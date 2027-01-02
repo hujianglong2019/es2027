@@ -1,5 +1,11 @@
 # 转会和自由市场的选手资料
 
+## 1 月 2 日　UI166 移出筛选列表
+
+原版 `UITransferMarket.cs` 61–62、588–633 注册移出事件。`e441e103` 在条件和能力两组恢复该行为。指针仍在列表矩形内、沿子项移动时继续展开。移到空白处收起，保留已选条件。换组时延迟到达的移出事件不能合掉新组。尚未移入时保留点外侧先收起这一步。
+
+[08:33 专项](unity6-market-pointer-exit.sha256)对应 `b51a08982f8c04e2`。MOBA 和 FPS 各简中、英文 720p、1080p，8 段共 1,544 次指针操作和 764 张图，含[收起后的 MOBA](../Program/ESCUnity6/Builds/Session-20261226/Review-02-0833/Standalone/Screens/PlayerMarketMenuDismissed-zh-1280x720.png)和[FPS](../Program/ESCUnity6/Builds/Session-20261226/Review-02-0833/Standalone/Screens/FpsMarketMenuDismissed-zh-1280x720.png)。
+
 ## 1 月 2 日　转会筛选与积分榜下一层
 
 UI164、UI165，`7a76a4aa`。两轮 Win64 见 [08:20](unity6-market-menu-registered-team.sha256)（13 段、1,229 次指针、616 张图）和 [08:22](unity6-sponsor-star-language.sha256)（16 段、880 次指针、475 张图，含赞助和财务）。合计覆盖 MOBA、FPS，简中与英文，1280×720 和 1920×1080。普通版见 [08:23](unity6-jan02-preview.md)。
