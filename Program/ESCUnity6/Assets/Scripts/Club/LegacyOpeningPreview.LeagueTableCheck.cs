@@ -356,6 +356,9 @@ namespace ESportsClub.Club
                 .Draft.PlayerIdentity.Nickname;
             string Caption() => name is Text label ? label.text : ((TMPro.TMP_Text)name).text;
             var sourceClose = button("Close Team Home");
+            // Renewal from the free market keeps the previous scouting view behind
+            // LegacyOpeningTransferWindow.Cover. It must stay completely inaccessible.
+            var previousOffer = button("Review Rival Offer");
             require(Caption() == team.Name && name.raycastTarget, "Use the club name link on the selected row.");
             ClickStandalone(name.GetComponent<Button>());
             foreach (var step in capture(screen ?? (own ? "DigestCurrentTeam" : "RankedOpponent"))) yield return step;
@@ -372,7 +375,14 @@ namespace ESportsClub.Club
             yield return null;
             var player = own ? button("Close Cup Member").transform.parent.Find("Title/Text").GetComponent<Text>()
                 : home.GetComponentsInChildren<Text>().Single(text => text.name == "Listed Name");
-            require(player.text == first && button("Review Rival Offer") == null, "Open the selected club's first player.");
+            if (screen != null)
+                foreach (var step in capture(screen + "Player")) yield return step;
+            require(player.text == first, $"The selected club's first player must be {first}, found {player.text}.");
+            var offers = home.GetComponentsInChildren<Button>().Where(item => item.name == "Review Rival Offer");
+            require(offers.All(item => item == previousOffer && !item.IsInteractable() &&
+                item.GetComponentsInParent<CanvasGroup>().Any(group =>
+                    group.alpha == 0f && !group.interactable && !group.blocksRaycasts)),
+                "A linked profile must never expose a rival negotiation or uncover the previous scouting view.");
             press(own ? "Close Cup Member" : "Close Rival Member");
             yield return null;
             press("Close Team Home");
