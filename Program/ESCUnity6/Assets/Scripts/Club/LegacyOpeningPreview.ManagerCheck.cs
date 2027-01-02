@@ -213,6 +213,35 @@ namespace ESportsClub.Club
                 readOnly[6].captionText.text == LegacyTitleGameSettings.FormatMoney(agreement.SeasonBonus);
         }
 
+        private static IEnumerable InspectContractHelp(Dropdown field, Action<bool, string> require, Func<string, IEnumerable> capture)
+        {
+            var icon = field.GetComponentInParent<ScrollRect>().transform.Find("salaryterm/i").GetComponent<LegacyOpeningTrainingHint>();
+            var pointer = LetterPointer(icon, require);
+            ExecuteEvents.Execute(icon.gameObject, pointer, ExecuteEvents.pointerEnterHandler);
+            foreach (var step in capture("ContractHelp")) yield return step;
+            var popup = GameObject.Find("Player Contract Hint");
+            var text = popup.transform.Find("content/content").GetComponent<Text>();
+            require(text.text.Contains(LegacyTitleGameSettings.English ? "After a refusal" : "报价被拒") &&
+                text.cachedTextGenerator.characterCountVisible >= text.text.Length && !text.canvasRenderer.cull,
+                "The contract terms hint must explain how to compare refused options.");
+            ExecuteEvents.Execute(icon.gameObject, pointer, ExecuteEvents.pointerExitHandler);
+            require(!popup.activeSelf, "The terms hint must close on exit.");
+        }
+
+        private static void CheckPlayerReactions(Func<int, Dropdown> menu, Action<bool, string> require,
+            LegacyOpeningRecruitment.Choice? refused)
+        {
+            for (int i = 0; i < 7; i++)
+            {
+                var field = menu(i);
+                int tried = refused?.Option(i) ?? -1;
+                var face = field.transform.Find("Image (1)").GetComponent<Image>();
+                require(field.options.Select((option, index) => (option.image != null) == (index == tried)).All(ok => ok) &&
+                    face.gameObject.activeSelf == (field.value == tried) && face.sprite == field.options[field.value].image,
+                    $"Clause {i} must keep feedback only beside previously offered options.");
+            }
+        }
+
         private IEnumerator InspectRenewalTerms(string phase, Action<string> press, Func<string, Button> button,
             Action<bool, string> require, Func<string, IEnumerable> capture, Func<int, Dropdown> menu, Func<int, int, IEnumerable> set)
         {
@@ -303,6 +332,8 @@ namespace ESportsClub.Club
             yield return null;
             press("Toggle Player Claims");
             yield return null;
+            foreach (var step in InspectContractHelp(menu(0), require, capture)) yield return step;
+            CheckPlayerReactions(menu, require, null);
             var low = new LegacyOpeningRecruitment.Choice(0, 0, 0, 0, 0, false);
             for (int i = 0; i < 7; i++)
                 foreach (var step in set(i, low.Option(i))) yield return step;
@@ -312,6 +343,7 @@ namespace ESportsClub.Club
                 !market.PendingContract(reserve, day).HasValue, "Renewal refusal must only use one attempt.");
             press("Review Player Refusal");
             foreach (var step in capture("Opinions")) yield return step;
+            CheckPlayerReactions(menu, require, low);
             press("Cancel Player Contract");
             yield return null;
             var rejected = recoverySave.Load().Restore().League;
@@ -337,6 +369,7 @@ namespace ESportsClub.Club
             var quote = market.QuoteRenewal(reserve, day, improved, true);
             for (int i = 0; i < 7; i++)
                 foreach (var step in set(i, improved.Option(i))) yield return step;
+            CheckPlayerReactions(menu, require, low);
             foreach (var step in capture("Terms")) yield return step;
             press("Send Player Terms");
             foreach (var step in capture("Accepted")) yield return step;
@@ -505,7 +538,14 @@ namespace ESportsClub.Club
                 ClickStandalone(field);
                 yield return null;
                 foreach (var step in Capture("Field" + index + "Option" + value)) yield return step;
-                ClickStandalone(field.GetComponentsInChildren<Toggle>().ElementAt(value));
+                var rows = field.GetComponentsInChildren<Toggle>();
+                require(rows.Length == field.options.Count && rows.Select((row, option) =>
+                {
+                    var icon = row.transform.Find("Player Option Reaction").GetComponent<Image>();
+                    return !icon.raycastTarget && icon.sprite == field.options[option].image &&
+                        icon.isActiveAndEnabled == (icon.sprite != null);
+                }).All(ok => ok), $"Clause {index} must show each tried option in the open menu.");
+                ClickStandalone(rows[value]);
                 for (int i = 0; i < 40 && field.transform.Find("Dropdown List") != null; i++) yield return null;
                 require(field.value == value, $"Clause {index} should be at {value}.");
             }
@@ -627,6 +667,8 @@ namespace ESportsClub.Club
             int patience = market.OffersLeft(candidate, day);
             ClickStandalone(OfferButton());
             foreach (var step in Capture("Opened")) yield return step;
+            foreach (var step in InspectContractHelp(Menu(0), require, Capture)) yield return step;
+            CheckPlayerReactions(Menu, require, null);
             press("Toggle Player Claims");
             yield return null;
             for (int i = 0; i < 7; i++)
@@ -637,6 +679,7 @@ namespace ESportsClub.Club
                 league.AllPlayerMembers.Count() == roster, "A refusal spends exactly one chance and no money.");
             press("Review Player Refusal");
             foreach (var step in Capture("Opinions")) yield return step;
+            CheckPlayerReactions(Menu, require, refused);
             press("Cancel Player Contract");
             yield return null;
             bool exhausted = patience == 1;
@@ -687,6 +730,7 @@ namespace ESportsClub.Club
                 "Reopening must restore the seven last refused terms.");
             for (int i = 0; i < 7; i++)
                 foreach (var step in Set(i, accepted.Value.Option(i))) yield return step;
+            CheckPlayerReactions(Menu, require, exhausted ? null : refused);
             press("Send Player Terms");
             foreach (var step in Capture("Accepted")) yield return step;
             require(button("Confirm Player Terms")?.IsInteractable() == true && league.Balance == cash &&

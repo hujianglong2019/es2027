@@ -98,12 +98,24 @@ namespace ESportsClub.Club
             LegacyOpeningCareerMenu.Bind(playerForm, "BtnCancel", "Cancel Player Contract", cancel.Invoke);
             sendTerms = LegacyOpeningCareerMenu.Bind(playerForm, "BtnOffer",
                 signed.HasValue ? "Manage Signed Contract" : "Send Player Terms", submit.Invoke);
-            playerForm.Find("i").gameObject.SetActive(false);
             var layout = playerForm.Find("Scroll View").GetComponent<ScrollRect>();
             layout.horizontal = false;
             layout.vertical = true;
             layout.verticalNormalizedPosition = 1;
-            ContractText(layout.transform, "salaryterm", Localize("合同条款", "Contract terms"));
+            var heading = ContractText(layout.transform, "salaryterm", Localize("合同条款", "Contract terms"));
+            var info = (RectTransform)playerForm.Find("i");
+            info.gameObject.SetActive(!signed.HasValue);
+            if (!signed.HasValue)
+            {
+                // Keep the original CONTRACT_TERMS_DESC icon with the heading as claims expand and collapse.
+                info.SetParent(heading.transform, false);
+                info.anchorMin = info.anchorMax = new Vector2(0, .5f);
+                info.anchoredPosition = Vector2.right * (heading.preferredWidth + 22);
+                var popup = LegacyOpeningTrainingHint.Create(Root, font, "Player Contract Hint");
+                info.gameObject.AddComponent<LegacyOpeningTrainingHint>().BindText(popup, Localize(
+                    "选手看重的条件各不相同。满意的条款可以弥补其他条款的不足。报价被拒后，展开条款列表可查看选手对之前报价的反馈。",
+                    "Players weigh the whole offer. A term they like can make up for one they dislike. After a refusal, open each list to see their reactions to past offers."), null);
+            }
             ContractText(layout.content, "Text", Localize("附加条款", "Bonus clauses"));
             AddPlayerRequirements(layout);
             SetupPlayerTerms(layout.content, initial, edit, signed);
@@ -231,6 +243,18 @@ namespace ESportsClub.Club
                     opinions[i].text = i == 0 ? Localize("合同约定", "Agreed role") : "";
                     continue;
                 }
+                // UIContractPlayerNew.ShowSmilePosition uses the form's hidden Image for tried options.
+                // Bind it to the item so the face follows the option when the menu scrolls.
+                var icon = Object.Instantiate(playerForm.Find("Image").GetComponent<Image>(), menu.itemText.transform.parent, false);
+                icon.name = "Player Option Reaction";
+                icon.sprite = null;
+                icon.raycastTarget = false;
+                icon.preserveAspect = true;
+                icon.rectTransform.anchorMin = icon.rectTransform.anchorMax = new Vector2(1, .5f);
+                icon.rectTransform.anchoredPosition = Vector2.left * 22;
+                icon.gameObject.SetActive(true);
+                menu.itemImage = icon;
+                menu.itemText.rectTransform.offsetMax = new Vector2(-41, 0);
                 if (i == 1 && league.Publicity.PlayerSalary(date) != 1f)
                 {
                     // Keep the reaction icon clear of the longer salary label, including after a refusal.
@@ -301,9 +325,11 @@ namespace ESportsClub.Club
                 salaryHint.BindText(salaryPopup, Localize("选手好感度影响", "Player approval effect") +
                     " (" + SalaryChange(quote, choice.Wage) + ")", null, preferAbove: true);
             // UIContractPlayerNew.SelectValue reveals each selected option after a cancelled payment.
-            var reactions = paymentCancelled ? league.Recruitment.Rules.KnownReactions(draft, choice, new[] { choice }) :
-                member == null ? league.Recruitment.KnownReactions(candidate, date, choice) :
-                league.ContractMarket.KnownReactions(member, date, choice);
+            void ShowOption(int clause, int option, int reaction) =>
+                playerTerms[clause].options[option].image = LegacyPlayerOfferReactions.Face(reaction);
+            var reactions = paymentCancelled ? league.Recruitment.Rules.KnownReactions(draft, choice, new[] { choice }, ShowOption) :
+                member == null ? league.Recruitment.KnownReactions(candidate, date, choice, ShowOption) :
+                league.ContractMarket.KnownReactions(member, date, choice, ShowOption);
             for (int i = 0; i < playerTerms.Length; i++)
             {
                 playerTerms[i].SetValueWithoutNotify(choice.Option(i));
@@ -311,7 +337,7 @@ namespace ESportsClub.Club
                 var face = playerTerms[i].transform.Find("Image (1)").GetComponent<Image>();
                 face.gameObject.SetActive(reactions[i].HasValue);
                 face.raycastTarget = false;
-                if (reactions[i].HasValue) face.sprite = LegacyPlayerOfferReactions.Face(reactions[i].Value);
+                face.sprite = playerTerms[i].options[choice.Option(i)].image;
                 opinions[i].text = reactions[i] switch
                 {
                     1 => Localize("满意", "Pleased"),

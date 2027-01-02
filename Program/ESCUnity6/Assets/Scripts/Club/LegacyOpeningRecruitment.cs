@@ -131,15 +131,18 @@ namespace ESportsClub.Club
 
             private bool InRange(int index, int clause) => index >= 0 && index < Choices[clause].Length;
 
-            internal int?[] KnownReactions(LegacyStarterRoster.Starter player, Choice choice, IEnumerable<Choice> refused)
+            internal int?[] KnownReactions(LegacyStarterRoster.Starter player, Choice choice, IEnumerable<Choice> refused,
+                Action<int, int, int> onTriedOption = null)
             {
                 var reactions = new int?[7];
                 foreach (var tried in refused)
                     for (int clause = 0; clause < reactions.Length; clause++)
                     {
-                        int option = choice.Option(clause);
-                        if (tried.Option(clause) == option)
-                            reactions[clause] = Math.Sign(satisfaction[player.Growth.ContractAttitudeId][clause][option]);
+                        int option = tried.Option(clause);
+                        int reaction = Math.Sign(satisfaction[player.Growth.ContractAttitudeId][clause][option]);
+                        onTriedOption?.Invoke(clause, option, reaction);
+                        if (choice.Option(clause) == option)
+                            reactions[clause] = reaction;
                     }
                 return reactions;
             }
@@ -400,8 +403,8 @@ namespace ESportsClub.Club
         internal Choice? LastRefusal(Candidate candidate, DateTime day) =>
             Refusals(candidate, day).Select(entry => (Choice?)entry.Terms).LastOrDefault();
 
-        internal int?[] KnownReactions(Candidate candidate, DateTime day, Choice choice) =>
-            Rules.KnownReactions(candidate.Player, choice, Refusals(candidate, day).Select(entry => entry.Terms));
+        internal int?[] KnownReactions(Candidate candidate, DateTime day, Choice choice, Action<int, int, int> onTriedOption = null) =>
+            Rules.KnownReactions(candidate.Player, choice, Refusals(candidate, day).Select(entry => entry.Terms), onTriedOption);
 
         private bool CanNegotiate(Candidate candidate, DateTime day, Choice choice) =>
             league.Stage == LegacyOpeningLeague.OpeningStage.Confirmed && league.RunningMobaDraft == null &&

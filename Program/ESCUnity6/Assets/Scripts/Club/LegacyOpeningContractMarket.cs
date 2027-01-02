@@ -714,8 +714,8 @@ namespace ESportsClub.Club
         internal Choice? LastRefusal(Member member, DateTime day) =>
             RefusedTerms(member, day).Select(terms => (Choice?)terms).LastOrDefault();
 
-        internal int?[] KnownReactions(Member member, DateTime day, Choice choice) =>
-            config.Contracts.FreeAgentOffers.KnownReactions(member.Draft, choice, RefusedTerms(member, day));
+        internal int?[] KnownReactions(Member member, DateTime day, Choice choice, Action<int, int, int> onTriedOption = null) =>
+            config.Contracts.FreeAgentOffers.KnownReactions(member.Draft, choice, RefusedTerms(member, day), onTriedOption);
 
         internal int PatienceRemaining(Member member, DateTime day) =>
             Math.Max(0, InitialPatience(member, day) - RenewalRefusals(member, day).Count());
